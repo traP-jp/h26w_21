@@ -4,7 +4,7 @@ FROM node:22-alpine AS node-base
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 WORKDIR /workspace
 
-FROM golang:1.25-alpine AS go-base
+FROM golang:1.26-alpine AS go-base
 RUN apk add --no-cache git ca-certificates
 WORKDIR /workspace
 
