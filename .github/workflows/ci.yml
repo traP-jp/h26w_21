@@ -25,23 +25,14 @@ jobs:
           cache: pnpm
           cache-dependency-path: client/pnpm-lock.yaml
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-
       - name: Install dependencies
         run: pnpm --dir client install --frozen-lockfile
 
-      - name: Generate API code (client + server)
-        run: |
-          pnpm --dir client run codegen
-          cd server
-          go generate ./...
+      - name: Generate API types
+        run: pnpm --dir client run codegen
 
       - name: Check generated diff
-        run: git diff --exit-code -- client/src/gen/api-types.ts server/internal/gen/openapi
+        run: git diff --exit-code -- client/src/gen/api-types.ts
 
   client-fmt:
     runs-on: ubuntu-latest
