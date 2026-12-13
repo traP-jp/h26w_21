@@ -83,7 +83,7 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       );
 
       // 気になる数で順位が変わる場合はページをまたぐ移動も反映する。
-      if (filters.value.sort === "interest" || filters.value.tab === "trending") reload();
+      if (filters.value.sort === "interest") reload();
     } catch {
       showInterestError.value = true;
     } finally {

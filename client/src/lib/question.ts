@@ -4,7 +4,6 @@ export const QUESTION_TABS = [
   { value: "timeline", label: "タイムライン" },
   { value: "unanswered", label: "未回答" },
   { value: "unresolved", label: "未解決" },
-  { value: "trending", label: "盛り上がり中" },
   { value: "assigned", label: "自分宛て" },
 ] as const;
 

@@ -77,24 +77,20 @@ export const questionHandlers = [
       );
     });
 
-    if (tab === "trending") {
-      filtered.sort((a, b) => b.interestCount - a.interestCount || b.answerCount - a.answerCount);
-    } else {
-      switch (sort) {
-        case "newest":
-          filtered.sort((a, b) => b.id - a.id);
-          break;
-        case "interest":
-          filtered.sort((a, b) => b.interestCount - a.interestCount);
-          break;
-        case "answers":
-          filtered.sort((a, b) => b.answerCount - a.answerCount);
-          break;
-        case "updated":
-        default:
-          filtered.sort((a, b) => b.updateSequence - a.updateSequence);
-          break;
-      }
+    switch (sort) {
+      case "newest":
+        filtered.sort((a, b) => b.id - a.id);
+        break;
+      case "interest":
+        filtered.sort((a, b) => b.interestCount - a.interestCount);
+        break;
+      case "answers":
+        filtered.sort((a, b) => b.answerCount - a.answerCount);
+        break;
+      case "updated":
+      default:
+        filtered.sort((a, b) => b.updateSequence - a.updateSequence);
+        break;
     }
 
     const paged = filtered.slice((page - 1) * pageSize, page * pageSize);

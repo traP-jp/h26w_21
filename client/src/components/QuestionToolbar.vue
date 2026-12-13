@@ -41,7 +41,6 @@
       </div>
 
       <v-select
-        v-if="tab !== 'trending'"
         v-model="sort"
         v-bind="selectProps"
         :items="QUESTION_SORTS"
