@@ -52,8 +52,8 @@ mise run migrate-down
 
 ## 主なディレクトリ
 
-- `cmd/api`: エントリポイント
-- `internal/handler`: API handler 実装
+- `main.go`: エントリポイント
+- `handler`: API handler 実装
   - `routes.go`: すべてのエンドポイントの登録
   - `auth.go`: `X-Forwarded-User` による部員の識別と管理者の判定
   - `request.go`: リクエストの読み取りと入力チェック

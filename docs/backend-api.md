@@ -71,7 +71,7 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 ## 認証の運用
 
-- サーバーは `X-Forwarded-User` の traQ ID をそのまま部員として扱います。ヘッダーがない、または traQ ID の形式でないリクエストは、画面のファイルを含めて `401` になります。管理者は `QA_ADMIN_USERS` に traQ ID をカンマ区切りで指定します。開発環境の既定は `mock-admin` です。[サーバー設定](../server/README.md#環境変数) · [認証ミドルウェア](../server/internal/handler/auth.go)
+- サーバーは `X-Forwarded-User` の traQ ID をそのまま部員として扱います。ヘッダーがない、または traQ ID の形式でないリクエストは、画面のファイルを含めて `401` になります。管理者は `QA_ADMIN_USERS` に traQ ID をカンマ区切りで指定します。開発環境の既定は `mock-admin` です。[サーバー設定](../server/README.md#環境変数) · [認証ミドルウェア](../server/handler/auth.go)
 - Vite の開発用プロキシは `/api` をバックエンドに転送し、`X-Forwarded-User` を `QA_DEV_TRAQ_ID` で指定した ID（既定は `mock-alice`）に上書きします。転送先は `QA_DEV_API_TARGET` で指定します。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
 - 本番は NeoShowcase の traQ 認証をログイン必須にして公開し、ログイン済みの利用者を部員とみなします。サーバーはヘッダーの値を検証しないため、アプリには、利用者が付けた `X-Forwarded-User` をログイン済みの ID で上書きするプロキシを通してだけ届くようにします。
 

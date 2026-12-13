@@ -11,7 +11,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 
-	"github.com/traP-jp/h26w_21/server/internal/handler"
+	"github.com/traP-jp/h26w_21/server/handler"
 )
 
 func main() {

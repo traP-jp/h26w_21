@@ -13,7 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
 
-	"github.com/traP-jp/h26w_21/server/internal/handler"
+	"github.com/traP-jp/h26w_21/server/handler"
 )
 
 const (
@@ -27,7 +27,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	dsn := startMySQL(t, context.Background())
 	db := connectDBWithRetry(t, dsn)
 	t.Cleanup(func() { _ = db.Close() })
-	script, err := os.ReadFile("../../migrations/000001_knowledge.up.sql")
+	script, err := os.ReadFile("../migrations/000001_knowledge.up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
