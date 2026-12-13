@@ -15,7 +15,7 @@
     </h2>
 
     <div class="card-footer">
-      <span class="author">{{ question.author }}</span>
+      <span class="author">@{{ question.author.traqId }}</span>
 
       <div class="metrics">
         <span class="answer-count">

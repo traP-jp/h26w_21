@@ -72,6 +72,12 @@ export function isQuestionTab(value: unknown): value is QuestionTab {
   return QUESTION_TABS.some((tab) => tab.value === value);
 }
 
-export function getDisplayStatus(question: { status: QuestionStatus; answerCount: number }) {
-  return question.status === "open" && question.answerCount === 0 ? "unanswered" : question.status;
+export function getDisplayStatus(
+  question: { status: QuestionStatus } & (
+    | { answerCount: number }
+    | { answers: readonly unknown[] }
+  ),
+) {
+  const count = "answers" in question ? question.answers.length : question.answerCount;
+  return question.status === "open" && count === 0 ? "unanswered" : question.status;
 }

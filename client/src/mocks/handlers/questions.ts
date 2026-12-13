@@ -9,7 +9,7 @@ import type {
 } from "../../types/question";
 import { type MockQuestionRecord, mockQuestions } from "../data/questions";
 
-function isUnanswered(question: QuestionSummary) {
+function isUnanswered(question: MockQuestionRecord) {
   return getDisplayStatus(question) === "unanswered";
 }
 
@@ -33,7 +33,7 @@ function updateQuestionInterest(
   const questionId = Number(rawId);
   const question = mockQuestions.find((item) => item.id === questionId);
   if (!question) {
-    return HttpResponse.json({ message: "Question not found" }, { status: 404 });
+    return HttpResponse.json({ message: "投稿が見つかりません。" }, { status: 404 });
   }
 
   if (question.interested !== interested) {
@@ -73,7 +73,8 @@ export const questionHandlers = [
       if (tab === "assigned" && !item.assignedToMe) return false;
 
       return (
-        !keyword || `${item.title} ${item.category} ${item.author}`.toLowerCase().includes(keyword)
+        !keyword ||
+        `${item.title} ${item.category} @${item.author.traqId}`.toLowerCase().includes(keyword)
       );
     });
 

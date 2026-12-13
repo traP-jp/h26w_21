@@ -13,7 +13,7 @@ export type QuestionSummary = {
   title: string;
   status: QuestionStatus;
   category: QuestionCategory;
-  author: string;
+  author: PostDetail["author"];
   answerCount: number;
   interestCount: number;
   interested: boolean;
@@ -42,3 +42,26 @@ export type QuestionsResponse = {
 };
 
 export type QuestionInterestResponse = Pick<QuestionSummary, "id" | "interested" | "interestCount">;
+
+export type PostDetail = {
+  id: number;
+  body: string;
+  author: { displayName: string; traqId: string };
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AnswerDetail = PostDetail & { questionId: number; permissions: { canEdit: boolean } };
+
+export type QuestionDetail = PostDetail & {
+  title: string;
+  status: QuestionStatus;
+  category?: QuestionCategory;
+  permissions: { canEdit: boolean; canChangeStatus: boolean };
+  answers: AnswerDetail[];
+};
+
+export type QuestionChanges = Partial<Pick<QuestionDetail, "title" | "body" | "category">>;
+export type SavedQuestion = Omit<QuestionDetail, "permissions" | "answers">;
+export type SavedAnswer = Omit<AnswerDetail, "permissions">;
+export type SavedPost = SavedQuestion | SavedAnswer;
