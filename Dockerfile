@@ -20,9 +20,8 @@ RUN pnpm run codegen && pnpm run build
 
 FROM go-base AS server-builder
 COPY server server
-COPY openapi openapi
 WORKDIR /workspace/server
-RUN go generate ./... && go mod tidy && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -o /out/server ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -o /out/server ./cmd/api
 
 FROM go-base AS server-dev
 RUN go install github.com/air-verse/air@latest

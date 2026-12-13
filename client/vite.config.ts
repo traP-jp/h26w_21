@@ -14,7 +14,6 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         "/api": { target, headers: { "X-Forwarded-User": traqId } },
-        "/initialize": target,
       },
     },
   };

@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 
@@ -27,18 +26,9 @@ func main() {
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
-	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
-		AllowHeaders: []string{echo.HeaderContentType, authx.HeaderForwardedUser},
-		AllowOrigins: []string{"*"},
-	}))
 	e.Use(authx.New(authx.ParseMode(getenv("AUTH_MODE", string(authx.ModeSoft)))))
 
-	h := handler.New(db)
-	e.POST("/initialize", h.InitializeEcho)
-	e.GET("/api/feed", h.GetFeedEcho)
-	e.GET("/api/members", h.GetMembersEcho)
-	e.POST("/api/tasks", h.CreateTaskEcho)
+	_ = handler.New(db)
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
