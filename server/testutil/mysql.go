@@ -4,6 +4,7 @@ package testutil
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +17,19 @@ import (
 // StartMySQL は MySQL のコンテナを起動し、その DSN を返す。コンテナはテストの終了時に止める。
 func StartMySQL(t *testing.T, ctx context.Context) string {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("requires a MySQL container")
+	}
+	dsn, stop, err := StartMySQLContainer(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stop() })
+	return dsn
+}
 
+// StartMySQLContainer は共有できる MySQL コンテナの DSN と、終了時に呼ぶ停止関数を返す。
+func StartMySQLContainer(ctx context.Context) (string, func() error, error) {
 	req := testcontainers.ContainerRequest{
 		Image:        "mysql:8.4",
 		ExposedPorts: []string{"3306/tcp"},
@@ -34,24 +47,26 @@ func StartMySQL(t *testing.T, ctx context.Context) string {
 		Started:          true,
 	})
 	if err != nil {
-		t.Fatalf("start mysql container: %v", err)
+		_ = testcontainers.TerminateContainer(container)
+		return "", nil, fmt.Errorf("start mysql container: %w", err)
 	}
 
-	t.Cleanup(func() {
-		_ = container.Terminate(ctx)
-	})
+	stop := func() error { return testcontainers.TerminateContainer(container) }
 
 	host, err := container.Host(ctx)
 	if err != nil {
-		t.Fatalf("mysql container host: %v", err)
+		_ = stop()
+		return "", nil, fmt.Errorf("mysql container host: %w", err)
 	}
 
 	port, err := container.MappedPort(ctx, "3306/tcp")
 	if err != nil {
-		t.Fatalf("mysql container port: %v", err)
+		_ = stop()
+		return "", nil, fmt.Errorf("mysql container port: %w", err)
 	}
 
-	return fmt.Sprintf("app:app@tcp(%s:%s)/app?parseTime=true&multiStatements=true", host, port.Port())
+	dsn := fmt.Sprintf("app:app@tcp(%s:%s)/app?parseTime=true&multiStatements=true", host, port.Port())
+	return dsn, stop, nil
 }
 
 // ConnectDB は、MySQL が接続を受け付けるようになるまで待ってから接続する。
@@ -71,4 +86,34 @@ func ConnectDB(t *testing.T, dsn string) *sqlx.DB {
 
 	t.Fatalf("connect db: %v", lastErr)
 	return nil
+}
+
+// ResetTables は共有するテスト用 DB のテーブルを取り除く。
+func ResetTables(t *testing.T, db *sqlx.DB) {
+	t.Helper()
+	ctx := t.Context()
+	var tables []string
+	if err := db.SelectContext(ctx, &tables, `SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()`); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := db.Connx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	// テスト用 DB だけを対象にし、同じ接続で参照の検査を戻す。
+	if _, err := conn.ExecContext(ctx, `SET SESSION foreign_key_checks = 0`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := conn.ExecContext(ctx, `SET SESSION foreign_key_checks = 1`); err != nil {
+			t.Errorf("restore foreign key checks: %v", err)
+		}
+	}()
+	for _, table := range tables {
+		identifier := "`" + strings.ReplaceAll(table, "`", "``") + "`"
+		if _, err := conn.ExecContext(ctx, `DROP TABLE `+identifier); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

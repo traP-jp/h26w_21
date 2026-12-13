@@ -19,7 +19,7 @@ func TestApply(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	t.Run("schema.sql を適用でき、2 回目は何もしない", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		if err := Apply(dsn); err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("列を消しても DROP はスキップされ、データは残る", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL, memo TEXT);`)
 		mustExec(t, db, `INSERT INTO users VALUES (1, 'alice', 'note')`)
 
@@ -43,7 +43,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("@renamed なしで列名を変えると、空の列が足され、古い列が残る", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL);`)
 		mustExec(t, db, `INSERT INTO users VALUES (1, 'alice')`)
 
@@ -57,7 +57,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("@renamed を付けると列名が変わり、データは残る。注記を残しても次からは何もしない", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL);`)
 		mustExec(t, db, `INSERT INTO users VALUES (1, 'alice')`)
 
@@ -75,7 +75,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("@renamed を付けるとテーブル名が変わり、データは残る", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE members (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL);`)
 		mustExec(t, db, `INSERT INTO members VALUES (1, 'alice')`)
 
@@ -89,7 +89,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("行があるテーブルに NOT NULL の列を既定値なしで足すと、型の暗黙の値で埋まる", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY);`)
 		mustExec(t, db, `INSERT INTO users VALUES (1)`)
 
@@ -100,7 +100,7 @@ func TestApply(t *testing.T) {
 	})
 
 	t.Run("入りきらないデータがあると、型を縮める変更は失敗する", func(t *testing.T) {
-		resetTables(t, db)
+		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL);`)
 		mustExec(t, db, `INSERT INTO users VALUES (1, 'a long name')`)
 
@@ -137,29 +137,4 @@ func mustGetString(t *testing.T, db *sqlx.DB, query string) string {
 		t.Fatal(err)
 	}
 	return value
-}
-
-// resetTables は DB のテーブルをすべて消す。外部キーがあっても消せるよう、確認を一時的に止める。
-func resetTables(t *testing.T, db *sqlx.DB) {
-	t.Helper()
-	var tables []string
-	if err := db.Select(&tables, `SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()`); err != nil {
-		t.Fatal(err)
-	}
-	conn, err := db.Connx(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(context.Background(), `SET FOREIGN_KEY_CHECKS = 0`); err != nil {
-		t.Fatal(err)
-	}
-	for _, table := range tables {
-		if _, err := conn.ExecContext(context.Background(), "DROP TABLE `"+table+"`"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := conn.ExecContext(context.Background(), `SET FOREIGN_KEY_CHECKS = 1`); err != nil {
-		t.Fatal(err)
-	}
 }
