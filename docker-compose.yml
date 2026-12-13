@@ -1,7 +1,7 @@
 services:
   mysql:
     image: mysql:latest
-    container_name: web-mini-template-mysql
+    container_name: h26w_21-mysql
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: app
@@ -31,7 +31,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: server-dev
-    container_name: web-mini-template-server
+    container_name: h26w_21-server
     working_dir: /workspace/server
     command: ["air", "-c", ".air.toml"]
     environment:
@@ -55,7 +55,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: client-dev
-    container_name: web-mini-template-client
+    container_name: h26w_21-client
     working_dir: /workspace/client
     environment:
       QA_DEV_API_TARGET: http://server:8080

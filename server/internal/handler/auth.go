@@ -8,7 +8,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
-	"github.com/cp-20/web-mini-template/server/internal/middleware/authx"
+	"github.com/traP-jp/h26w_21/server/internal/middleware/authx"
 )
 
 type member struct {

@@ -11,8 +11,8 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 
-	"github.com/cp-20/web-mini-template/server/internal/handler"
-	"github.com/cp-20/web-mini-template/server/internal/middleware/authx"
+	"github.com/traP-jp/h26w_21/server/internal/handler"
+	"github.com/traP-jp/h26w_21/server/internal/middleware/authx"
 )
 
 func main() {

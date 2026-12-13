@@ -1,4 +1,4 @@
-module github.com/cp-20/web-mini-template/server
+module github.com/traP-jp/h26w_21/server
 
 go 1.26.0
 
