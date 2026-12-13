@@ -3,9 +3,11 @@ package schema
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/traP-jp/h26w_21/server/testutil"
@@ -25,6 +27,25 @@ func TestApply(t *testing.T) {
 		}
 		if out := mustApply(t, dsn, desired); out != "" {
 			t.Fatalf("second apply changed the schema:\n%s", out)
+		}
+	})
+
+	t.Run("気になるが付いた質問の削除を制限する", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		if err := Apply(dsn); err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, created_at, updated_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_interests (question_id, traq_id) VALUES (1, 'mock-bob')`)
+
+		_, err := db.Exec(`DELETE FROM qa_questions WHERE id = 1`)
+		var mysqlErr *mysql.MySQLError
+		if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1451 {
+			t.Fatalf("delete referenced question: got %v, want foreign-key error 1451", err)
+		}
+		if id := mustGetString(t, db, `SELECT traq_id FROM qa_question_interests WHERE question_id = 1`); id != "mock-bob" {
+			t.Fatalf("interest after rejected delete belongs to %q, want mock-bob", id)
 		}
 	})
 
