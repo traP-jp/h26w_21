@@ -55,12 +55,12 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 ### 操作権限と質問の状態
 
 - 編集できるのは投稿者本人です。質問を閉じる、または再開できるのは、質問者と管理者です。どちらも、誰が閉じた質問でも再開できます。質問詳細では、閲覧者の権限として質問に `permissions.canEdit` と `permissions.canChangeStatus`、各回答に `permissions.canEdit` を返します。サーバーは書き込み時にも権限を確認します。
-- 新しい質問の初期状態は `open` です。閉じた質問も閲覧でき、新規回答や本人による編集ができます。権限のある利用者が現在と同じ状態を指定した場合も `200` を返します。[質問を閉じる操作の ADR](adr/0002-question-status-allows-contributions.md)
+- 新しい質問の初期状態は `open` です。閉じた質問も閲覧でき、新規回答や本人による編集ができます。権限のある利用者が現在と同じ状態を指定した場合も `200` を返します。
 - 質問者も自分の質問に回答でき、同じ部員が同じ質問に複数回回答できます。質問・回答は、再送を含め、成功した `POST` ごとに新しく作成されます。
 
 ### プロフィールと投稿者
 
-プロフィールと投稿の `author` には `displayName` と `traqId` が入ります。表示名の初期値は traQ ID です。本人が知恵袋で表示名を変更すると、過去の投稿にも現在の表示名が反映されます。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。[表示名の管理元の ADR](adr/0003-app-owned-display-name.md) · [部員の識別子の ADR](adr/0004-use-traq-id-for-member-identity.md)
+プロフィールと投稿の `author` には `displayName` と `traqId` が入ります。表示名の初期値は traQ ID です。本人が知恵袋で表示名を変更すると、過去の投稿にも現在の表示名が反映されます。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。
 
 ### 入力とデータ形式
 
@@ -73,7 +73,7 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 - ローカルでは、サーバー側の `QA_DEV_USERS` に利用できるモック部員、`QA_ADMIN_USERS` に管理者の traQ ID をカンマ区切りで指定します。既定の管理者は `mock-admin` です。API は既存の認証ミドルウェアが読み取った ID を照合します。[サーバー設定](../server/README.md#環境変数) · [認証ミドルウェア](../server/internal/middleware/authx/authx.go)
 - Vite の開発用プロキシは `/api` をバックエンドに転送し、`X-Forwarded-User` を `QA_DEV_TRAQ_ID` で指定した ID（既定は `mock-alice`）に上書きします。転送先は `QA_DEV_API_TARGET` で指定します。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
-- 部内公開時は閲覧と投稿を部員に限ります。公開までに認証の接続先、部員資格の判定元、資格失効を反映するタイミングを決めます。ヘッダー方式を使う場合は、認証済みの traQ ID を設定する信頼済みプロキシに API への経路を限定します。[閲覧範囲と投稿者名の ADR](adr/0001-member-only-visibility.md)
+- 部内公開時は閲覧と投稿を部員に限ります。公開までに認証の接続先、部員資格の判定元、資格失効を反映するタイミングを決めます。ヘッダー方式を使う場合は、認証済みの traQ ID を設定する信頼済みプロキシに API への経路を限定します。
 
 ## 保存と最小版の範囲
 
