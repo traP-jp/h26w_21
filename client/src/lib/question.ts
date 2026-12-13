@@ -4,7 +4,7 @@ export const QUESTION_TABS = [
   { value: "timeline", label: "タイムライン" },
   { value: "unanswered", label: "未回答" },
   { value: "unresolved", label: "未解決" },
-  { value: "assigned", label: "自分宛て" },
+  { value: "assigned", label: "あなたへの質問" },
 ] as const;
 
 export const QUESTION_LEVEL_FILTERS = [

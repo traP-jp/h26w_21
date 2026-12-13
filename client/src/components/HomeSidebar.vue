@@ -100,7 +100,7 @@ const navItems = computed(() => [
     key: "assigned",
     to: { name: "home", query: { tab: "assigned" } },
     icon: mdiAt,
-    label: "自分宛ての質問",
+    label: "あなたへの質問",
     active: props.tab === "assigned",
   },
   {
