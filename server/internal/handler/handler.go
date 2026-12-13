@@ -9,13 +9,12 @@ import (
 
 type Handler struct {
 	db *sqlx.DB
-	// members は知恵袋を使える traQ ID、admins はそのうち管理者の traQ ID。
-	members map[string]bool
-	admins  map[string]bool
+	// admins は管理者の traQ ID。
+	admins map[string]bool
 }
 
-func New(db *sqlx.DB, members, admins map[string]bool) *Handler {
-	return &Handler{db: db, members: members, admins: admins}
+func New(db *sqlx.DB, admins map[string]bool) *Handler {
+	return &Handler{db: db, admins: admins}
 }
 
 // readSnapshot は、一覧の件数と中身、質問と回答を同じ時点の状態で読むための設定。

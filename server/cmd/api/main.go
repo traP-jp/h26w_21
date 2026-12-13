@@ -12,7 +12,6 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 
 	"github.com/traP-jp/h26w_21/server/internal/handler"
-	"github.com/traP-jp/h26w_21/server/internal/middleware/authx"
 )
 
 func main() {
@@ -34,17 +33,14 @@ func main() {
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
-	e.Use(authx.New(authx.ParseMode(getenv("AUTH_MODE", string(authx.ModeSoft)))))
 
-	members, err := handler.ParseTraqIDs("QA_DEV_USERS", os.Getenv("QA_DEV_USERS"))
-	if err != nil {
-		log.Fatal(err)
-	}
 	admins, err := handler.ParseTraqIDs("QA_ADMIN_USERS", os.Getenv("QA_ADMIN_USERS"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	h := handler.New(db, members, admins)
+	h := handler.New(db, admins)
+	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
+	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
 
 	assetsDir := getenv("ASSETS_DIR", "")

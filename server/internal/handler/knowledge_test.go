@@ -14,7 +14,6 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/traP-jp/h26w_21/server/internal/handler"
-	"github.com/traP-jp/h26w_21/server/internal/middleware/authx"
 )
 
 const (
@@ -37,7 +36,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	}
 
 	e := knowledgeTestRouter(t, db)
-	for _, id := range []string{"", "unknown", "Mock-alice"} {
+	for _, id := range []string{"", "not a traQ ID", strings.Repeat("a", 33)} {
 		knowledgeRequest(t, e, http.MethodGet, "/api/questions", id, "", http.StatusUnauthorized)
 	}
 	profile := decodeKnowledge[handler.MemberProfile](t, knowledgeRequest(t, e, http.MethodGet, "/api/me", alice, "", http.StatusOK))
@@ -65,6 +64,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	statusPath, answersPath := questionPath+"/status", questionPath+"/answers"
 	knowledgeRequest(t, e, http.MethodGet, "/api/questions/2147483648", alice, "", http.StatusBadRequest)
 	knowledgeRequest(t, e, http.MethodGet, "/api/questions/0", alice, "", http.StatusBadRequest)
+	knowledgeRequest(t, e, http.MethodGet, "/api/unknown", alice, "", http.StatusNotFound)
 	knowledgeRequest(t, e, http.MethodGet, "/api/questions/abc", alice, "", http.StatusBadRequest)
 	knowledgeRequest(t, e, http.MethodPatch, "/api/answers/2147483647", alice, `{"body":"text"}`, http.StatusNotFound)
 	knowledgeRequest(t, e, http.MethodGet, "/api/questions/2147483647", alice, "", http.StatusNotFound)
@@ -147,8 +147,11 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 func knowledgeTestRouter(t *testing.T, db *sqlx.DB) *echo.Echo {
 	t.Helper()
 	e := echo.New()
-	e.Use(authx.Soft())
-	handler.New(db, map[string]bool{alice: true, bob: true, admin: true}, map[string]bool{admin: true}).RegisterRoutes(e)
+	h := handler.New(db, map[string]bool{admin: true})
+	e.Use(h.RequireMember)
+	h.RegisterRoutes(e)
+	// 本番と同じく、画面配信用のルートがあっても /api が奪われないことを確かめる。
+	e.GET("/*", func(c echo.Context) error { return c.String(http.StatusOK, "index.html") })
 	return e
 }
 
@@ -163,7 +166,7 @@ func knowledgeRequest(t *testing.T, e *echo.Echo, method, path, member, body str
 		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 	}
 	if member != "" {
-		req.Header.Set(authx.HeaderForwardedUser, member)
+		req.Header.Set(handler.HeaderForwardedUser, member)
 	}
 	res := httptest.NewRecorder()
 	e.ServeHTTP(res, req)

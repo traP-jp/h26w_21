@@ -4,7 +4,7 @@
 
 リポジトリのルートから `mise run server` を実行します。MySQL の起動とマイグレーションが完了すると、API を `http://127.0.0.1:8080` で呼び出せます。[サーバーの起動手順](../server/README.md)
 
-ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で登録済みのモック部員の traQ ID を渡します。既定の ID は `mock-alice`、`mock-bob`、`mock-admin` です。ブラウザーからは Vite の開発用プロキシを通して同じオリジンの `/api` を呼び出します。プロキシがヘッダーを付けます。[クライアントの起動手順](../client/README.md)
+ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。開発環境では `mock-admin` が管理者です。ブラウザーからは Vite の開発用プロキシを通して同じオリジンの `/api` を呼び出します。プロキシがヘッダーを付けます。[クライアントの起動手順](../client/README.md)
 
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' \
@@ -38,8 +38,8 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 | ステータス | 条件 |
 | --- | --- |
 | `400 Bad Request` | ID、ページ指定、JSON、または入力値が不正 |
-| `401 Unauthorized` | 利用者を識別できない。ローカルではヘッダーの指定漏れや未登録のモック部員が該当する |
-| `403 Forbidden` | 操作権限がない。部内公開時は、識別済みの利用者に部員資格がない場合も該当する |
+| `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない |
+| `403 Forbidden` | 操作権限がない。他人の投稿の編集や、質問者・管理者以外による状態変更が該当する |
 | `404 Not Found` | 指定された質問または回答が存在しない |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 
@@ -71,9 +71,9 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 ## 認証の運用
 
-- ローカルでは、サーバー側の `QA_DEV_USERS` に利用できるモック部員、`QA_ADMIN_USERS` に管理者の traQ ID をカンマ区切りで指定します。既定の管理者は `mock-admin` です。API は既存の認証ミドルウェアが読み取った ID を照合します。[サーバー設定](../server/README.md#環境変数) · [認証ミドルウェア](../server/internal/middleware/authx/authx.go)
+- サーバーは `X-Forwarded-User` の traQ ID をそのまま部員として扱います。ヘッダーがない、または traQ ID の形式でないリクエストは、画面のファイルを含めて `401` になります。管理者は `QA_ADMIN_USERS` に traQ ID をカンマ区切りで指定します。開発環境の既定は `mock-admin` です。[サーバー設定](../server/README.md#環境変数) · [認証ミドルウェア](../server/internal/handler/auth.go)
 - Vite の開発用プロキシは `/api` をバックエンドに転送し、`X-Forwarded-User` を `QA_DEV_TRAQ_ID` で指定した ID（既定は `mock-alice`）に上書きします。転送先は `QA_DEV_API_TARGET` で指定します。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
-- 部内公開時は閲覧と投稿を部員に限ります。公開までに認証の接続先、部員資格の判定元、資格失効を反映するタイミングを決めます。ヘッダー方式を使う場合は、認証済みの traQ ID を設定する信頼済みプロキシに API への経路を限定します。
+- 本番は NeoShowcase の traQ 認証をログイン必須にして公開し、ログイン済みの利用者を部員とみなします。サーバーはヘッダーの値を検証しないため、アプリには、利用者が付けた `X-Forwarded-User` をログイン済みの ID で上書きするプロキシを通してだけ届くようにします。
 
 ## 保存と最小版の範囲
 
