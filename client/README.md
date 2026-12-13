@@ -20,12 +20,15 @@ pnpm --dir client install
 mise run client
 ```
 
-デフォルトの API ベース URL は `http://localhost:8080` です。
-必要なら `VITE_API_BASE` を設定してください。
+開発中は Vite が同じオリジンの `/api` を `http://127.0.0.1:8080` に転送し、`mock-alice` の traQ ID を付加します。`QA_DEV_API_TARGET` で転送先、`QA_DEV_TRAQ_ID` で部員を変更できます。変更時は Vite を起動し直します。
 
-モックデータは MSW（`src/mocks/`）で管理しており、開発サーバー（`dev`）ではデフォルトで有効になります。
-開発時に実バックエンドへ接続する場合は `VITE_ENABLE_MSW=false` を設定してください。
-質問 API は現在 MSW にのみ実装されています。MSW を無効にした場合や本番ビルドでは、質問 API を提供する接続先が必要です。
+```bash
+QA_DEV_TRAQ_ID=mock-bob mise run client
+```
+
+コンテナ内でフロントエンドを動かす `mise run dev-full` でも `QA_DEV_TRAQ_ID` を指定できます。`VITE_API_BASE` を明示した場合、クライアントは指定先に直接アクセスします。
+
+ホーム画面は、検索・絞り込み・「気になる」を含む MSW（`src/mocks/`）の API を使います。開発サーバーでは MSW が既定で有効です。最小版のバックエンド API を直接試す手順は [サーバーの開発手順](../server/README.md#開発起動) を参照してください。
 
 初期のモックデータは4件で、標準の1ページ20件ではすべて1ページに収まります。
 ページ送りを手動で確認するには、`src/lib/question.ts` の `DEFAULT_QUESTION_PAGE_SIZE` を一時的に `2` に変更してください。確認後は `20` に戻してください。
