@@ -33,6 +33,149 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 	return c.ResponseWriter
 }
 
+// handleAddQuestionInterestRequest は addQuestionInterest オペレーションを処理する。
+//
+// 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。.
+//
+// POST /api/questions/{questionId}/interest
+func (s *Server) handleAddQuestionInterestRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("addQuestionInterest"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/api/questions/{questionId}/interest"),
+	}
+	// 設定で指定した属性を追加する。
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// このリクエストのスパンを開始する。
+	ctx, span := s.cfg.Tracer.Start(r.Context(), AddQuestionInterestOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// コンテキストに Labeler を追加する。
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// 処理時間の計測を開始する。
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// リクエスト数を 1 増やす。
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: AddQuestionInterestOperation,
+			ID:   "addQuestionInterest",
+		}
+	)
+	params, err := decodeAddQuestionInterestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response AddQuestionInterestRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    AddQuestionInterestOperation,
+			OperationSummary: "質問に「気になる」を付ける",
+			OperationID:      "addQuestionInterest",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "questionId",
+					In:   "path",
+				}: params.QuestionId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = AddQuestionInterestParams
+			Response = AddQuestionInterestRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackAddQuestionInterestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.AddQuestionInterest(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.AddQuestionInterest(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeAddQuestionInterestResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateAnswerRequest は createAnswer オペレーションを処理する。
 //
 // 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
@@ -1117,9 +1260,156 @@ func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w htt
 	}
 }
 
+// handleListInterestedMembersRequest は listInterestedMembers オペレーションを処理する。
+//
+// 質問者本人が取得できる。traQ ID
+// の昇順で全員を返す。付けている部員がいない場合、items
+// は空の配列になる。.
+//
+// GET /api/questions/{questionId}/interested-members
+func (s *Server) handleListInterestedMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listInterestedMembers"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/api/questions/{questionId}/interested-members"),
+	}
+	// 設定で指定した属性を追加する。
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// このリクエストのスパンを開始する。
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListInterestedMembersOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// コンテキストに Labeler を追加する。
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// 処理時間の計測を開始する。
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// リクエスト数を 1 増やす。
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListInterestedMembersOperation,
+			ID:   "listInterestedMembers",
+		}
+	)
+	params, err := decodeListInterestedMembersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListInterestedMembersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListInterestedMembersOperation,
+			OperationSummary: "質問に「気になる」を付けている部員を取得する",
+			OperationID:      "listInterestedMembers",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "questionId",
+					In:   "path",
+				}: params.QuestionId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListInterestedMembersParams
+			Response = ListInterestedMembersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListInterestedMembersParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListInterestedMembers(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListInterestedMembers(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListInterestedMembersResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListQuestionsRequest は listQuestions オペレーションを処理する。
 //
-// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+// 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+// 同数の場合や気になる順を指定しない場合は、作成日時と質問 ID
+// の降順で返す。
 // 最終ページを超えた場合も指定したページと総件数を返し、items
 // は空の配列になる。.
 //
@@ -1213,7 +1503,7 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListQuestionsOperation,
-			OperationSummary: "新着質問一覧を取得する",
+			OperationSummary: "質問一覧を取得する",
 			OperationID:      "listQuestions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -1226,6 +1516,10 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 					Name: "pageSize",
 					In:   "query",
 				}: params.PageSize,
+				{
+					Name: "sort",
+					In:   "query",
+				}: params.Sort,
 			},
 			Raw: r,
 		}
@@ -1258,6 +1552,149 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 	}
 
 	if err := encodeListQuestionsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRemoveQuestionInterestRequest は removeQuestionInterest オペレーションを処理する。
+//
+// 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。.
+//
+// DELETE /api/questions/{questionId}/interest
+func (s *Server) handleRemoveQuestionInterestRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("removeQuestionInterest"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/api/questions/{questionId}/interest"),
+	}
+	// 設定で指定した属性を追加する。
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// このリクエストのスパンを開始する。
+	ctx, span := s.cfg.Tracer.Start(r.Context(), RemoveQuestionInterestOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// コンテキストに Labeler を追加する。
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// 処理時間の計測を開始する。
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(codeAttr)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// リクエスト数を 1 増やす。
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RemoveQuestionInterestOperation,
+			ID:   "removeQuestionInterest",
+		}
+	)
+	params, err := decodeRemoveQuestionInterestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RemoveQuestionInterestRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RemoveQuestionInterestOperation,
+			OperationSummary: "質問の「気になる」を外す",
+			OperationID:      "removeQuestionInterest",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "questionId",
+					In:   "path",
+				}: params.QuestionId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RemoveQuestionInterestParams
+			Response = RemoveQuestionInterestRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRemoveQuestionInterestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RemoveQuestionInterest(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RemoveQuestionInterest(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRemoveQuestionInterestResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

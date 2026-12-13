@@ -29,7 +29,11 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	dsn := startMySQL(t, context.Background())
 	db := connectDBWithRetry(t, dsn)
 	t.Cleanup(func() { _ = db.Close() })
-	for _, path := range []string{"../../migrations/000001_init.up.sql", "../../migrations/000002_knowledge.up.sql"} {
+	for _, path := range []string{
+		"../../migrations/000001_init.up.sql",
+		"../../migrations/000002_knowledge.up.sql",
+		"../../migrations/000003_question_interests.up.sql",
+	} {
 		script, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -123,6 +127,10 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 		t.Fatalf("out-of-range page = %+v", page)
 	}
 
+	t.Run("question interest", func(t *testing.T) {
+		testQuestionInterest(t, e, reopened, latest.ID)
+	})
+
 	knowledgeRequest(t, e, http.MethodPost, "/initialize", "", "", http.StatusNoContent)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -134,9 +142,92 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	if detail.Title != "訂正" || detail.Body != "  更新\n" || detail.Author.DisplayName != "更新した名前" || !detail.Permissions.CanEdit {
 		t.Fatalf("persisted question = %+v", detail)
 	}
+	if detail.Interested || detail.InterestCount != 1 {
+		t.Fatalf("persisted question interest = (%v, %d)", detail.Interested, detail.InterestCount)
+	}
 	if len(detail.Answers) != 2 || detail.Answers[0].ID != first.ID || detail.Answers[1].ID != second.ID ||
 		detail.Answers[0].Body != "訂正済み" || detail.Answers[0].Author.DisplayName != "更新した名前" || !detail.Answers[0].Permissions.CanEdit {
 		t.Fatalf("persisted answers = %+v", detail.Answers)
+	}
+}
+
+func testQuestionInterest(t *testing.T, e *echo.Echo, question openapi.Question, latestID openapi.PostId) {
+	t.Helper()
+	questionPath := fmt.Sprintf("/api/questions/%d", question.ID)
+	interestPath := questionPath + "/interest"
+	membersPath := questionPath + "/interested-members"
+	latestInterestPath := fmt.Sprintf("/api/questions/%d/interest", latestID)
+
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		knowledgeRequest(t, e, method, interestPath, "", "", http.StatusUnauthorized)
+		knowledgeRequest(t, e, method, "/api/questions/0/interest", alice, "", http.StatusBadRequest)
+		knowledgeRequest(t, e, method, "/api/questions/2147483647/interest", alice, "", http.StatusNotFound)
+	}
+	knowledgeRequest(t, e, http.MethodGet, membersPath, "", "", http.StatusUnauthorized)
+	knowledgeRequest(t, e, http.MethodGet, "/api/questions/2147483647/interested-members", alice, "", http.StatusNotFound)
+	for _, member := range []string{bob, admin} {
+		knowledgeRequest(t, e, http.MethodGet, membersPath, member, "", http.StatusForbidden)
+	}
+	empty := decodeKnowledge[openapi.InterestedMembers](t, knowledgeRequest(t, e, http.MethodGet, membersPath, alice, "", http.StatusOK))
+	if empty.Items == nil || len(empty.Items) != 0 {
+		t.Fatalf("initial interested members = %+v", empty.Items)
+	}
+
+	counts := make(chan openapi.InterestCount, 2)
+	t.Run("concurrent adds from different members", func(t *testing.T) {
+		for _, member := range []string{alice, bob} {
+			t.Run(member, func(t *testing.T) {
+				t.Parallel()
+				got := decodeKnowledge[openapi.QuestionInterest](t, knowledgeRequest(t, e, http.MethodPost, interestPath, member, "", http.StatusOK))
+				if got.ID != question.ID || !got.Interested {
+					t.Fatalf("added interest = %+v", got)
+				}
+				counts <- got.InterestCount
+			})
+		}
+	})
+	close(counts)
+	observed := make(map[openapi.InterestCount]bool)
+	for count := range counts {
+		observed[count] = true
+	}
+	if !observed[1] || !observed[2] {
+		t.Fatalf("concurrent response counts = %v, want 1 and 2", observed)
+	}
+
+	expectInterest := func(method, path, member string, count openapi.InterestCount) {
+		t.Helper()
+		got := decodeKnowledge[openapi.QuestionInterest](t, knowledgeRequest(t, e, method, path, member, "", http.StatusOK))
+		if got.Interested != openapi.Interested(method == http.MethodPost) || got.InterestCount != count {
+			t.Fatalf("%s %s as %s returned %+v, want count %d", method, path, member, got, count)
+		}
+	}
+	expectInterest(http.MethodPost, interestPath, bob, 2)
+	members := decodeKnowledge[openapi.InterestedMembers](t, knowledgeRequest(t, e, http.MethodGet, membersPath, alice, "", http.StatusOK))
+	if len(members.Items) != 2 || members.Items[0] != (openapi.MemberProfile{TraqId: alice, DisplayName: "更新した名前"}) ||
+		members.Items[1] != (openapi.MemberProfile{TraqId: bob, DisplayName: bob}) {
+		t.Fatalf("interested members = %+v", members.Items)
+	}
+	detail := decodeKnowledge[openapi.QuestionDetail](t, knowledgeRequest(t, e, http.MethodGet, questionPath, admin, "", http.StatusOK))
+	if detail.Interested || detail.InterestCount != 2 || detail.UpdatedAt != question.UpdatedAt {
+		t.Fatalf("question detail after interest = %+v", detail)
+	}
+
+	expectInterest(http.MethodPost, latestInterestPath, bob, 1)
+	page := decodeKnowledge[openapi.QuestionPage](t, knowledgeRequest(t, e, http.MethodGet, "/api/questions?sort=interest&pageSize=1", bob, "", http.StatusOK))
+	if len(page.Items) != 1 || page.Items[0].ID != question.ID || !page.Items[0].Interested || page.Items[0].InterestCount != 2 {
+		t.Fatalf("first interest page = %+v", page)
+	}
+	expectInterest(http.MethodDelete, interestPath, alice, 1)
+	expectInterest(http.MethodDelete, interestPath, alice, 1)
+	tied := decodeKnowledge[openapi.QuestionPage](t, knowledgeRequest(t, e, http.MethodGet, "/api/questions?sort=interest", alice, "", http.StatusOK))
+	if len(tied.Items) != 2 || tied.Items[0].ID != latestID || tied.Items[0].Interested || tied.Items[1].Interested {
+		t.Fatalf("tied interest sort = %+v", tied)
+	}
+	expectInterest(http.MethodDelete, latestInterestPath, bob, 0)
+	fallback := decodeKnowledge[openapi.QuestionPage](t, knowledgeRequest(t, e, http.MethodGet, "/api/questions?sort=updated", alice, "", http.StatusOK))
+	if len(fallback.Items) != 2 || fallback.Items[0].ID != latestID || fallback.Items[1].InterestCount != 1 {
+		t.Fatalf("fallback sort = %+v", fallback)
 	}
 }
 

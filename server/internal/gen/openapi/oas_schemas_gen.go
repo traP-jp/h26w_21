@@ -8,6 +8,26 @@ import (
 	"github.com/go-faster/errors"
 )
 
+type AddQuestionInterestBadRequest ApiError
+
+func (*AddQuestionInterestBadRequest) addQuestionInterestRes() {}
+
+type AddQuestionInterestForbidden ApiError
+
+func (*AddQuestionInterestForbidden) addQuestionInterestRes() {}
+
+type AddQuestionInterestInternalServerError ApiError
+
+func (*AddQuestionInterestInternalServerError) addQuestionInterestRes() {}
+
+type AddQuestionInterestNotFound ApiError
+
+func (*AddQuestionInterestNotFound) addQuestionInterestRes() {}
+
+type AddQuestionInterestUnauthorized ApiError
+
+func (*AddQuestionInterestUnauthorized) addQuestionInterestRes() {}
+
 // 参照先 #/components/schemas/Answer
 type Answer struct {
 	ID         PostId        `json:"id"`
@@ -407,6 +427,47 @@ func (*GetQuestionUnauthorized) getQuestionRes() {}
 // InitializeNoContent is response for Initialize operation.
 type InitializeNoContent struct{}
 
+type InterestCount int32
+
+type Interested bool
+
+// 参照先 #/components/schemas/InterestedMembers
+type InterestedMembers struct {
+	Items []MemberProfile `json:"items"`
+}
+
+// GetItems は Items の値を返す。
+func (s *InterestedMembers) GetItems() []MemberProfile {
+	return s.Items
+}
+
+// SetItems は Items の値を設定する。
+func (s *InterestedMembers) SetItems(val []MemberProfile) {
+	s.Items = val
+}
+
+func (*InterestedMembers) listInterestedMembersRes() {}
+
+type ListInterestedMembersBadRequest ApiError
+
+func (*ListInterestedMembersBadRequest) listInterestedMembersRes() {}
+
+type ListInterestedMembersForbidden ApiError
+
+func (*ListInterestedMembersForbidden) listInterestedMembersRes() {}
+
+type ListInterestedMembersInternalServerError ApiError
+
+func (*ListInterestedMembersInternalServerError) listInterestedMembersRes() {}
+
+type ListInterestedMembersNotFound ApiError
+
+func (*ListInterestedMembersNotFound) listInterestedMembersRes() {}
+
+type ListInterestedMembersUnauthorized ApiError
+
+func (*ListInterestedMembersUnauthorized) listInterestedMembersRes() {}
+
 type ListQuestionsBadRequest ApiError
 
 func (*ListQuestionsBadRequest) listQuestionsRes() {}
@@ -678,6 +739,52 @@ func (o OptQuestionTitle) Or(d QuestionTitle) QuestionTitle {
 	return d
 }
 
+// NewOptString は値に v を設定した新しい OptString を返す。
+func NewOptString(v string) OptString {
+	return OptString{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptString は省略可能な string を表す。
+type OptString struct {
+	Value string
+	Set   bool
+}
+
+// IsSet は OptString に値が設定されていれば true を返す。
+func (o OptString) IsSet() bool { return o.Set }
+
+// Reset は値を未設定にする。
+func (o *OptString) Reset() {
+	var v string
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo は値に v を設定する。
+func (o *OptString) SetTo(v string) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get は値と、その値が設定されているかを示す真偽値を返す。
+func (o OptString) Get() (v string, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or は値が設定されていればその値を返し、未設定なら引数を返す。
+func (o OptString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 type PageNumber int32
 
 type PageSize int32
@@ -689,13 +796,15 @@ type PostId int32
 // 統合したスキーマ。
 // 参照先 #/components/schemas/Question
 type Question struct {
-	ID        PostId         `json:"id"`
-	Title     QuestionTitle  `json:"title"`
-	Status    QuestionStatus `json:"status"`
-	Author    MemberProfile  `json:"author"`
-	CreatedAt UtcTimestamp   `json:"createdAt"`
-	UpdatedAt UtcTimestamp   `json:"updatedAt"`
-	Body      PostBody       `json:"body"`
+	ID            PostId         `json:"id"`
+	Title         QuestionTitle  `json:"title"`
+	Status        QuestionStatus `json:"status"`
+	Author        MemberProfile  `json:"author"`
+	CreatedAt     UtcTimestamp   `json:"createdAt"`
+	UpdatedAt     UtcTimestamp   `json:"updatedAt"`
+	Interested    Interested     `json:"interested"`
+	InterestCount InterestCount  `json:"interestCount"`
+	Body          PostBody       `json:"body"`
 }
 
 // GetID は ID の値を返す。
@@ -726,6 +835,16 @@ func (s *Question) GetCreatedAt() UtcTimestamp {
 // GetUpdatedAt は UpdatedAt の値を返す。
 func (s *Question) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
+}
+
+// GetInterested は Interested の値を返す。
+func (s *Question) GetInterested() Interested {
+	return s.Interested
+}
+
+// GetInterestCount は InterestCount の値を返す。
+func (s *Question) GetInterestCount() InterestCount {
+	return s.InterestCount
 }
 
 // GetBody は Body の値を返す。
@@ -763,6 +882,16 @@ func (s *Question) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
+// SetInterested は Interested の値を設定する。
+func (s *Question) SetInterested(val Interested) {
+	s.Interested = val
+}
+
+// SetInterestCount は InterestCount の値を設定する。
+func (s *Question) SetInterestCount(val InterestCount) {
+	s.InterestCount = val
+}
+
 // SetBody は Body の値を設定する。
 func (s *Question) SetBody(val PostBody) {
 	s.Body = val
@@ -775,15 +904,17 @@ func (*Question) updateQuestionStatusRes() {}
 // 統合したスキーマ。
 // 参照先 #/components/schemas/QuestionDetail
 type QuestionDetail struct {
-	ID          PostId              `json:"id"`
-	Title       QuestionTitle       `json:"title"`
-	Status      QuestionStatus      `json:"status"`
-	Author      MemberProfile       `json:"author"`
-	CreatedAt   UtcTimestamp        `json:"createdAt"`
-	UpdatedAt   UtcTimestamp        `json:"updatedAt"`
-	Body        PostBody            `json:"body"`
-	Answers     []AnswerDetail      `json:"answers"`
-	Permissions QuestionPermissions `json:"permissions"`
+	ID            PostId              `json:"id"`
+	Title         QuestionTitle       `json:"title"`
+	Status        QuestionStatus      `json:"status"`
+	Author        MemberProfile       `json:"author"`
+	CreatedAt     UtcTimestamp        `json:"createdAt"`
+	UpdatedAt     UtcTimestamp        `json:"updatedAt"`
+	Interested    Interested          `json:"interested"`
+	InterestCount InterestCount       `json:"interestCount"`
+	Body          PostBody            `json:"body"`
+	Answers       []AnswerDetail      `json:"answers"`
+	Permissions   QuestionPermissions `json:"permissions"`
 }
 
 // GetID は ID の値を返す。
@@ -814,6 +945,16 @@ func (s *QuestionDetail) GetCreatedAt() UtcTimestamp {
 // GetUpdatedAt は UpdatedAt の値を返す。
 func (s *QuestionDetail) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
+}
+
+// GetInterested は Interested の値を返す。
+func (s *QuestionDetail) GetInterested() Interested {
+	return s.Interested
+}
+
+// GetInterestCount は InterestCount の値を返す。
+func (s *QuestionDetail) GetInterestCount() InterestCount {
+	return s.InterestCount
 }
 
 // GetBody は Body の値を返す。
@@ -861,6 +1002,16 @@ func (s *QuestionDetail) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
+// SetInterested は Interested の値を設定する。
+func (s *QuestionDetail) SetInterested(val Interested) {
+	s.Interested = val
+}
+
+// SetInterestCount は InterestCount の値を設定する。
+func (s *QuestionDetail) SetInterestCount(val InterestCount) {
+	s.InterestCount = val
+}
+
 // SetBody は Body の値を設定する。
 func (s *QuestionDetail) SetBody(val PostBody) {
 	s.Body = val
@@ -878,14 +1029,56 @@ func (s *QuestionDetail) SetPermissions(val QuestionPermissions) {
 
 func (*QuestionDetail) getQuestionRes() {}
 
+// 参照先 #/components/schemas/QuestionInterest
+type QuestionInterest struct {
+	ID            PostId        `json:"id"`
+	Interested    Interested    `json:"interested"`
+	InterestCount InterestCount `json:"interestCount"`
+}
+
+// GetID は ID の値を返す。
+func (s *QuestionInterest) GetID() PostId {
+	return s.ID
+}
+
+// GetInterested は Interested の値を返す。
+func (s *QuestionInterest) GetInterested() Interested {
+	return s.Interested
+}
+
+// GetInterestCount は InterestCount の値を返す。
+func (s *QuestionInterest) GetInterestCount() InterestCount {
+	return s.InterestCount
+}
+
+// SetID は ID の値を設定する。
+func (s *QuestionInterest) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetInterested は Interested の値を設定する。
+func (s *QuestionInterest) SetInterested(val Interested) {
+	s.Interested = val
+}
+
+// SetInterestCount は InterestCount の値を設定する。
+func (s *QuestionInterest) SetInterestCount(val InterestCount) {
+	s.InterestCount = val
+}
+
+func (*QuestionInterest) addQuestionInterestRes()    {}
+func (*QuestionInterest) removeQuestionInterestRes() {}
+
 // 参照先 #/components/schemas/QuestionListItem
 type QuestionListItem struct {
-	ID        PostId         `json:"id"`
-	Title     QuestionTitle  `json:"title"`
-	Status    QuestionStatus `json:"status"`
-	Author    MemberProfile  `json:"author"`
-	CreatedAt UtcTimestamp   `json:"createdAt"`
-	UpdatedAt UtcTimestamp   `json:"updatedAt"`
+	ID            PostId         `json:"id"`
+	Title         QuestionTitle  `json:"title"`
+	Status        QuestionStatus `json:"status"`
+	Author        MemberProfile  `json:"author"`
+	CreatedAt     UtcTimestamp   `json:"createdAt"`
+	UpdatedAt     UtcTimestamp   `json:"updatedAt"`
+	Interested    Interested     `json:"interested"`
+	InterestCount InterestCount  `json:"interestCount"`
 }
 
 // GetID は ID の値を返す。
@@ -918,6 +1111,16 @@ func (s *QuestionListItem) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
+// GetInterested は Interested の値を返す。
+func (s *QuestionListItem) GetInterested() Interested {
+	return s.Interested
+}
+
+// GetInterestCount は InterestCount の値を返す。
+func (s *QuestionListItem) GetInterestCount() InterestCount {
+	return s.InterestCount
+}
+
 // SetID は ID の値を設定する。
 func (s *QuestionListItem) SetID(val PostId) {
 	s.ID = val
@@ -946,6 +1149,16 @@ func (s *QuestionListItem) SetCreatedAt(val UtcTimestamp) {
 // SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *QuestionListItem) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
+}
+
+// SetInterested は Interested の値を設定する。
+func (s *QuestionListItem) SetInterested(val Interested) {
+	s.Interested = val
+}
+
+// SetInterestCount は InterestCount の値を設定する。
+func (s *QuestionListItem) SetInterestCount(val InterestCount) {
+	s.InterestCount = val
 }
 
 // 参照先 #/components/schemas/QuestionPage
@@ -1069,6 +1282,26 @@ func (s *QuestionStatus) UnmarshalText(data []byte) error {
 }
 
 type QuestionTitle string
+
+type RemoveQuestionInterestBadRequest ApiError
+
+func (*RemoveQuestionInterestBadRequest) removeQuestionInterestRes() {}
+
+type RemoveQuestionInterestForbidden ApiError
+
+func (*RemoveQuestionInterestForbidden) removeQuestionInterestRes() {}
+
+type RemoveQuestionInterestInternalServerError ApiError
+
+func (*RemoveQuestionInterestInternalServerError) removeQuestionInterestRes() {}
+
+type RemoveQuestionInterestNotFound ApiError
+
+func (*RemoveQuestionInterestNotFound) removeQuestionInterestRes() {}
+
+type RemoveQuestionInterestUnauthorized ApiError
+
+func (*RemoveQuestionInterestUnauthorized) removeQuestionInterestRes() {}
 
 type UpdateAnswerBadRequest ApiError
 

@@ -28,14 +28,17 @@ func (p storedPost) author() openapi.MemberProfile {
 
 type storedQuestion struct {
 	storedPost
-	Title  openapi.QuestionTitle  `db:"title"`
-	Status openapi.QuestionStatus `db:"status"`
+	Title         openapi.QuestionTitle  `db:"title"`
+	Status        openapi.QuestionStatus `db:"status"`
+	Interested    bool                   `db:"interested"`
+	InterestCount openapi.InterestCount  `db:"interest_count"`
 }
 
 func (q storedQuestion) listItem() openapi.QuestionListItem {
 	return openapi.QuestionListItem{
 		ID: q.ID, Title: q.Title, Status: q.Status, Author: q.author(),
 		CreatedAt: openapi.UtcTimestamp(q.CreatedAt.UTC()), UpdatedAt: openapi.UtcTimestamp(q.UpdatedAt.UTC()),
+		Interested: openapi.Interested(q.Interested), InterestCount: q.InterestCount,
 	}
 }
 
@@ -44,6 +47,7 @@ func (q storedQuestion) response() *openapi.Question {
 	return &openapi.Question{
 		ID: item.ID, Title: item.Title, Status: item.Status, Author: item.Author,
 		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt, Body: q.Body,
+		Interested: item.Interested, InterestCount: item.InterestCount,
 	}
 }
 
@@ -61,19 +65,21 @@ func (a storedAnswer) response() *openapi.Answer {
 
 const questionColumns = `
 	q.id, q.author_id, q.title, q.status, q.created_at, q.updated_at,
-	COALESCE(p.display_name, q.author_id) AS display_name`
+	COALESCE(p.display_name, q.author_id) AS display_name,
+	(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
+	EXISTS (SELECT 1 FROM qa_question_interests i WHERE i.question_id = q.id AND i.traq_id = ?) AS interested`
 
 const answersWithProfile = `
 	SELECT a.id, a.question_id, a.author_id, a.body, a.created_at, a.updated_at,
 		COALESCE(p.display_name, a.author_id) AS display_name
 	FROM qa_answers a LEFT JOIN qa_profiles p ON p.traq_id = a.author_id`
 
-func readQuestion(ctx context.Context, tx *sqlx.Tx, id openapi.PostId) (storedQuestion, error) {
+func readQuestion(ctx context.Context, tx *sqlx.Tx, id openapi.PostId, viewerID string) (storedQuestion, error) {
 	var question storedQuestion
 	err := tx.GetContext(ctx, &question, `
 		SELECT `+questionColumns+`, q.body
 		FROM qa_questions q LEFT JOIN qa_profiles p ON p.traq_id = q.author_id
-		WHERE q.id = ?`, id)
+		WHERE q.id = ?`, viewerID, id)
 	return question, knowledgePostError(err, "Question not found")
 }
 

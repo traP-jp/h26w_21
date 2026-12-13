@@ -13,6 +13,15 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// AddQuestionInterest は addQuestionInterest オペレーションを実装する。
+//
+// 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。.
+//
+// POST /api/questions/{questionId}/interest
+func (UnimplementedHandler) AddQuestionInterest(ctx context.Context, params AddQuestionInterestParams) (r AddQuestionInterestRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateAnswer は createAnswer オペレーションを実装する。
 //
 // 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
@@ -86,14 +95,36 @@ func (UnimplementedHandler) Initialize(ctx context.Context) error {
 	return ht.ErrNotImplemented
 }
 
+// ListInterestedMembers は listInterestedMembers オペレーションを実装する。
+//
+// 質問者本人が取得できる。traQ ID
+// の昇順で全員を返す。付けている部員がいない場合、items
+// は空の配列になる。.
+//
+// GET /api/questions/{questionId}/interested-members
+func (UnimplementedHandler) ListInterestedMembers(ctx context.Context, params ListInterestedMembersParams) (r ListInterestedMembersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListQuestions は listQuestions オペレーションを実装する。
 //
-// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+// 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+// 同数の場合や気になる順を指定しない場合は、作成日時と質問 ID
+// の降順で返す。
 // 最終ページを超えた場合も指定したページと総件数を返し、items
 // は空の配列になる。.
 //
 // GET /api/questions
 func (UnimplementedHandler) ListQuestions(ctx context.Context, params ListQuestionsParams) (r ListQuestionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RemoveQuestionInterest は removeQuestionInterest オペレーションを実装する。
+//
+// 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。.
+//
+// DELETE /api/questions/{questionId}/interest
+func (UnimplementedHandler) RemoveQuestionInterest(ctx context.Context, params RemoveQuestionInterestParams) (r RemoveQuestionInterestRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

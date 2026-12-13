@@ -45,6 +45,7 @@ func RegisterKnowledgeAPI(e *echo.Echo, h *Handler, devUsers, adminUsers string)
 	handler := echo.WrapHandler(server)
 	identity := func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
+			c.Response().Header().Set(echo.HeaderCacheControl, "private, no-store")
 			id, known := authx.UserFromContext(c)
 			if !known || !devMembers[id] {
 				return c.JSON(http.StatusUnauthorized, openapi.ApiError{Message: "A configured development member is required"})
@@ -60,6 +61,8 @@ func RegisterKnowledgeAPI(e *echo.Echo, h *Handler, devUsers, adminUsers string)
 	e.Match([]string{http.MethodGet, http.MethodPost}, "/api/questions", handler, identity)
 	e.Match([]string{http.MethodGet, http.MethodPatch}, "/api/questions/:questionId", handler, identity)
 	e.PATCH("/api/questions/:questionId/status", handler, identity)
+	e.Match([]string{http.MethodPost, http.MethodDelete}, "/api/questions/:questionId/interest", handler, identity)
+	e.GET("/api/questions/:questionId/interested-members", handler, identity)
 	e.POST("/api/questions/:questionId/answers", handler, identity)
 	e.PATCH("/api/answers/:answerId", handler, identity)
 	return nil

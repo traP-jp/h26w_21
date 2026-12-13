@@ -14,6 +14,86 @@ import (
 	"github.com/ogen-go/ogen/validate"
 )
 
+// AddQuestionInterestParams は addQuestionInterest オペレーションのパラメーターを表す。
+type AddQuestionInterestParams struct {
+	QuestionId PostId
+}
+
+func unpackAddQuestionInterestParams(packed middleware.Parameters) (params AddQuestionInterestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "questionId",
+			In:   "path",
+		}
+		params.QuestionId = packed[key].(PostId)
+	}
+	return params
+}
+
+func decodeAddQuestionInterestParams(args [1]string, argsEscaped bool, r *http.Request) (params AddQuestionInterestParams, _ error) {
+	// パスパラメーター questionId をデコードする。
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "questionId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotQuestionIdVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotQuestionIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.QuestionId = PostId(paramsDotQuestionIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.QuestionId.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "questionId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CreateAnswerParams は createAnswer オペレーションのパラメーターを表す。
 type CreateAnswerParams struct {
 	QuestionId PostId
@@ -174,10 +254,92 @@ func decodeGetQuestionParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
+// ListInterestedMembersParams は listInterestedMembers オペレーションのパラメーターを表す。
+type ListInterestedMembersParams struct {
+	QuestionId PostId
+}
+
+func unpackListInterestedMembersParams(packed middleware.Parameters) (params ListInterestedMembersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "questionId",
+			In:   "path",
+		}
+		params.QuestionId = packed[key].(PostId)
+	}
+	return params
+}
+
+func decodeListInterestedMembersParams(args [1]string, argsEscaped bool, r *http.Request) (params ListInterestedMembersParams, _ error) {
+	// パスパラメーター questionId をデコードする。
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "questionId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotQuestionIdVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotQuestionIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.QuestionId = PostId(paramsDotQuestionIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.QuestionId.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "questionId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListQuestionsParams は listQuestions オペレーションのパラメーターを表す。
 type ListQuestionsParams struct {
 	Page     OptPageNumber `json:",omitempty,omitzero"`
 	PageSize OptPageSize   `json:",omitempty,omitzero"`
+	// Interest の場合は気になる順。その他の値や未指定時は新着順。.
+	Sort OptString `json:",omitempty,omitzero"`
 }
 
 func unpackListQuestionsParams(packed middleware.Parameters) (params ListQuestionsParams) {
@@ -197,6 +359,15 @@ func unpackListQuestionsParams(packed middleware.Parameters) (params ListQuestio
 		}
 		if v, ok := packed[key]; ok {
 			params.PageSize = v.(OptPageSize)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sort = v.(OptString)
 		}
 	}
 	return params
@@ -337,6 +508,127 @@ func decodeListQuestionsParams(args [0]string, argsEscaped bool, r *http.Request
 		return params, &ogenerrors.DecodeParamError{
 			Name: "pageSize",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	// クエリパラメーター sort をデコードする。
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sort.SetTo(paramsDotSortVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// RemoveQuestionInterestParams は removeQuestionInterest オペレーションのパラメーターを表す。
+type RemoveQuestionInterestParams struct {
+	QuestionId PostId
+}
+
+func unpackRemoveQuestionInterestParams(packed middleware.Parameters) (params RemoveQuestionInterestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "questionId",
+			In:   "path",
+		}
+		params.QuestionId = packed[key].(PostId)
+	}
+	return params
+}
+
+func decodeRemoveQuestionInterestParams(args [1]string, argsEscaped bool, r *http.Request) (params RemoveQuestionInterestParams, _ error) {
+	// パスパラメーター questionId をデコードする。
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "questionId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotQuestionIdVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotQuestionIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.QuestionId = PostId(paramsDotQuestionIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.QuestionId.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "questionId",
+			In:   "path",
 			Err:  err,
 		}
 	}

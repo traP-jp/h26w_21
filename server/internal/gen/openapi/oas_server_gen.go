@@ -8,6 +8,12 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// AddQuestionInterest は addQuestionInterest オペレーションを実装する。
+	//
+	// 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。.
+	//
+	// POST /api/questions/{questionId}/interest
+	AddQuestionInterest(ctx context.Context, params AddQuestionInterestParams) (AddQuestionInterestRes, error)
 	// CreateAnswer は createAnswer オペレーションを実装する。
 	//
 	// 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
@@ -57,14 +63,30 @@ type Handler interface {
 	//
 	// POST /initialize
 	Initialize(ctx context.Context) error
+	// ListInterestedMembers は listInterestedMembers オペレーションを実装する。
+	//
+	// 質問者本人が取得できる。traQ ID
+	// の昇順で全員を返す。付けている部員がいない場合、items
+	// は空の配列になる。.
+	//
+	// GET /api/questions/{questionId}/interested-members
+	ListInterestedMembers(ctx context.Context, params ListInterestedMembersParams) (ListInterestedMembersRes, error)
 	// ListQuestions は listQuestions オペレーションを実装する。
 	//
-	// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+	// 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+	// 同数の場合や気になる順を指定しない場合は、作成日時と質問 ID
+	// の降順で返す。
 	// 最終ページを超えた場合も指定したページと総件数を返し、items
 	// は空の配列になる。.
 	//
 	// GET /api/questions
 	ListQuestions(ctx context.Context, params ListQuestionsParams) (ListQuestionsRes, error)
+	// RemoveQuestionInterest は removeQuestionInterest オペレーションを実装する。
+	//
+	// 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。.
+	//
+	// DELETE /api/questions/{questionId}/interest
+	RemoveQuestionInterest(ctx context.Context, params RemoveQuestionInterestParams) (RemoveQuestionInterestRes, error)
 	// UpdateAnswer は updateAnswer オペレーションを実装する。
 	//
 	// 投稿者本人が本文を更新できる。後から保存した本文を採用する。.

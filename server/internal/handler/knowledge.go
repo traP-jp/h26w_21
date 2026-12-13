@@ -36,9 +36,14 @@ func (h *Handler) UpdateMe(ctx context.Context, req *openapi.UpdateMeRequest) (o
 }
 
 func (h *Handler) ListQuestions(ctx context.Context, params openapi.ListQuestionsParams) (openapi.ListQuestionsRes, error) {
+	member := knowledgeMemberFrom(ctx)
 	page := params.Page.Or(1)
 	size := params.PageSize.Or(20)
 	offset := (int64(page) - 1) * int64(size)
+	order := `q.created_at DESC, q.id DESC`
+	if params.Sort.Or("") == "interest" {
+		order = `interest_count DESC, ` + order
+	}
 	return inTransaction(ctx, h.db, &knowledgeReadSnapshot, func(tx *sqlx.Tx) (openapi.ListQuestionsRes, error) {
 		var total int32
 		if err := tx.GetContext(ctx, &total, `SELECT COUNT(*) FROM qa_questions`); err != nil {
@@ -50,7 +55,7 @@ func (h *Handler) ListQuestions(ctx context.Context, params openapi.ListQuestion
 			if err := tx.SelectContext(ctx, &questions, `
 				SELECT `+questionColumns+`
 				FROM qa_questions q LEFT JOIN qa_profiles p ON p.traq_id = q.author_id
-				ORDER BY q.created_at DESC, q.id DESC LIMIT ? OFFSET ?`, size, offset); err != nil {
+				ORDER BY `+order+` LIMIT ? OFFSET ?`, member.id, size, offset); err != nil {
 				return nil, err
 			}
 			for _, question := range questions {
@@ -74,7 +79,7 @@ func (h *Handler) CreateQuestion(ctx context.Context, req *openapi.CreateQuestio
 		if err != nil {
 			return nil, err
 		}
-		question, err := readQuestion(ctx, tx, openapi.PostId(id))
+		question, err := readQuestion(ctx, tx, openapi.PostId(id), member.id)
 		if err != nil {
 			return nil, err
 		}
@@ -85,7 +90,7 @@ func (h *Handler) CreateQuestion(ctx context.Context, req *openapi.CreateQuestio
 func (h *Handler) GetQuestion(ctx context.Context, params openapi.GetQuestionParams) (openapi.GetQuestionRes, error) {
 	member := knowledgeMemberFrom(ctx)
 	return inTransaction(ctx, h.db, &knowledgeReadSnapshot, func(tx *sqlx.Tx) (openapi.GetQuestionRes, error) {
-		question, err := readQuestion(ctx, tx, params.QuestionId)
+		question, err := readQuestion(ctx, tx, params.QuestionId, member.id)
 		if err != nil {
 			return nil, err
 		}
@@ -108,6 +113,7 @@ func (h *Handler) GetQuestion(ctx context.Context, params openapi.GetQuestionPar
 		return &openapi.QuestionDetail{
 			ID: response.ID, Title: response.Title, Status: response.Status, Author: response.Author,
 			CreatedAt: response.CreatedAt, UpdatedAt: response.UpdatedAt, Body: response.Body, Answers: answers,
+			Interested: response.Interested, InterestCount: response.InterestCount,
 			Permissions: openapi.QuestionPermissions{CanEdit: ownQuestion, CanChangeStatus: ownQuestion || member.isAdmin},
 		}, nil
 	})
@@ -151,7 +157,7 @@ func (h *Handler) changeQuestion(ctx context.Context, id openapi.PostId, allowAd
 				return nil, err
 			}
 		}
-		question, err := readQuestion(ctx, tx, id)
+		question, err := readQuestion(ctx, tx, id, member.id)
 		if err != nil {
 			return nil, err
 		}

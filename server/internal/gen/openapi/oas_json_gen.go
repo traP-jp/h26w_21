@@ -13,6 +13,196 @@ import (
 	"github.com/ogen-go/ogen/validate"
 )
 
+// Encode は AddQuestionInterestBadRequest を JSON にエンコードする。
+func (s *AddQuestionInterestBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から AddQuestionInterestBadRequest をデコードする。
+func (s *AddQuestionInterestBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AddQuestionInterestBadRequest to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = AddQuestionInterestBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *AddQuestionInterestBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *AddQuestionInterestBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は AddQuestionInterestForbidden を JSON にエンコードする。
+func (s *AddQuestionInterestForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から AddQuestionInterestForbidden をデコードする。
+func (s *AddQuestionInterestForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AddQuestionInterestForbidden to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = AddQuestionInterestForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *AddQuestionInterestForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *AddQuestionInterestForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は AddQuestionInterestInternalServerError を JSON にエンコードする。
+func (s *AddQuestionInterestInternalServerError) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から AddQuestionInterestInternalServerError をデコードする。
+func (s *AddQuestionInterestInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AddQuestionInterestInternalServerError to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = AddQuestionInterestInternalServerError(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *AddQuestionInterestInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *AddQuestionInterestInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は AddQuestionInterestNotFound を JSON にエンコードする。
+func (s *AddQuestionInterestNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から AddQuestionInterestNotFound をデコードする。
+func (s *AddQuestionInterestNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AddQuestionInterestNotFound to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = AddQuestionInterestNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *AddQuestionInterestNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *AddQuestionInterestNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は AddQuestionInterestUnauthorized を JSON にエンコードする。
+func (s *AddQuestionInterestUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から AddQuestionInterestUnauthorized をデコードする。
+func (s *AddQuestionInterestUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AddQuestionInterestUnauthorized to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = AddQuestionInterestUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *AddQuestionInterestUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *AddQuestionInterestUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode は json.Marshaler を実装する。
 func (s *Answer) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -1753,6 +1943,382 @@ func (s *GetQuestionUnauthorized) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode は InterestCount を JSON にエンコードする。
+func (s InterestCount) Encode(e *jx.Encoder) {
+	unwrapped := int32(s)
+
+	e.Int32(unwrapped)
+}
+
+// Decode は JSON から InterestCount をデコードする。
+func (s *InterestCount) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InterestCount to nil")
+	}
+	var unwrapped int32
+	if err := func() error {
+		v, err := d.Int32()
+		unwrapped = int32(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = InterestCount(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s InterestCount) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *InterestCount) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は Interested を JSON にエンコードする。
+func (s Interested) Encode(e *jx.Encoder) {
+	unwrapped := bool(s)
+
+	e.Bool(unwrapped)
+}
+
+// Decode は JSON から Interested をデコードする。
+func (s *Interested) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode Interested to nil")
+	}
+	var unwrapped bool
+	if err := func() error {
+		v, err := d.Bool()
+		unwrapped = bool(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = Interested(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s Interested) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *Interested) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は json.Marshaler を実装する。
+func (s *InterestedMembers) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields は各フィールドをエンコードする。
+func (s *InterestedMembers) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfInterestedMembers = [1]string{
+	0: "items",
+}
+
+// Decode は JSON から InterestedMembers をデコードする。
+func (s *InterestedMembers) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InterestedMembers to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]MemberProfile, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem MemberProfile
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InterestedMembers")
+	}
+	// 必須フィールドを検証する。
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// 必須フィールドのビットだけを取り出し、XOR でマスクと一致するか確認する。
+			//
+			// XOR の結果が 0 以外なら、期待したビットと一致せず、必須フィールドが不足している。
+			// ここで立っているビットは、不足しているフィールドに対応する。
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInterestedMembers) {
+					name = jsonFieldsNameOfInterestedMembers[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// ビットをクリアする。
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *InterestedMembers) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *InterestedMembers) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は ListInterestedMembersBadRequest を JSON にエンコードする。
+func (s *ListInterestedMembersBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から ListInterestedMembersBadRequest をデコードする。
+func (s *ListInterestedMembersBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListInterestedMembersBadRequest to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListInterestedMembersBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *ListInterestedMembersBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *ListInterestedMembersBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は ListInterestedMembersForbidden を JSON にエンコードする。
+func (s *ListInterestedMembersForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から ListInterestedMembersForbidden をデコードする。
+func (s *ListInterestedMembersForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListInterestedMembersForbidden to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListInterestedMembersForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *ListInterestedMembersForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *ListInterestedMembersForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は ListInterestedMembersInternalServerError を JSON にエンコードする。
+func (s *ListInterestedMembersInternalServerError) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から ListInterestedMembersInternalServerError をデコードする。
+func (s *ListInterestedMembersInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListInterestedMembersInternalServerError to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListInterestedMembersInternalServerError(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *ListInterestedMembersInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *ListInterestedMembersInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は ListInterestedMembersNotFound を JSON にエンコードする。
+func (s *ListInterestedMembersNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から ListInterestedMembersNotFound をデコードする。
+func (s *ListInterestedMembersNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListInterestedMembersNotFound to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListInterestedMembersNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *ListInterestedMembersNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *ListInterestedMembersNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は ListInterestedMembersUnauthorized を JSON にエンコードする。
+func (s *ListInterestedMembersUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から ListInterestedMembersUnauthorized をデコードする。
+func (s *ListInterestedMembersUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListInterestedMembersUnauthorized to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = ListInterestedMembersUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *ListInterestedMembersUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *ListInterestedMembersUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode は ListQuestionsBadRequest を JSON にエンコードする。
 func (s *ListQuestionsBadRequest) Encode(e *jx.Encoder) {
 	unwrapped := (*ApiError)(s)
@@ -2495,19 +3061,29 @@ func (s *Question) encodeFields(e *jx.Encoder) {
 		s.UpdatedAt.Encode(e)
 	}
 	{
+		e.FieldStart("interested")
+		s.Interested.Encode(e)
+	}
+	{
+		e.FieldStart("interestCount")
+		s.InterestCount.Encode(e)
+	}
+	{
 		e.FieldStart("body")
 		s.Body.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfQuestion = [7]string{
+var jsonFieldsNameOfQuestion = [9]string{
 	0: "id",
 	1: "title",
 	2: "status",
 	3: "author",
 	4: "createdAt",
 	5: "updatedAt",
-	6: "body",
+	6: "interested",
+	7: "interestCount",
+	8: "body",
 }
 
 // Decode は JSON から Question をデコードする。
@@ -2515,7 +3091,7 @@ func (s *Question) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Question to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -2579,8 +3155,28 @@ func (s *Question) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"updatedAt\"")
 			}
-		case "body":
+		case "interested":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Interested.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interested\"")
+			}
+		case "interestCount":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.InterestCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interestCount\"")
+			}
+		case "body":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Body.Decode(d); err != nil {
 					return err
@@ -2598,8 +3194,9 @@ func (s *Question) Decode(d *jx.Decoder) error {
 	}
 	// 必須フィールドを検証する。
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// 必須フィールドのビットだけを取り出し、XOR でマスクと一致するか確認する。
@@ -2679,6 +3276,14 @@ func (s *QuestionDetail) encodeFields(e *jx.Encoder) {
 		s.UpdatedAt.Encode(e)
 	}
 	{
+		e.FieldStart("interested")
+		s.Interested.Encode(e)
+	}
+	{
+		e.FieldStart("interestCount")
+		s.InterestCount.Encode(e)
+	}
+	{
 		e.FieldStart("body")
 		s.Body.Encode(e)
 	}
@@ -2696,16 +3301,18 @@ func (s *QuestionDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfQuestionDetail = [9]string{
-	0: "id",
-	1: "title",
-	2: "status",
-	3: "author",
-	4: "createdAt",
-	5: "updatedAt",
-	6: "body",
-	7: "answers",
-	8: "permissions",
+var jsonFieldsNameOfQuestionDetail = [11]string{
+	0:  "id",
+	1:  "title",
+	2:  "status",
+	3:  "author",
+	4:  "createdAt",
+	5:  "updatedAt",
+	6:  "interested",
+	7:  "interestCount",
+	8:  "body",
+	9:  "answers",
+	10: "permissions",
 }
 
 // Decode は JSON から QuestionDetail をデコードする。
@@ -2777,8 +3384,28 @@ func (s *QuestionDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"updatedAt\"")
 			}
-		case "body":
+		case "interested":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Interested.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interested\"")
+			}
+		case "interestCount":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.InterestCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interestCount\"")
+			}
+		case "body":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Body.Decode(d); err != nil {
 					return err
@@ -2788,7 +3415,7 @@ func (s *QuestionDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"body\"")
 			}
 		case "answers":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Answers = make([]AnswerDetail, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2806,7 +3433,7 @@ func (s *QuestionDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"answers\"")
 			}
 		case "permissions":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Permissions.Decode(d); err != nil {
 					return err
@@ -2826,7 +3453,7 @@ func (s *QuestionDetail) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// 必須フィールドのビットだけを取り出し、XOR でマスクと一致するか確認する。
@@ -2873,6 +3500,130 @@ func (s *QuestionDetail) UnmarshalJSON(data []byte) error {
 }
 
 // Encode は json.Marshaler を実装する。
+func (s *QuestionInterest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields は各フィールドをエンコードする。
+func (s *QuestionInterest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		s.ID.Encode(e)
+	}
+	{
+		e.FieldStart("interested")
+		s.Interested.Encode(e)
+	}
+	{
+		e.FieldStart("interestCount")
+		s.InterestCount.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfQuestionInterest = [3]string{
+	0: "id",
+	1: "interested",
+	2: "interestCount",
+}
+
+// Decode は JSON から QuestionInterest をデコードする。
+func (s *QuestionInterest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode QuestionInterest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.ID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "interested":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Interested.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interested\"")
+			}
+		case "interestCount":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.InterestCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interestCount\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode QuestionInterest")
+	}
+	// 必須フィールドを検証する。
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// 必須フィールドのビットだけを取り出し、XOR でマスクと一致するか確認する。
+			//
+			// XOR の結果が 0 以外なら、期待したビットと一致せず、必須フィールドが不足している。
+			// ここで立っているビットは、不足しているフィールドに対応する。
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfQuestionInterest) {
+					name = jsonFieldsNameOfQuestionInterest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// ビットをクリアする。
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *QuestionInterest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *QuestionInterest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は json.Marshaler を実装する。
 func (s *QuestionListItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -2905,15 +3656,25 @@ func (s *QuestionListItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("updatedAt")
 		s.UpdatedAt.Encode(e)
 	}
+	{
+		e.FieldStart("interested")
+		s.Interested.Encode(e)
+	}
+	{
+		e.FieldStart("interestCount")
+		s.InterestCount.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfQuestionListItem = [6]string{
+var jsonFieldsNameOfQuestionListItem = [8]string{
 	0: "id",
 	1: "title",
 	2: "status",
 	3: "author",
 	4: "createdAt",
 	5: "updatedAt",
+	6: "interested",
+	7: "interestCount",
 }
 
 // Decode は JSON から QuestionListItem をデコードする。
@@ -2985,6 +3746,26 @@ func (s *QuestionListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"updatedAt\"")
 			}
+		case "interested":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Interested.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interested\"")
+			}
+		case "interestCount":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.InterestCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interestCount\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -2995,7 +3776,7 @@ func (s *QuestionListItem) Decode(d *jx.Decoder) error {
 	// 必須フィールドを検証する。
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// 必須フィールドのビットだけを取り出し、XOR でマスクと一致するか確認する。
@@ -3384,6 +4165,196 @@ func (s QuestionTitle) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON は stdjson.Unmarshaler を実装する。
 func (s *QuestionTitle) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は RemoveQuestionInterestBadRequest を JSON にエンコードする。
+func (s *RemoveQuestionInterestBadRequest) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から RemoveQuestionInterestBadRequest をデコードする。
+func (s *RemoveQuestionInterestBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemoveQuestionInterestBadRequest to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RemoveQuestionInterestBadRequest(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *RemoveQuestionInterestBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *RemoveQuestionInterestBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は RemoveQuestionInterestForbidden を JSON にエンコードする。
+func (s *RemoveQuestionInterestForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から RemoveQuestionInterestForbidden をデコードする。
+func (s *RemoveQuestionInterestForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemoveQuestionInterestForbidden to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RemoveQuestionInterestForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *RemoveQuestionInterestForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *RemoveQuestionInterestForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は RemoveQuestionInterestInternalServerError を JSON にエンコードする。
+func (s *RemoveQuestionInterestInternalServerError) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から RemoveQuestionInterestInternalServerError をデコードする。
+func (s *RemoveQuestionInterestInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemoveQuestionInterestInternalServerError to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RemoveQuestionInterestInternalServerError(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *RemoveQuestionInterestInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *RemoveQuestionInterestInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は RemoveQuestionInterestNotFound を JSON にエンコードする。
+func (s *RemoveQuestionInterestNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から RemoveQuestionInterestNotFound をデコードする。
+func (s *RemoveQuestionInterestNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemoveQuestionInterestNotFound to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RemoveQuestionInterestNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *RemoveQuestionInterestNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *RemoveQuestionInterestNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode は RemoveQuestionInterestUnauthorized を JSON にエンコードする。
+func (s *RemoveQuestionInterestUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ApiError)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode は JSON から RemoveQuestionInterestUnauthorized をデコードする。
+func (s *RemoveQuestionInterestUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemoveQuestionInterestUnauthorized to nil")
+	}
+	var unwrapped ApiError
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RemoveQuestionInterestUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON は stdjson.Marshaler を実装する。
+func (s *RemoveQuestionInterestUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON は stdjson.Unmarshaler を実装する。
+func (s *RemoveQuestionInterestUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
