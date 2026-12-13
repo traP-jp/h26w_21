@@ -1,3 +1,7 @@
+html {
+  scrollbar-gutter: stable;
+}
+
 :root {
   --v-font-body: Inter, "Noto Sans JP", sans-serif;
   --radius-sm: 4px;
@@ -6,6 +10,8 @@
 
 :root,
 [class*="v-theme--"] {
+  --surface: rgb(var(--v-theme-surface));
+  --subtle: rgb(var(--v-theme-subtle));
   --border: rgb(var(--v-theme-border));
   --border-card: rgb(var(--v-theme-border-card));
   --text: rgb(var(--v-theme-on-surface));
@@ -14,6 +20,15 @@
   --primary: rgb(var(--v-theme-primary));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
+}
+
+.v-card,
+.v-sheet {
+  border-radius: var(--radius-md);
+}
+
+.v-btn.v-btn--size-default {
+  font-size: 13px;
 }
 
 .v-btn {

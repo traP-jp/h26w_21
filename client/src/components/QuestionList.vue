@@ -65,7 +65,6 @@ const emit = defineEmits<{
 
 .question-grid.is-loading {
   opacity: 0.6;
-  pointer-events: none;
 }
 
 .question-item {
@@ -79,7 +78,6 @@ const emit = defineEmits<{
   gap: 10px;
   min-height: 142px;
   padding: 32px 24px;
-  border-radius: var(--radius-md);
   font-size: 14px;
   color: var(--text-secondary);
 }

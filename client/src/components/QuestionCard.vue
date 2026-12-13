@@ -86,7 +86,6 @@ const statusLabel = computed(() => QUESTION_STATUS_LABELS[getDisplayStatus(props
   min-height: 142px;
   padding: 18px;
   border-color: var(--border-card);
-  border-radius: var(--radius-md);
 }
 
 .badge-row {
