@@ -1,0 +1,71 @@
+import "vuetify/styles";
+import { createVuetify } from "vuetify";
+import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
+import { ja } from "vuetify/locale";
+
+const fieldDefaults = {
+  variant: "outlined",
+  density: "compact",
+  hideDetails: true,
+  bgColor: "surface",
+  baseColor: "border",
+  color: "primary",
+} as const;
+
+export const vuetify = createVuetify({
+  locale: {
+    locale: "ja",
+    messages: { ja },
+  },
+  icons: {
+    defaultSet: "mdi",
+    aliases,
+    sets: {
+      mdi,
+    },
+  },
+  theme: {
+    defaultTheme: "trapLight",
+    themes: {
+      trapLight: {
+        dark: false,
+        colors: {
+          background: "#f8f9fa",
+          surface: "#ffffff",
+          "on-background": "#181b20",
+          "on-surface": "#181b20",
+          primary: "#005bac",
+          "on-primary": "#ffffff",
+          secondary: "#4b525c",
+          subtle: "#f1f3f5",
+          "on-subtle": "#4b525c",
+          border: "#e1e4e8",
+          "border-card": "#d7dbe0",
+          "on-border": "#181b20",
+          muted: "#6b737e",
+          "primary-soft": "#ebf5ff",
+          "on-primary-soft": "#005bac",
+          "primary-border": "#b8d8f8",
+        },
+        variables: {
+          "border-color": "#e1e4e8",
+          "border-opacity": 1,
+          "high-emphasis-opacity": 1,
+        },
+      },
+    },
+  },
+  defaults: {
+    VSelect: fieldDefaults,
+    VTextField: fieldDefaults,
+    VChip: {
+      rounded: "sm",
+    },
+    VDivider: {
+      color: "border",
+    },
+    VListItem: {
+      rounded: "md",
+    },
+  },
+});
