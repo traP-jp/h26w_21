@@ -1,9 +1,13 @@
-CREATE TABLE IF NOT EXISTS qa_profiles (
+-- 知恵袋の DB スキーマ。サーバーが起動時に sqldef でこの形に合わせる。
+-- ALTER 文は書かず、ここにある CREATE TABLE を書き換える。
+-- 列やテーブルの名前の変更、列の削除、型の変更をする前に、必ず docs/migration.md を読むこと。
+
+CREATE TABLE qa_profiles (
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   display_name VARCHAR(32) NOT NULL
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
-CREATE TABLE IF NOT EXISTS qa_questions (
+CREATE TABLE qa_questions (
   id INT PRIMARY KEY AUTO_INCREMENT,
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   title VARCHAR(120) NOT NULL,
@@ -14,7 +18,7 @@ CREATE TABLE IF NOT EXISTS qa_questions (
   INDEX qa_questions_created (created_at, id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
-CREATE TABLE IF NOT EXISTS qa_answers (
+CREATE TABLE qa_answers (
   id INT PRIMARY KEY AUTO_INCREMENT,
   question_id INT NOT NULL,
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
