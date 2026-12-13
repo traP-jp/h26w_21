@@ -3,6 +3,7 @@ import { ref, watch, type Ref } from "vue";
 import { getQuestions, setQuestionInterest } from "../lib/api";
 import { DEFAULT_QUESTION_PAGE_SIZE } from "../lib/question";
 import type { QuestionFilters, QuestionInterestResponse, QuestionSummary } from "../types/question";
+import { useRequestSignal } from "./useRequestSignal";
 
 export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   const page = ref(1);
@@ -31,10 +32,8 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
 
   watch(
     [filters, page, reloadKey],
-    async ([criteria, requestedPage], _, onCleanup) => {
-      const controller = new AbortController();
-      const { signal } = controller;
-      onCleanup(() => controller.abort());
+    async ([criteria, requestedPage]) => {
+      const signal = useRequestSignal();
 
       interestOverrides.clear();
       isLoading.value = true;
@@ -59,8 +58,11 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
         });
         totalQuestions.value = result.total;
         unansweredCount.value = result.unansweredCount;
-      } catch {
-        if (!signal.aborted) errorMessage.value = "質問の読み込みに失敗しました。";
+      } catch (cause) {
+        if (!signal.aborted) {
+          errorMessage.value =
+            cause instanceof Error ? cause.message : "質問の読み込みに失敗しました。";
+        }
       } finally {
         if (!signal.aborted) isLoading.value = false;
       }
