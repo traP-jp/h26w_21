@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/traP-jp/h26w_21/server/handler"
+	"github.com/traP-jp/h26w_21/server/migrations"
 )
 
 const (
@@ -27,11 +27,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	dsn := startMySQL(t, context.Background())
 	db := connectDBWithRetry(t, dsn)
 	t.Cleanup(func() { _ = db.Close() })
-	script, err := os.ReadFile("../migrations/000001_knowledge.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(string(script)); err != nil {
+	if err := migrations.Up(dsn); err != nil {
 		t.Fatal(err)
 	}
 

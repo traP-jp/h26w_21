@@ -12,6 +12,7 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 
 	"github.com/traP-jp/h26w_21/server/handler"
+	"github.com/traP-jp/h26w_21/server/migrations"
 )
 
 func main() {
@@ -28,6 +29,10 @@ func main() {
 		log.Fatalf("failed to connect db: %v", err)
 	}
 	defer db.Close()
+	// 起動のたびに、まだ適用していないマイグレーションを適用する。最新なら何もしない。
+	if err := migrations.Up(dbConfig.FormatDSN()); err != nil {
+		log.Fatalf("failed to migrate db: %v", err)
+	}
 
 	e := echo.New()
 	e.HideBanner = true
