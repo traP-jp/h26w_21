@@ -4,10 +4,7 @@ import type {
   QuestionsResponse,
 } from "../types/question";
 
-export const apiBase = (import.meta.env.VITE_API_BASE ?? "http://localhost:8080").replace(
-  /\/+$/,
-  "",
-);
+export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 
 function buildApiUrl(path: string, searchParams?: URLSearchParams): string {
   const query = searchParams?.toString();
