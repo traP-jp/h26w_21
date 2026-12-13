@@ -2,7 +2,7 @@
 
 ## ローカルで使う
 
-知恵袋 API の実装を含む開発環境で、リポジトリのルートから `mise run server` を実行します。MySQL の起動とマイグレーションが完了すると、API を `http://127.0.0.1:8080` で呼び出せます。[サーバーの起動手順](../server/README.md)
+リポジトリのルートから `mise run server` を実行します。MySQL の起動とマイグレーションが完了すると、API を `http://127.0.0.1:8080` で呼び出せます。[サーバーの起動手順](../server/README.md)
 
 ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で登録済みのモック部員の traQ ID を渡します。既定の ID は `mock-alice`、`mock-bob`、`mock-admin` です。ブラウザーからは Vite の開発用プロキシを通して同じオリジンの `/api` を呼び出します。プロキシがヘッダーを付けます。[クライアントの起動手順](../client/README.md)
 
@@ -15,7 +15,7 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
   http://127.0.0.1:8080/api/questions
 ```
 
-`POST` と `PATCH` では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。レスポンスは JSON で、表に示すオブジェクトが最上位に入ります。詳細な型と制約は、実装を含む版の OpenAPI 定義で確認できます。[OpenAPI 定義](../openapi/openapi.yaml)
+`POST` と `PATCH` では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。レスポンスは JSON で、表に示すオブジェクトが最上位に入ります。詳細な型と制約は OpenAPI 定義で確認できます。[OpenAPI 定義](../openapi/openapi.yaml)
 
 ## エンドポイント
 
@@ -77,7 +77,7 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 ## 保存と最小版の範囲
 
-質問・回答のスキーマはマイグレーションで管理し、サーバーの再起動後も既存データを読み返せます。テンプレートの `POST /initialize` はサンプルデータにだけ作用します。質問と回答の ID は MySQL の `INT` で連番を採番します。この範囲の整数は JavaScript で正確に扱えます。[MySQL の整数型](https://dev.mysql.com/doc/refman/8.4/en/integer-types.html) · [JavaScript の安全な整数](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER)
+質問・回答のスキーマはマイグレーションで管理し、サーバーの再起動後も既存データを読み返せます。質問と回答の ID は MySQL の `INT` で連番を採番します。この範囲の整数は JavaScript で正確に扱えます。[MySQL の整数型](https://dev.mysql.com/doc/refman/8.4/en/integer-types.html) · [JavaScript の安全な整数](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER)
 
 最小版の完成条件は、開発環境でエンドポイント表の操作が動き、再起動後に質問と回答を読み返せることです。質問の取り下げと投稿の削除は最小版の範囲外です。回答が増えた段階で、質問詳細の回答のページ分割を再検討します。
 

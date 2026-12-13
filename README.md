@@ -32,7 +32,7 @@ mise run dev
 mise run dev-down
 ```
 
-- OpenAPI からコード生成
+- OpenAPI からクライアントの型を生成
 
 ```bash
 mise run codegen
