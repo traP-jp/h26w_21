@@ -16,7 +16,7 @@ API の仕様は [知恵袋 API の説明](../docs/backend-api.md) と [OpenAPI 
 mise run server
 ```
 
-`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時にマイグレーションを適用します。
+`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時に DB を `schema/schema.sql` の形に合わせます。
 
 API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の任意の ID を指定します。開発環境では `mock-admin` が管理者で、他人の質問の状態も変更できます。
 
@@ -34,19 +34,11 @@ mise run server-build
 mise run server-test
 ```
 
-`server-test` では `testcontainers-go` で MySQL コンテナを起動し、API の結合テストと、マイグレーションを up → down → up で流すテストを実行します。Docker が必要です。
+`server-test` では `testcontainers-go` で MySQL コンテナを起動し、API の結合テストと、スキーマの反映に関する sqldef の振る舞いを確かめるテストを実行します。Docker が必要です。
 
-## Migration
+## DB スキーマ
 
-マイグレーションは `migrations/` に golang-migrate の形式（`<番号>_<名前>.up.sql` と `.down.sql`）で置きます。SQL ファイルはバイナリに埋め込まれ、サーバーが起動時にまだ適用していないものを番号順に適用します。開発環境でも本番環境でも同じです。
-
-マイグレーションを書き直すために適用を取り消すときは、次のコマンドを使います。最後に適用した 1 つを取り消します。サーバーが次に起動したときに、もう一度適用されます。
-
-```bash
-mise run migrate-down
-```
-
-push またはマージしたマイグレーションは書き換えず、変更は新しい番号のマイグレーションとして追加します。適用済みの番号は DB に記録されていて、書き換えた SQL は流れ直さないためです。
+DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバーが起動時に [sqldef](https://github.com/sqldef/sqldef) で DB に反映します。変更の手順と注意点は [DB スキーマの変更](../docs/migration.md) を参照してください。
 
 ## 環境変数
 
@@ -64,5 +56,5 @@ push またはマージしたマイグレーションは書き換えず、変更
   - `request.go`: リクエストの読み取りと入力チェック
   - `models.go`: レスポンスの型と DB の行からの変換
   - `profile.go` / `questions.go` / `answers.go`: 各エンドポイントのハンドラー
-- `migrations`: DB migration と、それを起動時に適用する処理
+- `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

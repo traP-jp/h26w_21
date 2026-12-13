@@ -12,7 +12,7 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 
 	"github.com/traP-jp/h26w_21/server/handler"
-	"github.com/traP-jp/h26w_21/server/migrations"
+	"github.com/traP-jp/h26w_21/server/schema"
 )
 
 func main() {
@@ -29,9 +29,9 @@ func main() {
 		log.Fatalf("failed to connect db: %v", err)
 	}
 	defer db.Close()
-	// 起動のたびに、まだ適用していないマイグレーションを適用する。最新なら何もしない。
-	if err := migrations.Up(dbConfig.FormatDSN()); err != nil {
-		log.Fatalf("failed to migrate db: %v", err)
+	// 起動のたびに、DB を schema/schema.sql の形に合わせる。すでに同じ形なら何もしない。
+	if err := schema.Apply(dbConfig.FormatDSN()); err != nil {
+		log.Fatalf("failed to apply db schema: %v", err)
 	}
 
 	e := echo.New()

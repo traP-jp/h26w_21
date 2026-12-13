@@ -13,7 +13,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/traP-jp/h26w_21/server/handler"
-	"github.com/traP-jp/h26w_21/server/migrations"
+	"github.com/traP-jp/h26w_21/server/schema"
 	"github.com/traP-jp/h26w_21/server/testutil"
 )
 
@@ -28,7 +28,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	dsn := testutil.StartMySQL(t, context.Background())
 	db := testutil.ConnectDB(t, dsn)
 	t.Cleanup(func() { _ = db.Close() })
-	if err := migrations.Up(dsn); err != nil {
+	if err := schema.Apply(dsn); err != nil {
 		t.Fatal(err)
 	}
 

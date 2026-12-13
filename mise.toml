@@ -23,13 +23,32 @@ run = "docker compose --profile fullstack up --build"
 description = "Stop Docker compose services"
 run = "docker compose down"
 
-[tasks.migrate-up]
-description = "Apply MySQL migrations"
-run = "go run github.com/golang-migrate/migrate/v4/cmd/migrate@latest -path server/migrations -database 'mysql://app:app@tcp(localhost:3306)/app' up"
+[tasks.db-dump]
+description = "Back up the development DB to .db-backups/<date>-<time>.sql"
+run = '''
+set -e
+mkdir -p .db-backups
+file=".db-backups/$(date +%Y%m%d-%H%M%S).sql"
+trap 'rm -f "$file.tmp"' EXIT
+docker compose exec -T mysql mysqldump -uroot -proot --single-transaction --set-gtid-purged=OFF --databases app > "$file.tmp"
+mv "$file.tmp" "$file"
+echo "saved $file"
+'''
 
-[tasks.migrate-down]
-description = "Rollback MySQL migrations"
-run = "go run github.com/golang-migrate/migrate/v4/cmd/migrate@latest -path server/migrations -database 'mysql://app:app@tcp(localhost:3306)/app' down 1"
+[tasks.db-restore]
+description = "Replace the development DB with a backup (restart the server to apply the schema)"
+usage = 'arg "[file]" help="Backup to restore. Defaults to the newest file in .db-backups/"'
+run = '''
+set -e
+file="${usage_file:-$(ls -t .db-backups/*.sql 2>/dev/null | head -n 1)}"
+if [ -z "$file" ] || [ ! -f "$file" ]; then
+  echo "backup not found: ${file:-.db-backups/*.sql}" >&2
+  exit 1
+fi
+echo "restoring $file"
+docker compose exec -T mysql mysql -uroot -proot -e 'DROP DATABASE IF EXISTS app'
+docker compose exec -T mysql mysql -uroot -proot < "$file"
+'''
 
 [tasks.codegen]
 description = "Generate client types from OpenAPI"

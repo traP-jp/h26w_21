@@ -4,3 +4,4 @@ client/dist/
 server/tmp/
 server/dev.db
 *.log
+.db-backups/
