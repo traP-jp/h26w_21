@@ -4,8 +4,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -16,7 +17,14 @@ import (
 
 func main() {
 	dsn := getenv("DB_DSN", "app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true")
-	db, err := sqlx.Connect("mysql", dsn)
+	dbConfig, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		log.Fatalf("invalid DB_DSN: %v", err)
+	}
+	// DATETIME を UTC の時刻として読み書きする。
+	dbConfig.ParseTime = true
+	dbConfig.Loc = time.UTC
+	db, err := sqlx.Connect("mysql", dbConfig.FormatDSN())
 	if err != nil {
 		log.Fatalf("failed to connect db: %v", err)
 	}
@@ -28,7 +36,16 @@ func main() {
 	e.Use(middleware.Recover())
 	e.Use(authx.New(authx.ParseMode(getenv("AUTH_MODE", string(authx.ModeSoft)))))
 
-	_ = handler.New(db)
+	members, err := handler.ParseTraqIDs("QA_DEV_USERS", os.Getenv("QA_DEV_USERS"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	admins, err := handler.ParseTraqIDs("QA_ADMIN_USERS", os.Getenv("QA_ADMIN_USERS"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	h := handler.New(db, members, admins)
+	h.RegisterRoutes(e)
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
