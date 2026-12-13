@@ -170,6 +170,11 @@ func knowledgeRequest(t *testing.T, e *echo.Echo, method, path, member, body str
 	if res.Code != status {
 		t.Fatalf("%s %s as %s returned %d, want %d: %s", method, path, member, res.Code, status, res.Body)
 	}
+	if method == http.MethodGet && status == http.StatusOK && strings.HasPrefix(path, "/api/") {
+		if got := res.Header().Get(echo.HeaderCacheControl); got != "private, no-store" {
+			t.Fatalf("%s %s returned Cache-Control %q, want private, no-store", method, path, got)
+		}
+	}
 	if status >= 400 && decodeKnowledge[apiError](t, res).Message == "" {
 		t.Fatalf("%s %s returned an empty error message", method, path)
 	}
