@@ -74,7 +74,6 @@ const rangeEnd = computed(() => Math.min(page.value * props.pageSize, props.tota
   width: auto;
   height: 32px;
   padding-inline: 6px;
-  font-size: 13px;
 }
 
 .pagination-controls

@@ -49,7 +49,8 @@
           :active="category === item.value"
           :aria-current="category === item.value ? 'true' : undefined"
           class="category-item"
-          @click="category = item.value"
+          :to="questionCategoryLocation(item.value, homeQuery)"
+          :replace="route.name === 'home'"
         >
           <template #prepend>
             <span class="category-dot" aria-hidden="true" />
@@ -64,33 +65,35 @@
 <script setup lang="ts">
 import { mdiAt, mdiHelpCircleOutline, mdiHomeOutline, mdiTrophyOutline } from "@mdi/js";
 import { computed } from "vue";
+import { useRoute } from "vue-router";
 
 import {
   QUESTION_CATEGORY_FILTERS,
   type QuestionCategoryFilter,
   type QuestionTab,
 } from "../lib/question";
+import { questionCategoryLocation, questionTabLocation } from "../lib/questionRoutes";
 
 const props = defineProps<{
-  tab: QuestionTab;
+  tab?: QuestionTab;
+  category?: QuestionCategoryFilter;
   unansweredCount: number | null;
 }>();
 
-const category = defineModel<QuestionCategoryFilter>("category", {
-  required: true,
-});
+const route = useRoute();
+const homeQuery = computed(() => (route.name === "home" ? route.query : undefined));
 
 const navItems = computed(() => [
   {
     key: "home",
-    to: { name: "home" },
+    to: questionTabLocation("timeline", homeQuery.value),
     icon: mdiHomeOutline,
     label: "ホーム（タイムライン）",
-    active: props.tab !== "unanswered" && props.tab !== "assigned",
+    active: props.tab === "timeline" || props.tab === "unresolved",
   },
   {
     key: "unanswered",
-    to: { name: "home", query: { tab: "unanswered" } },
+    to: questionTabLocation("unanswered", homeQuery.value),
     icon: mdiHelpCircleOutline,
     label: "未回答の質問",
     active: props.tab === "unanswered",
@@ -98,7 +101,7 @@ const navItems = computed(() => [
   },
   {
     key: "assigned",
-    to: { name: "home", query: { tab: "assigned" } },
+    to: questionTabLocation("assigned", homeQuery.value),
     icon: mdiAt,
     label: "あなたへの質問",
     active: props.tab === "assigned",
@@ -115,7 +118,6 @@ const navItems = computed(() => [
 
 <style scoped>
 .sidebar {
-  align-self: start;
   padding: 20px 16px;
 }
 

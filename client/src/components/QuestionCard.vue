@@ -15,7 +15,7 @@
     </h2>
 
     <div class="card-footer">
-      <span class="author">{{ question.author }}</span>
+      <span class="author">@{{ question.author.traqId }}</span>
 
       <div class="metrics">
         <span class="answer-count">
@@ -86,7 +86,6 @@ const statusLabel = computed(() => QUESTION_STATUS_LABELS[getDisplayStatus(props
   min-height: 142px;
   padding: 18px;
   border-color: var(--border-card);
-  border-radius: var(--radius-md);
 }
 
 .badge-row {

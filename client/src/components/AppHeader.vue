@@ -79,10 +79,6 @@ const { xs } = useDisplay();
   gap: 14px;
 }
 
-.ask-button {
-  font-size: 13px;
-}
-
 .user-avatar {
   font-size: 14px;
   font-weight: 600;

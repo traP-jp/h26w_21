@@ -47,7 +47,6 @@ const description = computed(() =>
   width: 100%;
   max-width: 480px;
   padding: 32px 24px;
-  border-radius: var(--radius-md);
   text-align: center;
 }
 

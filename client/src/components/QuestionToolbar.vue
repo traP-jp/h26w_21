@@ -105,7 +105,6 @@ function onTabUpdate(value: unknown) {
 
 .tab-item {
   padding-inline: 12px;
-  font-size: 13px;
 }
 
 .tab-item.v-tab--selected {
