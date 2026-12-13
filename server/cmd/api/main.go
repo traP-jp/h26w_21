@@ -4,7 +4,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
@@ -42,9 +41,7 @@ func main() {
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
-		indexPath := filepath.Join(assetsDir, "index.html")
-		e.Static("/", assetsDir)
-		e.File("/*", indexPath)
+		registerAssets(e, assetsDir)
 		log.Printf("serving assets from %s", assetsDir)
 	}
 
@@ -53,6 +50,13 @@ func main() {
 	if err := e.Start(addr); err != nil {
 		log.Fatalf("server exited: %v", err)
 	}
+}
+
+func registerAssets(e *echo.Echo, assetsDir string) {
+	e.GET("/*", echo.NotFoundHandler, middleware.StaticWithConfig(middleware.StaticConfig{
+		Root:  assetsDir,
+		HTML5: true,
+	}))
 }
 
 func getenv(key, fallback string) string {
