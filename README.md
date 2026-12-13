@@ -1,11 +1,11 @@
-# web-mini-template
+# traP 知恵袋
 
-春ハッカソン向けの Web アプリ開発テンプレートです。
+traP 部員が質問と回答をやり取りする Web アプリです。春ハッカソン向けのテンプレート [cp-20/web-mini-template](https://github.com/cp-20/web-mini-template) をもとにしています。
 
-## このテンプレートでできること
+## 構成
 
-- Vue + Go + MySQL の構成をすぐに立ち上げられる
-- OpenAPI を単一の仕様として client/server コード生成できる
+- Vue + Go（Echo）+ MySQL
+- OpenAPI を API の仕様とし、client の型を生成できる
 - 型安全な API 呼び出し（`openapi-fetch`）でフロント実装できる
 - `oxfmt` / `oxlint` / TypeCheck / Build を CI で分割チェックできる
 - server 側を testcontainers の e2e で検証できる
@@ -32,7 +32,7 @@ mise run dev
 mise run dev-down
 ```
 
-- OpenAPI からコード生成
+- OpenAPI からクライアントの型を生成
 
 ```bash
 mise run codegen

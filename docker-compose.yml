@@ -1,14 +1,14 @@
 services:
   mysql:
     image: mysql:latest
-    container_name: web-mini-template-mysql
+    container_name: h26w_21-mysql
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: app
       MYSQL_USER: app
       MYSQL_PASSWORD: app
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uapp", "-papp"]
       interval: 5s
@@ -22,19 +22,19 @@ services:
       context: .
       dockerfile: Dockerfile
       target: server-dev
-    container_name: web-mini-template-server
+    container_name: h26w_21-server
     working_dir: /workspace/server
     command: ["air", "-c", ".air.toml"]
     environment:
       API_ADDR: ":8080"
       DB_DSN: app:app@tcp(mysql:3306)/app?parseTime=true&multiStatements=true
-      AUTH_MODE: SOFT
       ASSETS_DIR: ""
+      QA_ADMIN_USERS: ${QA_ADMIN_USERS:-mock-admin}
     depends_on:
       mysql:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./:/workspace
 
@@ -44,10 +44,11 @@ services:
       context: .
       dockerfile: Dockerfile
       target: client-dev
-    container_name: web-mini-template-client
+    container_name: h26w_21-client
     working_dir: /workspace/client
     environment:
-      VITE_API_BASE: http://localhost:8080
+      QA_DEV_API_TARGET: http://server:8080
+      QA_DEV_TRAQ_ID: ${QA_DEV_TRAQ_ID:-mock-alice}
     command:
       [
         "sh",
@@ -57,7 +58,7 @@ services:
     depends_on:
       - server
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./:/workspace
 

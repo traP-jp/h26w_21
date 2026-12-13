@@ -1,0 +1,94 @@
+package handler
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/labstack/echo/v4"
+)
+
+const (
+	maxDisplayNameLength = 32
+	maxTitleLength       = 120
+	maxBodyLength        = 20000
+	maxPageSize          = 100
+	defaultPageSize      = 20
+	// 本文 20,000 文字がすべて 4 バイト文字でも収まり、それ以上の巨大なボディは読まない。
+	maxRequestBytes = 1 << 20
+)
+
+func badRequest(message string) error {
+	return echo.NewHTTPError(http.StatusBadRequest, message)
+}
+
+// bindJSON はリクエストボディの JSON オブジェクトを dst に読み込む。
+// 次の場合は 400 を返す。
+//   - JSON として読めない、またはオブジェクトでない（null を含む）
+//   - いずれかの項目の値が null
+//   - dst にない項目を含む
+func bindJSON(c echo.Context, dst any) error {
+	raw, err := io.ReadAll(io.LimitReader(c.Request().Body, maxRequestBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(raw) > maxRequestBytes {
+		return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "Request body is too large")
+	}
+
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return badRequest("Request body must be a JSON object")
+	}
+	for name, value := range fields {
+		if string(value) == "null" {
+			return badRequest(name + " must not be null")
+		}
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return badRequest("Request body has an unknown or invalid field")
+	}
+	return nil
+}
+
+// checkText は、文字列が 1 文字以上 maxLength 文字以下で、空白以外の文字を含むか確認する。
+// 文字数は Unicode のコードポイントで数える。
+func checkText(name, value string, maxLength int) error {
+	if utf8.RuneCountInString(value) > maxLength {
+		return badRequest(name + " must be at most " + strconv.Itoa(maxLength) + " characters")
+	}
+	if strings.TrimSpace(value) == "" {
+		return badRequest(name + " must contain a non-whitespace character")
+	}
+	return nil
+}
+
+// pathID はパスパラメーター name を、正の 32 ビット整数の ID として読み取る。
+func pathID(c echo.Context, name string) (int32, error) {
+	id, err := strconv.ParseInt(c.Param(name), 10, 32)
+	if err != nil || id < 1 {
+		return 0, badRequest(name + " must be an integer from 1 to " + strconv.Itoa(math.MaxInt32))
+	}
+	return int32(id), nil
+}
+
+// queryInt はクエリパラメーター name を min 以上 max 以下の整数として読み取る。指定がなければ fallback を返す。
+func queryInt(c echo.Context, name string, fallback, min, max int32) (int32, error) {
+	raw := c.QueryParam(name)
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || int32(value) < min || int32(value) > max {
+		return 0, badRequest(name + " must be an integer from " + strconv.Itoa(int(min)) + " to " + strconv.Itoa(int(max)))
+	}
+	return int32(value), nil
+}

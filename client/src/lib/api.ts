@@ -8,10 +8,7 @@ import type {
   SavedQuestion,
 } from "../types/question";
 
-export const apiBase = (import.meta.env.VITE_API_BASE ?? "http://localhost:8080").replace(
-  /\/+$/,
-  "",
-);
+export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 
 async function request<T>(path: string, options: RequestInit): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, options);

@@ -9,20 +9,19 @@ RUN apk add --no-cache git ca-certificates
 WORKDIR /workspace
 
 FROM node-base AS deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY client/package.json client/package.json
+WORKDIR /workspace/client
+COPY client/package.json client/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS client-builder
-COPY client client
-COPY openapi openapi
-RUN pnpm --dir client run codegen && pnpm --dir client build
+COPY client .
+COPY openapi /workspace/openapi
+RUN pnpm run codegen && pnpm run build
 
 FROM go-base AS server-builder
 COPY server server
-COPY openapi openapi
 WORKDIR /workspace/server
-RUN go generate ./... && go mod tidy && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -o /out/server ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -o /out/server .
 
 FROM go-base AS server-dev
 RUN go install github.com/air-verse/air@latest
