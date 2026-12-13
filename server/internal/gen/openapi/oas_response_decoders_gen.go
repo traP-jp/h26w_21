@@ -16,7 +16,7 @@ import (
 func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ error) {
 	switch resp.StatusCode {
 	case 201:
-		// Code 201.
+		// HTTP ステータスコード 201。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -46,7 +46,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -60,7 +60,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -95,7 +95,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -130,7 +130,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -165,7 +165,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 404:
-		// Code 404.
+		// HTTP ステータスコード 404。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -200,7 +200,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -241,7 +241,7 @@ func decodeCreateAnswerResponse(resp *http.Response) (res CreateAnswerRes, _ err
 func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _ error) {
 	switch resp.StatusCode {
 	case 201:
-		// Code 201.
+		// HTTP ステータスコード 201。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -271,7 +271,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -285,7 +285,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -320,7 +320,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -355,7 +355,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -390,7 +390,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -431,7 +431,7 @@ func decodeCreateQuestionResponse(resp *http.Response) (res CreateQuestionRes, _
 func decodeCreateTaskResponse(resp *http.Response) (res *CreateTaskCreated, _ error) {
 	switch resp.StatusCode {
 	case 201:
-		// Code 201.
+		// HTTP ステータスコード 201。
 		return &CreateTaskCreated{}, nil
 	}
 	return res, validate.UnexpectedStatusCodeWithResponse(resp)
@@ -440,7 +440,7 @@ func decodeCreateTaskResponse(resp *http.Response) (res *CreateTaskCreated, _ er
 func decodeGetFeedResponse(resp *http.Response) (res *FeedResponse, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -470,7 +470,7 @@ func decodeGetFeedResponse(resp *http.Response) (res *FeedResponse, _ error) {
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -490,7 +490,7 @@ func decodeGetFeedResponse(resp *http.Response) (res *FeedResponse, _ error) {
 func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -520,7 +520,7 @@ func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -534,7 +534,7 @@ func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -569,7 +569,7 @@ func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -604,7 +604,7 @@ func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -645,7 +645,7 @@ func decodeGetMeResponse(resp *http.Response) (res GetMeRes, _ error) {
 func decodeGetMembersResponse(resp *http.Response) (res *MembersResponse, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -675,7 +675,7 @@ func decodeGetMembersResponse(resp *http.Response) (res *MembersResponse, _ erro
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -695,7 +695,7 @@ func decodeGetMembersResponse(resp *http.Response) (res *MembersResponse, _ erro
 func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -725,7 +725,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -739,7 +739,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -774,7 +774,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -809,7 +809,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -844,7 +844,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 			return res, validate.InvalidContentType(ct)
 		}
 	case 404:
-		// Code 404.
+		// HTTP ステータスコード 404。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -879,7 +879,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -920,7 +920,7 @@ func decodeGetQuestionResponse(resp *http.Response) (res GetQuestionRes, _ error
 func decodeInitializeResponse(resp *http.Response) (res *InitializeNoContent, _ error) {
 	switch resp.StatusCode {
 	case 204:
-		// Code 204.
+		// HTTP ステータスコード 204。
 		return &InitializeNoContent{}, nil
 	}
 	return res, validate.UnexpectedStatusCodeWithResponse(resp)
@@ -929,7 +929,7 @@ func decodeInitializeResponse(resp *http.Response) (res *InitializeNoContent, _ 
 func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -959,7 +959,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -973,7 +973,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1008,7 +1008,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1043,7 +1043,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1078,7 +1078,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1119,7 +1119,7 @@ func decodeListQuestionsResponse(resp *http.Response) (res ListQuestionsRes, _ e
 func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1149,7 +1149,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -1163,7 +1163,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1198,7 +1198,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1233,7 +1233,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1268,7 +1268,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 404:
-		// Code 404.
+		// HTTP ステータスコード 404。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1303,7 +1303,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1344,7 +1344,7 @@ func decodeUpdateAnswerResponse(resp *http.Response) (res UpdateAnswerRes, _ err
 func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1374,7 +1374,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -1388,7 +1388,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1423,7 +1423,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1458,7 +1458,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1493,7 +1493,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1534,7 +1534,7 @@ func decodeUpdateMeResponse(resp *http.Response) (res UpdateMeRes, _ error) {
 func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1564,7 +1564,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -1578,7 +1578,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1613,7 +1613,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1648,7 +1648,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1683,7 +1683,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 404:
-		// Code 404.
+		// HTTP ステータスコード 404。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1718,7 +1718,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1759,7 +1759,7 @@ func decodeUpdateQuestionResponse(resp *http.Response) (res UpdateQuestionRes, _
 func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestionStatusRes, _ error) {
 	switch resp.StatusCode {
 	case 200:
-		// Code 200.
+		// HTTP ステータスコード 200。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1789,7 +1789,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 				}
 				return res, err
 			}
-			// Validate response.
+			// レスポンスを検証する。
 			if err := func() error {
 				if err := response.Validate(); err != nil {
 					return err
@@ -1803,7 +1803,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 			return res, validate.InvalidContentType(ct)
 		}
 	case 400:
-		// Code 400.
+		// HTTP ステータスコード 400。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1838,7 +1838,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 			return res, validate.InvalidContentType(ct)
 		}
 	case 401:
-		// Code 401.
+		// HTTP ステータスコード 401。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1873,7 +1873,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 			return res, validate.InvalidContentType(ct)
 		}
 	case 403:
-		// Code 403.
+		// HTTP ステータスコード 403。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1908,7 +1908,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 			return res, validate.InvalidContentType(ct)
 		}
 	case 404:
-		// Code 404.
+		// HTTP ステータスコード 404。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")
@@ -1943,7 +1943,7 @@ func decodeUpdateQuestionStatusResponse(resp *http.Response) (res UpdateQuestion
 			return res, validate.InvalidContentType(ct)
 		}
 	case 500:
-		// Code 500.
+		// HTTP ステータスコード 500。
 		ct, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		if err != nil {
 			return res, errors.Wrap(err, "parse media type")

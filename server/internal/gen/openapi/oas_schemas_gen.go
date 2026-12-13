@@ -8,7 +8,7 @@ import (
 	"github.com/go-faster/errors"
 )
 
-// Ref: #/components/schemas/Answer
+// 参照先 #/components/schemas/Answer
 type Answer struct {
 	ID         PostId        `json:"id"`
 	QuestionId PostId        `json:"questionId"`
@@ -18,62 +18,62 @@ type Answer struct {
 	UpdatedAt  UtcTimestamp  `json:"updatedAt"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *Answer) GetID() PostId {
 	return s.ID
 }
 
-// GetQuestionId returns the value of QuestionId.
+// GetQuestionId は QuestionId の値を返す。
 func (s *Answer) GetQuestionId() PostId {
 	return s.QuestionId
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *Answer) GetBody() PostBody {
 	return s.Body
 }
 
-// GetAuthor returns the value of Author.
+// GetAuthor は Author の値を返す。
 func (s *Answer) GetAuthor() MemberProfile {
 	return s.Author
 }
 
-// GetCreatedAt returns the value of CreatedAt.
+// GetCreatedAt は CreatedAt の値を返す。
 func (s *Answer) GetCreatedAt() UtcTimestamp {
 	return s.CreatedAt
 }
 
-// GetUpdatedAt returns the value of UpdatedAt.
+// GetUpdatedAt は UpdatedAt の値を返す。
 func (s *Answer) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *Answer) SetID(val PostId) {
 	s.ID = val
 }
 
-// SetQuestionId sets the value of QuestionId.
+// SetQuestionId は QuestionId の値を設定する。
 func (s *Answer) SetQuestionId(val PostId) {
 	s.QuestionId = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *Answer) SetBody(val PostBody) {
 	s.Body = val
 }
 
-// SetAuthor sets the value of Author.
+// SetAuthor は Author の値を設定する。
 func (s *Answer) SetAuthor(val MemberProfile) {
 	s.Author = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
+// SetCreatedAt は CreatedAt の値を設定する。
 func (s *Answer) SetCreatedAt(val UtcTimestamp) {
 	s.CreatedAt = val
 }
 
-// SetUpdatedAt sets the value of UpdatedAt.
+// SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *Answer) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
@@ -81,8 +81,8 @@ func (s *Answer) SetUpdatedAt(val UtcTimestamp) {
 func (*Answer) createAnswerRes() {}
 func (*Answer) updateAnswerRes() {}
 
-// Merged schema.
-// Ref: #/components/schemas/AnswerDetail
+// 統合したスキーマ。
+// 参照先 #/components/schemas/AnswerDetail
 type AnswerDetail struct {
 	ID          PostId            `json:"id"`
 	QuestionId  PostId            `json:"questionId"`
@@ -93,103 +93,103 @@ type AnswerDetail struct {
 	Permissions AnswerPermissions `json:"permissions"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *AnswerDetail) GetID() PostId {
 	return s.ID
 }
 
-// GetQuestionId returns the value of QuestionId.
+// GetQuestionId は QuestionId の値を返す。
 func (s *AnswerDetail) GetQuestionId() PostId {
 	return s.QuestionId
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *AnswerDetail) GetBody() PostBody {
 	return s.Body
 }
 
-// GetAuthor returns the value of Author.
+// GetAuthor は Author の値を返す。
 func (s *AnswerDetail) GetAuthor() MemberProfile {
 	return s.Author
 }
 
-// GetCreatedAt returns the value of CreatedAt.
+// GetCreatedAt は CreatedAt の値を返す。
 func (s *AnswerDetail) GetCreatedAt() UtcTimestamp {
 	return s.CreatedAt
 }
 
-// GetUpdatedAt returns the value of UpdatedAt.
+// GetUpdatedAt は UpdatedAt の値を返す。
 func (s *AnswerDetail) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
-// GetPermissions returns the value of Permissions.
+// GetPermissions は Permissions の値を返す。
 func (s *AnswerDetail) GetPermissions() AnswerPermissions {
 	return s.Permissions
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *AnswerDetail) SetID(val PostId) {
 	s.ID = val
 }
 
-// SetQuestionId sets the value of QuestionId.
+// SetQuestionId は QuestionId の値を設定する。
 func (s *AnswerDetail) SetQuestionId(val PostId) {
 	s.QuestionId = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *AnswerDetail) SetBody(val PostBody) {
 	s.Body = val
 }
 
-// SetAuthor sets the value of Author.
+// SetAuthor は Author の値を設定する。
 func (s *AnswerDetail) SetAuthor(val MemberProfile) {
 	s.Author = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
+// SetCreatedAt は CreatedAt の値を設定する。
 func (s *AnswerDetail) SetCreatedAt(val UtcTimestamp) {
 	s.CreatedAt = val
 }
 
-// SetUpdatedAt sets the value of UpdatedAt.
+// SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *AnswerDetail) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
-// SetPermissions sets the value of Permissions.
+// SetPermissions は Permissions の値を設定する。
 func (s *AnswerDetail) SetPermissions(val AnswerPermissions) {
 	s.Permissions = val
 }
 
-// Ref: #/components/schemas/AnswerPermissions
+// 参照先 #/components/schemas/AnswerPermissions
 type AnswerPermissions struct {
 	// 閲覧者が回答者本人かどうか。.
 	CanEdit bool `json:"canEdit"`
 }
 
-// GetCanEdit returns the value of CanEdit.
+// GetCanEdit は CanEdit の値を返す。
 func (s *AnswerPermissions) GetCanEdit() bool {
 	return s.CanEdit
 }
 
-// SetCanEdit sets the value of CanEdit.
+// SetCanEdit は CanEdit の値を設定する。
 func (s *AnswerPermissions) SetCanEdit(val bool) {
 	s.CanEdit = val
 }
 
-// Ref: #/components/schemas/ApiError
+// 参照先 #/components/schemas/ApiError
 type ApiError struct {
 	Message string `json:"message"`
 }
 
-// GetMessage returns the value of Message.
+// GetMessage は Message の値を返す。
 func (s *ApiError) GetMessage() string {
 	return s.Message
 }
 
-// SetMessage sets the value of Message.
+// SetMessage は Message の値を設定する。
 func (s *ApiError) SetMessage(val string) {
 	s.Message = val
 }
@@ -226,28 +226,28 @@ type CreateQuestionInternalServerError ApiError
 
 func (*CreateQuestionInternalServerError) createQuestionRes() {}
 
-// Ref: #/components/schemas/CreateQuestionRequest
+// 参照先 #/components/schemas/CreateQuestionRequest
 type CreateQuestionRequest struct {
 	Title QuestionTitle `json:"title"`
 	Body  PostBody      `json:"body"`
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *CreateQuestionRequest) GetTitle() QuestionTitle {
 	return s.Title
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *CreateQuestionRequest) GetBody() PostBody {
 	return s.Body
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *CreateQuestionRequest) SetTitle(val QuestionTitle) {
 	s.Title = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *CreateQuestionRequest) SetBody(val PostBody) {
 	s.Body = val
 }
@@ -259,35 +259,35 @@ func (*CreateQuestionUnauthorized) createQuestionRes() {}
 // CreateTaskCreated is response for CreateTask operation.
 type CreateTaskCreated struct{}
 
-// Ref: #/components/schemas/CreateTaskRequest
+// 参照先 #/components/schemas/CreateTaskRequest
 type CreateTaskRequest struct {
 	Title    string `json:"title"`
 	MemberID int64  `json:"member_id"`
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *CreateTaskRequest) GetTitle() string {
 	return s.Title
 }
 
-// GetMemberID returns the value of MemberID.
+// GetMemberID は MemberID の値を返す。
 func (s *CreateTaskRequest) GetMemberID() int64 {
 	return s.MemberID
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *CreateTaskRequest) SetTitle(val string) {
 	s.Title = val
 }
 
-// SetMemberID sets the value of MemberID.
+// SetMemberID は MemberID の値を設定する。
 func (s *CreateTaskRequest) SetMemberID(val int64) {
 	s.MemberID = val
 }
 
 type DisplayName string
 
-// Ref: #/components/schemas/FeedItem
+// 参照先 #/components/schemas/FeedItem
 type FeedItem struct {
 	ProjectID   int64  `json:"project_id"`
 	ProjectName string `json:"project_name"`
@@ -297,77 +297,77 @@ type FeedItem struct {
 	TaskStatus  string `json:"task_status"`
 }
 
-// GetProjectID returns the value of ProjectID.
+// GetProjectID は ProjectID の値を返す。
 func (s *FeedItem) GetProjectID() int64 {
 	return s.ProjectID
 }
 
-// GetProjectName returns the value of ProjectName.
+// GetProjectName は ProjectName の値を返す。
 func (s *FeedItem) GetProjectName() string {
 	return s.ProjectName
 }
 
-// GetOwnerName returns the value of OwnerName.
+// GetOwnerName は OwnerName の値を返す。
 func (s *FeedItem) GetOwnerName() string {
 	return s.OwnerName
 }
 
-// GetTaskID returns the value of TaskID.
+// GetTaskID は TaskID の値を返す。
 func (s *FeedItem) GetTaskID() int64 {
 	return s.TaskID
 }
 
-// GetTaskTitle returns the value of TaskTitle.
+// GetTaskTitle は TaskTitle の値を返す。
 func (s *FeedItem) GetTaskTitle() string {
 	return s.TaskTitle
 }
 
-// GetTaskStatus returns the value of TaskStatus.
+// GetTaskStatus は TaskStatus の値を返す。
 func (s *FeedItem) GetTaskStatus() string {
 	return s.TaskStatus
 }
 
-// SetProjectID sets the value of ProjectID.
+// SetProjectID は ProjectID の値を設定する。
 func (s *FeedItem) SetProjectID(val int64) {
 	s.ProjectID = val
 }
 
-// SetProjectName sets the value of ProjectName.
+// SetProjectName は ProjectName の値を設定する。
 func (s *FeedItem) SetProjectName(val string) {
 	s.ProjectName = val
 }
 
-// SetOwnerName sets the value of OwnerName.
+// SetOwnerName は OwnerName の値を設定する。
 func (s *FeedItem) SetOwnerName(val string) {
 	s.OwnerName = val
 }
 
-// SetTaskID sets the value of TaskID.
+// SetTaskID は TaskID の値を設定する。
 func (s *FeedItem) SetTaskID(val int64) {
 	s.TaskID = val
 }
 
-// SetTaskTitle sets the value of TaskTitle.
+// SetTaskTitle は TaskTitle の値を設定する。
 func (s *FeedItem) SetTaskTitle(val string) {
 	s.TaskTitle = val
 }
 
-// SetTaskStatus sets the value of TaskStatus.
+// SetTaskStatus は TaskStatus の値を設定する。
 func (s *FeedItem) SetTaskStatus(val string) {
 	s.TaskStatus = val
 }
 
-// Ref: #/components/schemas/FeedResponse
+// 参照先 #/components/schemas/FeedResponse
 type FeedResponse struct {
 	Data []FeedItem `json:"data"`
 }
 
-// GetData returns the value of Data.
+// GetData は Data の値を返す。
 func (s *FeedResponse) GetData() []FeedItem {
 	return s.Data
 }
 
-// SetData sets the value of Data.
+// SetData は Data の値を設定する。
 func (s *FeedResponse) SetData(val []FeedItem) {
 	s.Data = val
 }
@@ -423,55 +423,55 @@ type ListQuestionsUnauthorized ApiError
 
 func (*ListQuestionsUnauthorized) listQuestionsRes() {}
 
-// Ref: #/components/schemas/Member
+// 参照先 #/components/schemas/Member
 type Member struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *Member) GetID() int64 {
 	return s.ID
 }
 
-// GetName returns the value of Name.
+// GetName は Name の値を返す。
 func (s *Member) GetName() string {
 	return s.Name
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *Member) SetID(val int64) {
 	s.ID = val
 }
 
-// SetName sets the value of Name.
+// SetName は Name の値を設定する。
 func (s *Member) SetName(val string) {
 	s.Name = val
 }
 
-// Ref: #/components/schemas/MemberProfile
+// 参照先 #/components/schemas/MemberProfile
 type MemberProfile struct {
 	DisplayName DisplayName `json:"displayName"`
-	// TraQ の固定アカウント名。.
+	// 部員を識別する固定の traQ アカウント名。
 	TraqId string `json:"traqId"`
 }
 
-// GetDisplayName returns the value of DisplayName.
+// GetDisplayName は DisplayName の値を返す。
 func (s *MemberProfile) GetDisplayName() DisplayName {
 	return s.DisplayName
 }
 
-// GetTraqId returns the value of TraqId.
+// GetTraqId は TraqId の値を返す。
 func (s *MemberProfile) GetTraqId() string {
 	return s.TraqId
 }
 
-// SetDisplayName sets the value of DisplayName.
+// SetDisplayName は DisplayName の値を設定する。
 func (s *MemberProfile) SetDisplayName(val DisplayName) {
 	s.DisplayName = val
 }
 
-// SetTraqId sets the value of TraqId.
+// SetTraqId は TraqId の値を設定する。
 func (s *MemberProfile) SetTraqId(val string) {
 	s.TraqId = val
 }
@@ -479,22 +479,22 @@ func (s *MemberProfile) SetTraqId(val string) {
 func (*MemberProfile) getMeRes()    {}
 func (*MemberProfile) updateMeRes() {}
 
-// Ref: #/components/schemas/MembersResponse
+// 参照先 #/components/schemas/MembersResponse
 type MembersResponse struct {
 	Data []Member `json:"data"`
 }
 
-// GetData returns the value of Data.
+// GetData は Data の値を返す。
 func (s *MembersResponse) GetData() []Member {
 	return s.Data
 }
 
-// SetData sets the value of Data.
+// SetData は Data の値を設定する。
 func (s *MembersResponse) SetData(val []Member) {
 	s.Data = val
 }
 
-// NewOptPageNumber returns new OptPageNumber with value set to v.
+// NewOptPageNumber は値に v を設定した新しい OptPageNumber を返す。
 func NewOptPageNumber(v PageNumber) OptPageNumber {
 	return OptPageNumber{
 		Value: v,
@@ -502,29 +502,29 @@ func NewOptPageNumber(v PageNumber) OptPageNumber {
 	}
 }
 
-// OptPageNumber is optional PageNumber.
+// OptPageNumber は省略可能な PageNumber を表す。
 type OptPageNumber struct {
 	Value PageNumber
 	Set   bool
 }
 
-// IsSet returns true if OptPageNumber was set.
+// IsSet は OptPageNumber に値が設定されていれば true を返す。
 func (o OptPageNumber) IsSet() bool { return o.Set }
 
-// Reset unsets value.
+// Reset は値を未設定にする。
 func (o *OptPageNumber) Reset() {
 	var v PageNumber
 	o.Value = v
 	o.Set = false
 }
 
-// SetTo sets value to v.
+// SetTo は値に v を設定する。
 func (o *OptPageNumber) SetTo(v PageNumber) {
 	o.Set = true
 	o.Value = v
 }
 
-// Get returns value and boolean that denotes whether value was set.
+// Get は値と、その値が設定されているかを示す真偽値を返す。
 func (o OptPageNumber) Get() (v PageNumber, ok bool) {
 	if !o.Set {
 		return v, false
@@ -532,7 +532,7 @@ func (o OptPageNumber) Get() (v PageNumber, ok bool) {
 	return o.Value, true
 }
 
-// Or returns value if set, or given parameter if does not.
+// Or は値が設定されていればその値を返し、未設定なら引数を返す。
 func (o OptPageNumber) Or(d PageNumber) PageNumber {
 	if v, ok := o.Get(); ok {
 		return v
@@ -540,7 +540,7 @@ func (o OptPageNumber) Or(d PageNumber) PageNumber {
 	return d
 }
 
-// NewOptPageSize returns new OptPageSize with value set to v.
+// NewOptPageSize は値に v を設定した新しい OptPageSize を返す。
 func NewOptPageSize(v PageSize) OptPageSize {
 	return OptPageSize{
 		Value: v,
@@ -548,29 +548,29 @@ func NewOptPageSize(v PageSize) OptPageSize {
 	}
 }
 
-// OptPageSize is optional PageSize.
+// OptPageSize は省略可能な PageSize を表す。
 type OptPageSize struct {
 	Value PageSize
 	Set   bool
 }
 
-// IsSet returns true if OptPageSize was set.
+// IsSet は OptPageSize に値が設定されていれば true を返す。
 func (o OptPageSize) IsSet() bool { return o.Set }
 
-// Reset unsets value.
+// Reset は値を未設定にする。
 func (o *OptPageSize) Reset() {
 	var v PageSize
 	o.Value = v
 	o.Set = false
 }
 
-// SetTo sets value to v.
+// SetTo は値に v を設定する。
 func (o *OptPageSize) SetTo(v PageSize) {
 	o.Set = true
 	o.Value = v
 }
 
-// Get returns value and boolean that denotes whether value was set.
+// Get は値と、その値が設定されているかを示す真偽値を返す。
 func (o OptPageSize) Get() (v PageSize, ok bool) {
 	if !o.Set {
 		return v, false
@@ -578,7 +578,7 @@ func (o OptPageSize) Get() (v PageSize, ok bool) {
 	return o.Value, true
 }
 
-// Or returns value if set, or given parameter if does not.
+// Or は値が設定されていればその値を返し、未設定なら引数を返す。
 func (o OptPageSize) Or(d PageSize) PageSize {
 	if v, ok := o.Get(); ok {
 		return v
@@ -586,7 +586,7 @@ func (o OptPageSize) Or(d PageSize) PageSize {
 	return d
 }
 
-// NewOptPostBody returns new OptPostBody with value set to v.
+// NewOptPostBody は値に v を設定した新しい OptPostBody を返す。
 func NewOptPostBody(v PostBody) OptPostBody {
 	return OptPostBody{
 		Value: v,
@@ -594,29 +594,29 @@ func NewOptPostBody(v PostBody) OptPostBody {
 	}
 }
 
-// OptPostBody is optional PostBody.
+// OptPostBody は省略可能な PostBody を表す。
 type OptPostBody struct {
 	Value PostBody
 	Set   bool
 }
 
-// IsSet returns true if OptPostBody was set.
+// IsSet は OptPostBody に値が設定されていれば true を返す。
 func (o OptPostBody) IsSet() bool { return o.Set }
 
-// Reset unsets value.
+// Reset は値を未設定にする。
 func (o *OptPostBody) Reset() {
 	var v PostBody
 	o.Value = v
 	o.Set = false
 }
 
-// SetTo sets value to v.
+// SetTo は値に v を設定する。
 func (o *OptPostBody) SetTo(v PostBody) {
 	o.Set = true
 	o.Value = v
 }
 
-// Get returns value and boolean that denotes whether value was set.
+// Get は値と、その値が設定されているかを示す真偽値を返す。
 func (o OptPostBody) Get() (v PostBody, ok bool) {
 	if !o.Set {
 		return v, false
@@ -624,7 +624,7 @@ func (o OptPostBody) Get() (v PostBody, ok bool) {
 	return o.Value, true
 }
 
-// Or returns value if set, or given parameter if does not.
+// Or は値が設定されていればその値を返し、未設定なら引数を返す。
 func (o OptPostBody) Or(d PostBody) PostBody {
 	if v, ok := o.Get(); ok {
 		return v
@@ -632,7 +632,7 @@ func (o OptPostBody) Or(d PostBody) PostBody {
 	return d
 }
 
-// NewOptQuestionTitle returns new OptQuestionTitle with value set to v.
+// NewOptQuestionTitle は値に v を設定した新しい OptQuestionTitle を返す。
 func NewOptQuestionTitle(v QuestionTitle) OptQuestionTitle {
 	return OptQuestionTitle{
 		Value: v,
@@ -640,29 +640,29 @@ func NewOptQuestionTitle(v QuestionTitle) OptQuestionTitle {
 	}
 }
 
-// OptQuestionTitle is optional QuestionTitle.
+// OptQuestionTitle は省略可能な QuestionTitle を表す。
 type OptQuestionTitle struct {
 	Value QuestionTitle
 	Set   bool
 }
 
-// IsSet returns true if OptQuestionTitle was set.
+// IsSet は OptQuestionTitle に値が設定されていれば true を返す。
 func (o OptQuestionTitle) IsSet() bool { return o.Set }
 
-// Reset unsets value.
+// Reset は値を未設定にする。
 func (o *OptQuestionTitle) Reset() {
 	var v QuestionTitle
 	o.Value = v
 	o.Set = false
 }
 
-// SetTo sets value to v.
+// SetTo は値に v を設定する。
 func (o *OptQuestionTitle) SetTo(v QuestionTitle) {
 	o.Set = true
 	o.Value = v
 }
 
-// Get returns value and boolean that denotes whether value was set.
+// Get は値と、その値が設定されているかを示す真偽値を返す。
 func (o OptQuestionTitle) Get() (v QuestionTitle, ok bool) {
 	if !o.Set {
 		return v, false
@@ -670,7 +670,7 @@ func (o OptQuestionTitle) Get() (v QuestionTitle, ok bool) {
 	return o.Value, true
 }
 
-// Or returns value if set, or given parameter if does not.
+// Or は値が設定されていればその値を返し、未設定なら引数を返す。
 func (o OptQuestionTitle) Or(d QuestionTitle) QuestionTitle {
 	if v, ok := o.Get(); ok {
 		return v
@@ -686,8 +686,8 @@ type PostBody string
 
 type PostId int32
 
-// Merged schema.
-// Ref: #/components/schemas/Question
+// 統合したスキーマ。
+// 参照先 #/components/schemas/Question
 type Question struct {
 	ID        PostId         `json:"id"`
 	Title     QuestionTitle  `json:"title"`
@@ -698,72 +698,72 @@ type Question struct {
 	Body      PostBody       `json:"body"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *Question) GetID() PostId {
 	return s.ID
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *Question) GetTitle() QuestionTitle {
 	return s.Title
 }
 
-// GetStatus returns the value of Status.
+// GetStatus は Status の値を返す。
 func (s *Question) GetStatus() QuestionStatus {
 	return s.Status
 }
 
-// GetAuthor returns the value of Author.
+// GetAuthor は Author の値を返す。
 func (s *Question) GetAuthor() MemberProfile {
 	return s.Author
 }
 
-// GetCreatedAt returns the value of CreatedAt.
+// GetCreatedAt は CreatedAt の値を返す。
 func (s *Question) GetCreatedAt() UtcTimestamp {
 	return s.CreatedAt
 }
 
-// GetUpdatedAt returns the value of UpdatedAt.
+// GetUpdatedAt は UpdatedAt の値を返す。
 func (s *Question) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *Question) GetBody() PostBody {
 	return s.Body
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *Question) SetID(val PostId) {
 	s.ID = val
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *Question) SetTitle(val QuestionTitle) {
 	s.Title = val
 }
 
-// SetStatus sets the value of Status.
+// SetStatus は Status の値を設定する。
 func (s *Question) SetStatus(val QuestionStatus) {
 	s.Status = val
 }
 
-// SetAuthor sets the value of Author.
+// SetAuthor は Author の値を設定する。
 func (s *Question) SetAuthor(val MemberProfile) {
 	s.Author = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
+// SetCreatedAt は CreatedAt の値を設定する。
 func (s *Question) SetCreatedAt(val UtcTimestamp) {
 	s.CreatedAt = val
 }
 
-// SetUpdatedAt sets the value of UpdatedAt.
+// SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *Question) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *Question) SetBody(val PostBody) {
 	s.Body = val
 }
@@ -772,8 +772,8 @@ func (*Question) createQuestionRes()       {}
 func (*Question) updateQuestionRes()       {}
 func (*Question) updateQuestionStatusRes() {}
 
-// Merged schema.
-// Ref: #/components/schemas/QuestionDetail
+// 統合したスキーマ。
+// 参照先 #/components/schemas/QuestionDetail
 type QuestionDetail struct {
 	ID          PostId              `json:"id"`
 	Title       QuestionTitle       `json:"title"`
@@ -786,99 +786,99 @@ type QuestionDetail struct {
 	Permissions QuestionPermissions `json:"permissions"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *QuestionDetail) GetID() PostId {
 	return s.ID
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *QuestionDetail) GetTitle() QuestionTitle {
 	return s.Title
 }
 
-// GetStatus returns the value of Status.
+// GetStatus は Status の値を返す。
 func (s *QuestionDetail) GetStatus() QuestionStatus {
 	return s.Status
 }
 
-// GetAuthor returns the value of Author.
+// GetAuthor は Author の値を返す。
 func (s *QuestionDetail) GetAuthor() MemberProfile {
 	return s.Author
 }
 
-// GetCreatedAt returns the value of CreatedAt.
+// GetCreatedAt は CreatedAt の値を返す。
 func (s *QuestionDetail) GetCreatedAt() UtcTimestamp {
 	return s.CreatedAt
 }
 
-// GetUpdatedAt returns the value of UpdatedAt.
+// GetUpdatedAt は UpdatedAt の値を返す。
 func (s *QuestionDetail) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *QuestionDetail) GetBody() PostBody {
 	return s.Body
 }
 
-// GetAnswers returns the value of Answers.
+// GetAnswers は Answers の値を返す。
 func (s *QuestionDetail) GetAnswers() []AnswerDetail {
 	return s.Answers
 }
 
-// GetPermissions returns the value of Permissions.
+// GetPermissions は Permissions の値を返す。
 func (s *QuestionDetail) GetPermissions() QuestionPermissions {
 	return s.Permissions
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *QuestionDetail) SetID(val PostId) {
 	s.ID = val
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *QuestionDetail) SetTitle(val QuestionTitle) {
 	s.Title = val
 }
 
-// SetStatus sets the value of Status.
+// SetStatus は Status の値を設定する。
 func (s *QuestionDetail) SetStatus(val QuestionStatus) {
 	s.Status = val
 }
 
-// SetAuthor sets the value of Author.
+// SetAuthor は Author の値を設定する。
 func (s *QuestionDetail) SetAuthor(val MemberProfile) {
 	s.Author = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
+// SetCreatedAt は CreatedAt の値を設定する。
 func (s *QuestionDetail) SetCreatedAt(val UtcTimestamp) {
 	s.CreatedAt = val
 }
 
-// SetUpdatedAt sets the value of UpdatedAt.
+// SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *QuestionDetail) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *QuestionDetail) SetBody(val PostBody) {
 	s.Body = val
 }
 
-// SetAnswers sets the value of Answers.
+// SetAnswers は Answers の値を設定する。
 func (s *QuestionDetail) SetAnswers(val []AnswerDetail) {
 	s.Answers = val
 }
 
-// SetPermissions sets the value of Permissions.
+// SetPermissions は Permissions の値を設定する。
 func (s *QuestionDetail) SetPermissions(val QuestionPermissions) {
 	s.Permissions = val
 }
 
 func (*QuestionDetail) getQuestionRes() {}
 
-// Ref: #/components/schemas/QuestionListItem
+// 参照先 #/components/schemas/QuestionListItem
 type QuestionListItem struct {
 	ID        PostId         `json:"id"`
 	Title     QuestionTitle  `json:"title"`
@@ -888,67 +888,67 @@ type QuestionListItem struct {
 	UpdatedAt UtcTimestamp   `json:"updatedAt"`
 }
 
-// GetID returns the value of ID.
+// GetID は ID の値を返す。
 func (s *QuestionListItem) GetID() PostId {
 	return s.ID
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *QuestionListItem) GetTitle() QuestionTitle {
 	return s.Title
 }
 
-// GetStatus returns the value of Status.
+// GetStatus は Status の値を返す。
 func (s *QuestionListItem) GetStatus() QuestionStatus {
 	return s.Status
 }
 
-// GetAuthor returns the value of Author.
+// GetAuthor は Author の値を返す。
 func (s *QuestionListItem) GetAuthor() MemberProfile {
 	return s.Author
 }
 
-// GetCreatedAt returns the value of CreatedAt.
+// GetCreatedAt は CreatedAt の値を返す。
 func (s *QuestionListItem) GetCreatedAt() UtcTimestamp {
 	return s.CreatedAt
 }
 
-// GetUpdatedAt returns the value of UpdatedAt.
+// GetUpdatedAt は UpdatedAt の値を返す。
 func (s *QuestionListItem) GetUpdatedAt() UtcTimestamp {
 	return s.UpdatedAt
 }
 
-// SetID sets the value of ID.
+// SetID は ID の値を設定する。
 func (s *QuestionListItem) SetID(val PostId) {
 	s.ID = val
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *QuestionListItem) SetTitle(val QuestionTitle) {
 	s.Title = val
 }
 
-// SetStatus sets the value of Status.
+// SetStatus は Status の値を設定する。
 func (s *QuestionListItem) SetStatus(val QuestionStatus) {
 	s.Status = val
 }
 
-// SetAuthor sets the value of Author.
+// SetAuthor は Author の値を設定する。
 func (s *QuestionListItem) SetAuthor(val MemberProfile) {
 	s.Author = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
+// SetCreatedAt は CreatedAt の値を設定する。
 func (s *QuestionListItem) SetCreatedAt(val UtcTimestamp) {
 	s.CreatedAt = val
 }
 
-// SetUpdatedAt sets the value of UpdatedAt.
+// SetUpdatedAt は UpdatedAt の値を設定する。
 func (s *QuestionListItem) SetUpdatedAt(val UtcTimestamp) {
 	s.UpdatedAt = val
 }
 
-// Ref: #/components/schemas/QuestionPage
+// 参照先 #/components/schemas/QuestionPage
 type QuestionPage struct {
 	Items      []QuestionListItem `json:"items"`
 	Page       PageNumber         `json:"page"`
@@ -956,49 +956,49 @@ type QuestionPage struct {
 	TotalCount int32              `json:"totalCount"`
 }
 
-// GetItems returns the value of Items.
+// GetItems は Items の値を返す。
 func (s *QuestionPage) GetItems() []QuestionListItem {
 	return s.Items
 }
 
-// GetPage returns the value of Page.
+// GetPage は Page の値を返す。
 func (s *QuestionPage) GetPage() PageNumber {
 	return s.Page
 }
 
-// GetPageSize returns the value of PageSize.
+// GetPageSize は PageSize の値を返す。
 func (s *QuestionPage) GetPageSize() PageSize {
 	return s.PageSize
 }
 
-// GetTotalCount returns the value of TotalCount.
+// GetTotalCount は TotalCount の値を返す。
 func (s *QuestionPage) GetTotalCount() int32 {
 	return s.TotalCount
 }
 
-// SetItems sets the value of Items.
+// SetItems は Items の値を設定する。
 func (s *QuestionPage) SetItems(val []QuestionListItem) {
 	s.Items = val
 }
 
-// SetPage sets the value of Page.
+// SetPage は Page の値を設定する。
 func (s *QuestionPage) SetPage(val PageNumber) {
 	s.Page = val
 }
 
-// SetPageSize sets the value of PageSize.
+// SetPageSize は PageSize の値を設定する。
 func (s *QuestionPage) SetPageSize(val PageSize) {
 	s.PageSize = val
 }
 
-// SetTotalCount sets the value of TotalCount.
+// SetTotalCount は TotalCount の値を設定する。
 func (s *QuestionPage) SetTotalCount(val int32) {
 	s.TotalCount = val
 }
 
 func (*QuestionPage) listQuestionsRes() {}
 
-// Ref: #/components/schemas/QuestionPermissions
+// 参照先 #/components/schemas/QuestionPermissions
 type QuestionPermissions struct {
 	// 閲覧者が質問者本人かどうか。.
 	CanEdit bool `json:"canEdit"`
@@ -1006,27 +1006,27 @@ type QuestionPermissions struct {
 	CanChangeStatus bool `json:"canChangeStatus"`
 }
 
-// GetCanEdit returns the value of CanEdit.
+// GetCanEdit は CanEdit の値を返す。
 func (s *QuestionPermissions) GetCanEdit() bool {
 	return s.CanEdit
 }
 
-// GetCanChangeStatus returns the value of CanChangeStatus.
+// GetCanChangeStatus は CanChangeStatus の値を返す。
 func (s *QuestionPermissions) GetCanChangeStatus() bool {
 	return s.CanChangeStatus
 }
 
-// SetCanEdit sets the value of CanEdit.
+// SetCanEdit は CanEdit の値を設定する。
 func (s *QuestionPermissions) SetCanEdit(val bool) {
 	s.CanEdit = val
 }
 
-// SetCanChangeStatus sets the value of CanChangeStatus.
+// SetCanChangeStatus は CanChangeStatus の値を設定する。
 func (s *QuestionPermissions) SetCanChangeStatus(val bool) {
 	s.CanChangeStatus = val
 }
 
-// Ref: #/components/schemas/QuestionStatus
+// 参照先 #/components/schemas/QuestionStatus
 type QuestionStatus string
 
 const (
@@ -1034,7 +1034,7 @@ const (
 	QuestionStatusClosed QuestionStatus = "closed"
 )
 
-// AllValues returns all QuestionStatus values.
+// AllValues は QuestionStatus の全値を返す。
 func (QuestionStatus) AllValues() []QuestionStatus {
 	return []QuestionStatus{
 		QuestionStatusOpen,
@@ -1042,7 +1042,7 @@ func (QuestionStatus) AllValues() []QuestionStatus {
 	}
 }
 
-// MarshalText implements encoding.TextMarshaler.
+// MarshalText は encoding.TextMarshaler を実装する。
 func (s QuestionStatus) MarshalText() ([]byte, error) {
 	switch s {
 	case QuestionStatusOpen:
@@ -1054,7 +1054,7 @@ func (s QuestionStatus) MarshalText() ([]byte, error) {
 	}
 }
 
-// UnmarshalText implements encoding.TextUnmarshaler.
+// UnmarshalText は encoding.TextUnmarshaler を実装する。
 func (s *QuestionStatus) UnmarshalText(data []byte) error {
 	switch QuestionStatus(data) {
 	case QuestionStatusOpen:
@@ -1102,17 +1102,17 @@ type UpdateMeInternalServerError ApiError
 
 func (*UpdateMeInternalServerError) updateMeRes() {}
 
-// Ref: #/components/schemas/UpdateMeRequest
+// 参照先 #/components/schemas/UpdateMeRequest
 type UpdateMeRequest struct {
 	DisplayName DisplayName `json:"displayName"`
 }
 
-// GetDisplayName returns the value of DisplayName.
+// GetDisplayName は DisplayName の値を返す。
 func (s *UpdateMeRequest) GetDisplayName() DisplayName {
 	return s.DisplayName
 }
 
-// SetDisplayName sets the value of DisplayName.
+// SetDisplayName は DisplayName の値を設定する。
 func (s *UpdateMeRequest) SetDisplayName(val DisplayName) {
 	s.DisplayName = val
 }
@@ -1137,28 +1137,28 @@ type UpdateQuestionNotFound ApiError
 
 func (*UpdateQuestionNotFound) updateQuestionRes() {}
 
-// Ref: #/components/schemas/UpdateQuestionRequest
+// 参照先 #/components/schemas/UpdateQuestionRequest
 type UpdateQuestionRequest struct {
 	Title OptQuestionTitle `json:"title"`
 	Body  OptPostBody      `json:"body"`
 }
 
-// GetTitle returns the value of Title.
+// GetTitle は Title の値を返す。
 func (s *UpdateQuestionRequest) GetTitle() OptQuestionTitle {
 	return s.Title
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *UpdateQuestionRequest) GetBody() OptPostBody {
 	return s.Body
 }
 
-// SetTitle sets the value of Title.
+// SetTitle は Title の値を設定する。
 func (s *UpdateQuestionRequest) SetTitle(val OptQuestionTitle) {
 	s.Title = val
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *UpdateQuestionRequest) SetBody(val OptPostBody) {
 	s.Body = val
 }
@@ -1179,17 +1179,17 @@ type UpdateQuestionStatusNotFound ApiError
 
 func (*UpdateQuestionStatusNotFound) updateQuestionStatusRes() {}
 
-// Ref: #/components/schemas/UpdateQuestionStatusRequest
+// 参照先 #/components/schemas/UpdateQuestionStatusRequest
 type UpdateQuestionStatusRequest struct {
 	Status QuestionStatus `json:"status"`
 }
 
-// GetStatus returns the value of Status.
+// GetStatus は Status の値を返す。
 func (s *UpdateQuestionStatusRequest) GetStatus() QuestionStatus {
 	return s.Status
 }
 
-// SetStatus sets the value of Status.
+// SetStatus は Status の値を設定する。
 func (s *UpdateQuestionStatusRequest) SetStatus(val QuestionStatus) {
 	s.Status = val
 }
@@ -1204,17 +1204,17 @@ func (*UpdateQuestionUnauthorized) updateQuestionRes() {}
 
 type UtcTimestamp time.Time
 
-// Ref: #/components/schemas/WriteAnswerRequest
+// 参照先 #/components/schemas/WriteAnswerRequest
 type WriteAnswerRequest struct {
 	Body PostBody `json:"body"`
 }
 
-// GetBody returns the value of Body.
+// GetBody は Body の値を返す。
 func (s *WriteAnswerRequest) GetBody() PostBody {
 	return s.Body
 }
 
-// SetBody sets the value of Body.
+// SetBody は Body の値を設定する。
 func (s *WriteAnswerRequest) SetBody(val PostBody) {
 	s.Body = val
 }

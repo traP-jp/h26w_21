@@ -213,11 +213,11 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     FeedItem: {
-      /** Format: int64 */
+      /** 形式 int64 */
       project_id: number;
       project_name: string;
       owner_name: string;
-      /** Format: int64 */
+      /** 形式 int64 */
       task_id: number;
       task_title: string;
       task_status: string;
@@ -226,7 +226,7 @@ export interface components {
       data: components["schemas"]["FeedItem"][];
     };
     Member: {
-      /** Format: int64 */
+      /** 形式 int64 */
       id: number;
       name: string;
     };
@@ -235,23 +235,23 @@ export interface components {
     };
     CreateTaskRequest: {
       title: string;
-      /** Format: int64 */
+      /** 形式 int64 */
       member_id: number;
     };
-    /** Format: int32 */
+    /** 形式 int32 */
     PostId: number;
     /**
-     * Format: int32
+     * 形式 int32
      * @default 1
      */
     PageNumber: number;
     /**
-     * Format: int32
+     * 形式 int32
      * @default 20
      */
     PageSize: number;
     /**
-     * Format: date-time
+     * 形式 date-time
      * @description UTC の RFC 3339 形式の日時。小数秒はマイクロ秒まで保持する。
      */
     UtcTimestamp: string;
@@ -309,7 +309,7 @@ export interface components {
       items: components["schemas"]["QuestionListItem"][];
       page: components["schemas"]["PageNumber"];
       pageSize: components["schemas"]["PageSize"];
-      /** Format: int32 */
+      /** 形式 int32 */
       totalCount: number;
     };
     Answer: {

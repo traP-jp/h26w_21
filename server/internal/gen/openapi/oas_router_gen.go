@@ -73,7 +73,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		switch elem[0] {
-		case '/': // Prefix: "/"
+		case '/': // 接頭辞 "/"
 
 			if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 				elem = elem[l:]
@@ -85,7 +85,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			switch elem[0] {
-			case 'a': // Prefix: "api/"
+			case 'a': // 接頭辞 "api/"
 
 				if l := len("api/"); len(elem) >= l && elem[0:l] == "api/" {
 					elem = elem[l:]
@@ -97,7 +97,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
-				case 'a': // Prefix: "answers/"
+				case 'a': // 接頭辞 "answers/"
 
 					if l := len("answers/"); len(elem) >= l && elem[0:l] == "answers/" {
 						elem = elem[l:]
@@ -105,8 +105,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						break
 					}
 
-					// Param: "answerId"
-					// Leaf parameter, slashes are prohibited
+					// パスパラメーター "answerId"
+					// 末尾のパスパラメーターにスラッシュは使えない。
 					idx := strings.IndexByte(elem, '/')
 					if idx >= 0 {
 						break
@@ -115,7 +115,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					elem = ""
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch r.Method {
 						case "PATCH":
 							s.handleUpdateAnswerRequest([1]string{
@@ -133,7 +133,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 
-				case 'f': // Prefix: "feed"
+				case 'f': // 接頭辞 "feed"
 
 					if l := len("feed"); len(elem) >= l && elem[0:l] == "feed" {
 						elem = elem[l:]
@@ -142,7 +142,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch r.Method {
 						case "GET":
 							s.handleGetFeedRequest([0]string{}, elemIsEscaped, w, r)
@@ -158,7 +158,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 
-				case 'm': // Prefix: "me"
+				case 'm': // 接頭辞 "me"
 
 					if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
 						elem = elem[l:]
@@ -184,7 +184,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 					switch elem[0] {
-					case 'm': // Prefix: "mbers"
+					case 'm': // 接頭辞 "mbers"
 
 						if l := len("mbers"); len(elem) >= l && elem[0:l] == "mbers" {
 							elem = elem[l:]
@@ -193,7 +193,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						}
 
 						if len(elem) == 0 {
-							// Leaf node.
+							// 葉ノード。
 							switch r.Method {
 							case "GET":
 								s.handleGetMembersRequest([0]string{}, elemIsEscaped, w, r)
@@ -211,7 +211,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 					}
 
-				case 'q': // Prefix: "questions"
+				case 'q': // 接頭辞 "questions"
 
 					if l := len("questions"); len(elem) >= l && elem[0:l] == "questions" {
 						elem = elem[l:]
@@ -237,7 +237,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/"
+					case '/': // 接頭辞 "/"
 
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
@@ -245,8 +245,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							break
 						}
 
-						// Param: "questionId"
-						// Match until "/"
+						// パスパラメーター "questionId"
+						// "/" まで照合する。
 						idx := strings.IndexByte(elem, '/')
 						if idx < 0 {
 							idx = len(elem)
@@ -276,7 +276,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							return
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/"
+						case '/': // 接頭辞 "/"
 
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
@@ -288,7 +288,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								break
 							}
 							switch elem[0] {
-							case 'a': // Prefix: "answers"
+							case 'a': // 接頭辞 "answers"
 
 								if l := len("answers"); len(elem) >= l && elem[0:l] == "answers" {
 									elem = elem[l:]
@@ -297,7 +297,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 
 								if len(elem) == 0 {
-									// Leaf node.
+									// 葉ノード。
 									switch r.Method {
 									case "POST":
 										s.handleCreateAnswerRequest([1]string{
@@ -315,7 +315,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 									return
 								}
 
-							case 's': // Prefix: "status"
+							case 's': // 接頭辞 "status"
 
 								if l := len("status"); len(elem) >= l && elem[0:l] == "status" {
 									elem = elem[l:]
@@ -324,7 +324,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 								}
 
 								if len(elem) == 0 {
-									// Leaf node.
+									// 葉ノード。
 									switch r.Method {
 									case "PATCH":
 										s.handleUpdateQuestionStatusRequest([1]string{
@@ -348,7 +348,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 					}
 
-				case 't': // Prefix: "tasks"
+				case 't': // 接頭辞 "tasks"
 
 					if l := len("tasks"); len(elem) >= l && elem[0:l] == "tasks" {
 						elem = elem[l:]
@@ -357,7 +357,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch r.Method {
 						case "POST":
 							s.handleCreateTaskRequest([0]string{}, elemIsEscaped, w, r)
@@ -375,7 +375,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 				}
 
-			case 'i': // Prefix: "initialize"
+			case 'i': // 接頭辞 "initialize"
 
 				if l := len("initialize"); len(elem) >= l && elem[0:l] == "initialize" {
 					elem = elem[l:]
@@ -384,7 +384,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
+					// 葉ノード。
 					switch r.Method {
 					case "POST":
 						s.handleInitializeRequest([0]string{}, elemIsEscaped, w, r)
@@ -488,7 +488,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 			break
 		}
 		switch elem[0] {
-		case '/': // Prefix: "/"
+		case '/': // 接頭辞 "/"
 
 			if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 				elem = elem[l:]
@@ -500,7 +500,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				break
 			}
 			switch elem[0] {
-			case 'a': // Prefix: "api/"
+			case 'a': // 接頭辞 "api/"
 
 				if l := len("api/"); len(elem) >= l && elem[0:l] == "api/" {
 					elem = elem[l:]
@@ -512,7 +512,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
-				case 'a': // Prefix: "answers/"
+				case 'a': // 接頭辞 "answers/"
 
 					if l := len("answers/"); len(elem) >= l && elem[0:l] == "answers/" {
 						elem = elem[l:]
@@ -520,8 +520,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						break
 					}
 
-					// Param: "answerId"
-					// Leaf parameter, slashes are prohibited
+					// パスパラメーター "answerId"
+					// 末尾のパスパラメーターにスラッシュは使えない。
 					idx := strings.IndexByte(elem, '/')
 					if idx >= 0 {
 						break
@@ -530,7 +530,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					elem = ""
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch method {
 						case "PATCH":
 							r.name = UpdateAnswerOperation
@@ -546,7 +546,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 
-				case 'f': // Prefix: "feed"
+				case 'f': // 接頭辞 "feed"
 
 					if l := len("feed"); len(elem) >= l && elem[0:l] == "feed" {
 						elem = elem[l:]
@@ -555,7 +555,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch method {
 						case "GET":
 							r.name = GetFeedOperation
@@ -571,7 +571,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 
-				case 'm': // Prefix: "me"
+				case 'm': // 接頭辞 "me"
 
 					if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
 						elem = elem[l:]
@@ -604,7 +604,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 					switch elem[0] {
-					case 'm': // Prefix: "mbers"
+					case 'm': // 接頭辞 "mbers"
 
 						if l := len("mbers"); len(elem) >= l && elem[0:l] == "mbers" {
 							elem = elem[l:]
@@ -613,7 +613,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 
 						if len(elem) == 0 {
-							// Leaf node.
+							// 葉ノード。
 							switch method {
 							case "GET":
 								r.name = GetMembersOperation
@@ -631,7 +631,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 					}
 
-				case 'q': // Prefix: "questions"
+				case 'q': // 接頭辞 "questions"
 
 					if l := len("questions"); len(elem) >= l && elem[0:l] == "questions" {
 						elem = elem[l:]
@@ -664,7 +664,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						}
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/"
+					case '/': // 接頭辞 "/"
 
 						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 							elem = elem[l:]
@@ -672,8 +672,8 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							break
 						}
 
-						// Param: "questionId"
-						// Match until "/"
+						// パスパラメーター "questionId"
+						// "/" まで照合する。
 						idx := strings.IndexByte(elem, '/')
 						if idx < 0 {
 							idx = len(elem)
@@ -706,7 +706,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							}
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/"
+						case '/': // 接頭辞 "/"
 
 							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 								elem = elem[l:]
@@ -718,7 +718,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								break
 							}
 							switch elem[0] {
-							case 'a': // Prefix: "answers"
+							case 'a': // 接頭辞 "answers"
 
 								if l := len("answers"); len(elem) >= l && elem[0:l] == "answers" {
 									elem = elem[l:]
@@ -727,7 +727,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 
 								if len(elem) == 0 {
-									// Leaf node.
+									// 葉ノード。
 									switch method {
 									case "POST":
 										r.name = CreateAnswerOperation
@@ -743,7 +743,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									}
 								}
 
-							case 's': // Prefix: "status"
+							case 's': // 接頭辞 "status"
 
 								if l := len("status"); len(elem) >= l && elem[0:l] == "status" {
 									elem = elem[l:]
@@ -752,7 +752,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								}
 
 								if len(elem) == 0 {
-									// Leaf node.
+									// 葉ノード。
 									switch method {
 									case "PATCH":
 										r.name = UpdateQuestionStatusOperation
@@ -774,7 +774,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 					}
 
-				case 't': // Prefix: "tasks"
+				case 't': // 接頭辞 "tasks"
 
 					if l := len("tasks"); len(elem) >= l && elem[0:l] == "tasks" {
 						elem = elem[l:]
@@ -783,7 +783,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					}
 
 					if len(elem) == 0 {
-						// Leaf node.
+						// 葉ノード。
 						switch method {
 						case "POST":
 							r.name = CreateTaskOperation
@@ -801,7 +801,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 				}
 
-			case 'i': // Prefix: "initialize"
+			case 'i': // 接頭辞 "initialize"
 
 				if l := len("initialize"); len(elem) >= l && elem[0:l] == "initialize" {
 					elem = elem[l:]
@@ -810,7 +810,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
+					// 葉ノード。
 					switch method {
 					case "POST":
 						r.name = InitializeOperation

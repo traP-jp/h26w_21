@@ -2,7 +2,7 @@
 
 package openapi
 
-// setDefaults set default value of fields.
+// setDefaults は各フィールドの既定値を設定する。
 func (s *QuestionPage) setDefaults() {
 	{
 		val := int32(1)

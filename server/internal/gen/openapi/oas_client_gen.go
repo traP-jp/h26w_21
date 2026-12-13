@@ -27,56 +27,56 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
-	// CreateAnswer invokes createAnswer operation.
+	// CreateAnswer は createAnswer オペレーションを呼び出す。
 	//
 	// 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
 	//
 	// POST /api/questions/{questionId}/answers
 	CreateAnswer(ctx context.Context, request *WriteAnswerRequest, params CreateAnswerParams) (CreateAnswerRes, error)
-	// CreateQuestion invokes createQuestion operation.
+	// CreateQuestion は createQuestion オペレーションを呼び出す。
 	//
 	// 成功したリクエストごとに状態が open の新しい質問を作成する。.
 	//
 	// POST /api/questions
 	CreateQuestion(ctx context.Context, request *CreateQuestionRequest) (CreateQuestionRes, error)
-	// CreateTask invokes createTask operation.
+	// CreateTask は createTask オペレーションを呼び出す。
 	//
-	// Create a task.
+	// タスクを作成する。
 	//
 	// POST /api/tasks
 	CreateTask(ctx context.Context, request *CreateTaskRequest) error
-	// GetFeed invokes getFeed operation.
+	// GetFeed は getFeed オペレーションを呼び出す。
 	//
-	// Get feed rows joined across tasks/projects/members.
+	// tasks、projects、members の各テーブルを結合し、フィードの行を取得する。
 	//
 	// GET /api/feed
 	GetFeed(ctx context.Context) (*FeedResponse, error)
-	// GetMe invokes getMe operation.
+	// GetMe は getMe オペレーションを呼び出す。
 	//
 	// 表示名を設定するまでは traQ ID を表示名として返す。.
 	//
 	// GET /api/me
 	GetMe(ctx context.Context) (GetMeRes, error)
-	// GetMembers invokes getMembers operation.
+	// GetMembers は getMembers オペレーションを呼び出す。
 	//
-	// Get members.
+	// 部員を取得する。
 	//
 	// GET /api/members
 	GetMembers(ctx context.Context) (*MembersResponse, error)
-	// GetQuestion invokes getQuestion operation.
+	// GetQuestion は getQuestion オペレーションを呼び出す。
 	//
 	// 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
 	// は空の配列になる。.
 	//
 	// GET /api/questions/{questionId}
 	GetQuestion(ctx context.Context, params GetQuestionParams) (GetQuestionRes, error)
-	// Initialize invokes initialize operation.
+	// Initialize は initialize オペレーションを呼び出す。
 	//
-	// Recreate schema and seed sample data.
+	// スキーマを再作成し、サンプルデータを投入する。
 	//
 	// POST /initialize
 	Initialize(ctx context.Context) error
-	// ListQuestions invokes listQuestions operation.
+	// ListQuestions は listQuestions オペレーションを呼び出す。
 	//
 	// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
 	// 最終ページを超えた場合も指定したページと総件数を返し、items
@@ -84,25 +84,25 @@ type Invoker interface {
 	//
 	// GET /api/questions
 	ListQuestions(ctx context.Context, params ListQuestionsParams) (ListQuestionsRes, error)
-	// UpdateAnswer invokes updateAnswer operation.
+	// UpdateAnswer は updateAnswer オペレーションを呼び出す。
 	//
 	// 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
 	//
 	// PATCH /api/answers/{answerId}
 	UpdateAnswer(ctx context.Context, request *WriteAnswerRequest, params UpdateAnswerParams) (UpdateAnswerRes, error)
-	// UpdateMe invokes updateMe operation.
+	// UpdateMe は updateMe オペレーションを呼び出す。
 	//
 	// 変更した表示名は、過去に投稿した質問と回答にも反映される。.
 	//
 	// PATCH /api/me
 	UpdateMe(ctx context.Context, request *UpdateMeRequest) (UpdateMeRes, error)
-	// UpdateQuestion invokes updateQuestion operation.
+	// UpdateQuestion は updateQuestion オペレーションを呼び出す。
 	//
 	// 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
 	//
 	// PATCH /api/questions/{questionId}
 	UpdateQuestion(ctx context.Context, request *UpdateQuestionRequest, params UpdateQuestionParams) (UpdateQuestionRes, error)
-	// UpdateQuestionStatus invokes updateQuestionStatus operation.
+	// UpdateQuestionStatus は updateQuestionStatus オペレーションを呼び出す。
 	//
 	// 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
 	// 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
@@ -150,7 +150,7 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 	return u
 }
 
-// CreateAnswer invokes createAnswer operation.
+// CreateAnswer は createAnswer オペレーションを呼び出す。
 //
 // 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
 //
@@ -168,23 +168,23 @@ func (c *Client) sendCreateAnswer(ctx context.Context, request *WriteAnswerReque
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, CreateAnswerOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -200,7 +200,7 @@ func (c *Client) sendCreateAnswer(ctx context.Context, request *WriteAnswerReque
 	var pathParts [3]string
 	pathParts[0] = "/api/questions/"
 	{
-		// Encode "questionId" parameter.
+		// パラメーター "questionId" をエンコードする。
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
 			Param:   "questionId",
 			Style:   uri.PathStyleSimple,
@@ -249,7 +249,7 @@ func (c *Client) sendCreateAnswer(ctx context.Context, request *WriteAnswerReque
 	return result, nil
 }
 
-// CreateQuestion invokes createQuestion operation.
+// CreateQuestion は createQuestion オペレーションを呼び出す。
 //
 // 成功したリクエストごとに状態が open の新しい質問を作成する。.
 //
@@ -267,23 +267,23 @@ func (c *Client) sendCreateQuestion(ctx context.Context, request *CreateQuestion
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, CreateQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -326,9 +326,9 @@ func (c *Client) sendCreateQuestion(ctx context.Context, request *CreateQuestion
 	return result, nil
 }
 
-// CreateTask invokes createTask operation.
+// CreateTask は createTask オペレーションを呼び出す。
 //
-// Create a task.
+// タスクを作成する。
 //
 // POST /api/tasks
 func (c *Client) CreateTask(ctx context.Context, request *CreateTaskRequest) error {
@@ -344,23 +344,23 @@ func (c *Client) sendCreateTask(ctx context.Context, request *CreateTaskRequest)
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, CreateTaskOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -403,9 +403,9 @@ func (c *Client) sendCreateTask(ctx context.Context, request *CreateTaskRequest)
 	return result, nil
 }
 
-// GetFeed invokes getFeed operation.
+// GetFeed は getFeed オペレーションを呼び出す。
 //
-// Get feed rows joined across tasks/projects/members.
+// tasks、projects、members の各テーブルを結合し、フィードの行を取得する。
 //
 // GET /api/feed
 func (c *Client) GetFeed(ctx context.Context) (*FeedResponse, error) {
@@ -421,23 +421,23 @@ func (c *Client) sendGetFeed(ctx context.Context) (res *FeedResponse, err error)
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, GetFeedOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -477,7 +477,7 @@ func (c *Client) sendGetFeed(ctx context.Context) (res *FeedResponse, err error)
 	return result, nil
 }
 
-// GetMe invokes getMe operation.
+// GetMe は getMe オペレーションを呼び出す。
 //
 // 表示名を設定するまでは traQ ID を表示名として返す。.
 //
@@ -495,23 +495,23 @@ func (c *Client) sendGetMe(ctx context.Context) (res GetMeRes, err error) {
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, GetMeOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -551,9 +551,9 @@ func (c *Client) sendGetMe(ctx context.Context) (res GetMeRes, err error) {
 	return result, nil
 }
 
-// GetMembers invokes getMembers operation.
+// GetMembers は getMembers オペレーションを呼び出す。
 //
-// Get members.
+// 部員を取得する。
 //
 // GET /api/members
 func (c *Client) GetMembers(ctx context.Context) (*MembersResponse, error) {
@@ -569,23 +569,23 @@ func (c *Client) sendGetMembers(ctx context.Context) (res *MembersResponse, err 
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, GetMembersOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -625,7 +625,7 @@ func (c *Client) sendGetMembers(ctx context.Context) (res *MembersResponse, err 
 	return result, nil
 }
 
-// GetQuestion invokes getQuestion operation.
+// GetQuestion は getQuestion オペレーションを呼び出す。
 //
 // 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
 // は空の配列になる。.
@@ -644,23 +644,23 @@ func (c *Client) sendGetQuestion(ctx context.Context, params GetQuestionParams) 
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, GetQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -676,7 +676,7 @@ func (c *Client) sendGetQuestion(ctx context.Context, params GetQuestionParams) 
 	var pathParts [2]string
 	pathParts[0] = "/api/questions/"
 	{
-		// Encode "questionId" parameter.
+		// パラメーター "questionId" をエンコードする。
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
 			Param:   "questionId",
 			Style:   uri.PathStyleSimple,
@@ -721,9 +721,9 @@ func (c *Client) sendGetQuestion(ctx context.Context, params GetQuestionParams) 
 	return result, nil
 }
 
-// Initialize invokes initialize operation.
+// Initialize は initialize オペレーションを呼び出す。
 //
-// Recreate schema and seed sample data.
+// スキーマを再作成し、サンプルデータを投入する。
 //
 // POST /initialize
 func (c *Client) Initialize(ctx context.Context) error {
@@ -739,23 +739,23 @@ func (c *Client) sendInitialize(ctx context.Context) (res *InitializeNoContent, 
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, InitializeOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -795,7 +795,7 @@ func (c *Client) sendInitialize(ctx context.Context) (res *InitializeNoContent, 
 	return result, nil
 }
 
-// ListQuestions invokes listQuestions operation.
+// ListQuestions は listQuestions オペレーションを呼び出す。
 //
 // 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
 // 最終ページを超えた場合も指定したページと総件数を返し、items
@@ -815,23 +815,23 @@ func (c *Client) sendListQuestions(ctx context.Context, params ListQuestionsPara
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, ListQuestionsOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -851,7 +851,7 @@ func (c *Client) sendListQuestions(ctx context.Context, params ListQuestionsPara
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
-		// Encode "page" parameter.
+		// パラメーター "page" をエンコードする。
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "page",
 			Style:   uri.QueryStyleForm,
@@ -871,7 +871,7 @@ func (c *Client) sendListQuestions(ctx context.Context, params ListQuestionsPara
 		}
 	}
 	{
-		// Encode "pageSize" parameter.
+		// パラメーター "pageSize" をエンコードする。
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "pageSize",
 			Style:   uri.QueryStyleForm,
@@ -915,7 +915,7 @@ func (c *Client) sendListQuestions(ctx context.Context, params ListQuestionsPara
 	return result, nil
 }
 
-// UpdateAnswer invokes updateAnswer operation.
+// UpdateAnswer は updateAnswer オペレーションを呼び出す。
 //
 // 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
 //
@@ -933,23 +933,23 @@ func (c *Client) sendUpdateAnswer(ctx context.Context, request *WriteAnswerReque
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, UpdateAnswerOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -965,7 +965,7 @@ func (c *Client) sendUpdateAnswer(ctx context.Context, request *WriteAnswerReque
 	var pathParts [2]string
 	pathParts[0] = "/api/answers/"
 	{
-		// Encode "answerId" parameter.
+		// パラメーター "answerId" をエンコードする。
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
 			Param:   "answerId",
 			Style:   uri.PathStyleSimple,
@@ -1013,7 +1013,7 @@ func (c *Client) sendUpdateAnswer(ctx context.Context, request *WriteAnswerReque
 	return result, nil
 }
 
-// UpdateMe invokes updateMe operation.
+// UpdateMe は updateMe オペレーションを呼び出す。
 //
 // 変更した表示名は、過去に投稿した質問と回答にも反映される。.
 //
@@ -1031,23 +1031,23 @@ func (c *Client) sendUpdateMe(ctx context.Context, request *UpdateMeRequest) (re
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMeOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -1090,7 +1090,7 @@ func (c *Client) sendUpdateMe(ctx context.Context, request *UpdateMeRequest) (re
 	return result, nil
 }
 
-// UpdateQuestion invokes updateQuestion operation.
+// UpdateQuestion は updateQuestion オペレーションを呼び出す。
 //
 // 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
 //
@@ -1108,23 +1108,23 @@ func (c *Client) sendUpdateQuestion(ctx context.Context, request *UpdateQuestion
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, UpdateQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -1140,7 +1140,7 @@ func (c *Client) sendUpdateQuestion(ctx context.Context, request *UpdateQuestion
 	var pathParts [2]string
 	pathParts[0] = "/api/questions/"
 	{
-		// Encode "questionId" parameter.
+		// パラメーター "questionId" をエンコードする。
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
 			Param:   "questionId",
 			Style:   uri.PathStyleSimple,
@@ -1188,7 +1188,7 @@ func (c *Client) sendUpdateQuestion(ctx context.Context, request *UpdateQuestion
 	return result, nil
 }
 
-// UpdateQuestionStatus invokes updateQuestionStatus operation.
+// UpdateQuestionStatus は updateQuestionStatus オペレーションを呼び出す。
 //
 // 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
 // 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
@@ -1207,23 +1207,23 @@ func (c *Client) sendUpdateQuestionStatus(ctx context.Context, request *UpdateQu
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		elapsedDuration := time.Since(startTime)
 		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
 	}()
 
-	// Increment request counter.
+	// リクエスト数を 1 増やす。
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := c.cfg.Tracer.Start(ctx, UpdateQuestionStatusOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
-	// Track stage for error reporting.
+	// エラー報告に備えて処理段階を記録する。
 	var stage string
 	defer func() {
 		if err != nil {
@@ -1239,7 +1239,7 @@ func (c *Client) sendUpdateQuestionStatus(ctx context.Context, request *UpdateQu
 	var pathParts [3]string
 	pathParts[0] = "/api/questions/"
 	{
-		// Encode "questionId" parameter.
+		// パラメーター "questionId" をエンコードする。
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
 			Param:   "questionId",
 			Style:   uri.PathStyleSimple,

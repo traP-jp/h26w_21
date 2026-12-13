@@ -13,7 +13,7 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
-// CreateAnswer implements createAnswer operation.
+// CreateAnswer は createAnswer オペレーションを実装する。
 //
 // 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
 //
@@ -22,7 +22,7 @@ func (UnimplementedHandler) CreateAnswer(ctx context.Context, req *WriteAnswerRe
 	return r, ht.ErrNotImplemented
 }
 
-// CreateQuestion implements createQuestion operation.
+// CreateQuestion は createQuestion オペレーションを実装する。
 //
 // 成功したリクエストごとに状態が open の新しい質問を作成する。.
 //
@@ -31,25 +31,25 @@ func (UnimplementedHandler) CreateQuestion(ctx context.Context, req *CreateQuest
 	return r, ht.ErrNotImplemented
 }
 
-// CreateTask implements createTask operation.
+// CreateTask は createTask オペレーションを実装する。
 //
-// Create a task.
+// タスクを作成する。
 //
 // POST /api/tasks
 func (UnimplementedHandler) CreateTask(ctx context.Context, req *CreateTaskRequest) error {
 	return ht.ErrNotImplemented
 }
 
-// GetFeed implements getFeed operation.
+// GetFeed は getFeed オペレーションを実装する。
 //
-// Get feed rows joined across tasks/projects/members.
+// tasks、projects、members の各テーブルを結合し、フィードの行を取得する。
 //
 // GET /api/feed
 func (UnimplementedHandler) GetFeed(ctx context.Context) (r *FeedResponse, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// GetMe implements getMe operation.
+// GetMe は getMe オペレーションを実装する。
 //
 // 表示名を設定するまでは traQ ID を表示名として返す。.
 //
@@ -58,16 +58,16 @@ func (UnimplementedHandler) GetMe(ctx context.Context) (r GetMeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// GetMembers implements getMembers operation.
+// GetMembers は getMembers オペレーションを実装する。
 //
-// Get members.
+// 部員を取得する。
 //
 // GET /api/members
 func (UnimplementedHandler) GetMembers(ctx context.Context) (r *MembersResponse, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// GetQuestion implements getQuestion operation.
+// GetQuestion は getQuestion オペレーションを実装する。
 //
 // 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
 // は空の配列になる。.
@@ -77,16 +77,16 @@ func (UnimplementedHandler) GetQuestion(ctx context.Context, params GetQuestionP
 	return r, ht.ErrNotImplemented
 }
 
-// Initialize implements initialize operation.
+// Initialize は initialize オペレーションを実装する。
 //
-// Recreate schema and seed sample data.
+// スキーマを再作成し、サンプルデータを投入する。
 //
 // POST /initialize
 func (UnimplementedHandler) Initialize(ctx context.Context) error {
 	return ht.ErrNotImplemented
 }
 
-// ListQuestions implements listQuestions operation.
+// ListQuestions は listQuestions オペレーションを実装する。
 //
 // 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
 // 最終ページを超えた場合も指定したページと総件数を返し、items
@@ -97,7 +97,7 @@ func (UnimplementedHandler) ListQuestions(ctx context.Context, params ListQuesti
 	return r, ht.ErrNotImplemented
 }
 
-// UpdateAnswer implements updateAnswer operation.
+// UpdateAnswer は updateAnswer オペレーションを実装する。
 //
 // 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
 //
@@ -106,7 +106,7 @@ func (UnimplementedHandler) UpdateAnswer(ctx context.Context, req *WriteAnswerRe
 	return r, ht.ErrNotImplemented
 }
 
-// UpdateMe implements updateMe operation.
+// UpdateMe は updateMe オペレーションを実装する。
 //
 // 変更した表示名は、過去に投稿した質問と回答にも反映される。.
 //
@@ -115,7 +115,7 @@ func (UnimplementedHandler) UpdateMe(ctx context.Context, req *UpdateMeRequest) 
 	return r, ht.ErrNotImplemented
 }
 
-// UpdateQuestion implements updateQuestion operation.
+// UpdateQuestion は updateQuestion オペレーションを実装する。
 //
 // 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
 //
@@ -124,7 +124,7 @@ func (UnimplementedHandler) UpdateQuestion(ctx context.Context, req *UpdateQuest
 	return r, ht.ErrNotImplemented
 }
 
-// UpdateQuestionStatus implements updateQuestionStatus operation.
+// UpdateQuestionStatus は updateQuestionStatus オペレーションを実装する。
 //
 // 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
 // 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.

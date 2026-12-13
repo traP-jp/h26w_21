@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "codegen": "openapi-typescript ../openapi/openapi.yaml -o src/gen/api-types.ts && oxfmt src/gen/api-types.ts",
+    "codegen": "openapi-typescript ../openapi/openapi.yaml -o src/gen/api-types.ts && node scripts/localize-api-comments.mjs && oxfmt src/gen/api-types.ts",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint . --deny-warnings",

@@ -14,7 +14,7 @@ import (
 	"github.com/ogen-go/ogen/validate"
 )
 
-// CreateAnswerParams is parameters of createAnswer operation.
+// CreateAnswerParams は createAnswer オペレーションのパラメーターを表す。
 type CreateAnswerParams struct {
 	QuestionId PostId
 }
@@ -31,7 +31,7 @@ func unpackCreateAnswerParams(packed middleware.Parameters) (params CreateAnswer
 }
 
 func decodeCreateAnswerParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateAnswerParams, _ error) {
-	// Decode path: questionId.
+	// パスパラメーター questionId をデコードする。
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -94,7 +94,7 @@ func decodeCreateAnswerParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
-// GetQuestionParams is parameters of getQuestion operation.
+// GetQuestionParams は getQuestion オペレーションのパラメーターを表す。
 type GetQuestionParams struct {
 	QuestionId PostId
 }
@@ -111,7 +111,7 @@ func unpackGetQuestionParams(packed middleware.Parameters) (params GetQuestionPa
 }
 
 func decodeGetQuestionParams(args [1]string, argsEscaped bool, r *http.Request) (params GetQuestionParams, _ error) {
-	// Decode path: questionId.
+	// パスパラメーター questionId をデコードする。
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -174,7 +174,7 @@ func decodeGetQuestionParams(args [1]string, argsEscaped bool, r *http.Request) 
 	return params, nil
 }
 
-// ListQuestionsParams is parameters of listQuestions operation.
+// ListQuestionsParams は listQuestions オペレーションのパラメーターを表す。
 type ListQuestionsParams struct {
 	Page     OptPageNumber `json:",omitempty,omitzero"`
 	PageSize OptPageSize   `json:",omitempty,omitzero"`
@@ -204,12 +204,12 @@ func unpackListQuestionsParams(packed middleware.Parameters) (params ListQuestio
 
 func decodeListQuestionsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListQuestionsParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	// Set default value for query: page.
+	// クエリパラメーター page に既定値を設定する。
 	{
 		val := int32(1)
 		params.Page.SetTo(PageNumber(val))
 	}
-	// Decode query: page.
+	// クエリパラメーター page をデコードする。
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
 			Name:    "page",
@@ -272,12 +272,12 @@ func decodeListQuestionsParams(args [0]string, argsEscaped bool, r *http.Request
 			Err:  err,
 		}
 	}
-	// Set default value for query: pageSize.
+	// クエリパラメーター pageSize に既定値を設定する。
 	{
 		val := int32(20)
 		params.PageSize.SetTo(PageSize(val))
 	}
-	// Decode query: pageSize.
+	// クエリパラメーター pageSize をデコードする。
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
 			Name:    "pageSize",
@@ -343,7 +343,7 @@ func decodeListQuestionsParams(args [0]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
-// UpdateAnswerParams is parameters of updateAnswer operation.
+// UpdateAnswerParams は updateAnswer オペレーションのパラメーターを表す。
 type UpdateAnswerParams struct {
 	AnswerId PostId
 }
@@ -360,7 +360,7 @@ func unpackUpdateAnswerParams(packed middleware.Parameters) (params UpdateAnswer
 }
 
 func decodeUpdateAnswerParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateAnswerParams, _ error) {
-	// Decode path: answerId.
+	// パスパラメーター answerId をデコードする。
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -423,7 +423,7 @@ func decodeUpdateAnswerParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
-// UpdateQuestionParams is parameters of updateQuestion operation.
+// UpdateQuestionParams は updateQuestion オペレーションのパラメーターを表す。
 type UpdateQuestionParams struct {
 	QuestionId PostId
 }
@@ -440,7 +440,7 @@ func unpackUpdateQuestionParams(packed middleware.Parameters) (params UpdateQues
 }
 
 func decodeUpdateQuestionParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateQuestionParams, _ error) {
-	// Decode path: questionId.
+	// パスパラメーター questionId をデコードする。
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
@@ -503,7 +503,7 @@ func decodeUpdateQuestionParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
-// UpdateQuestionStatusParams is parameters of updateQuestionStatus operation.
+// UpdateQuestionStatusParams は updateQuestionStatus オペレーションのパラメーターを表す。
 type UpdateQuestionStatusParams struct {
 	QuestionId PostId
 }
@@ -520,7 +520,7 @@ func unpackUpdateQuestionStatusParams(packed middleware.Parameters) (params Upda
 }
 
 func decodeUpdateQuestionStatusParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateQuestionStatusParams, _ error) {
-	// Decode path: questionId.
+	// パスパラメーター questionId をデコードする。
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {

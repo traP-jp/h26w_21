@@ -33,7 +33,7 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 	return c.ResponseWriter
 }
 
-// handleCreateAnswerRequest handles createAnswer operation.
+// handleCreateAnswerRequest は createAnswer オペレーションを処理する。
 //
 // 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
 //
@@ -46,21 +46,21 @@ func (s *Server) handleCreateAnswerRequest(args [1]string, argsEscaped bool, w h
 		semconv.HTTPRequestMethodKey.String("POST"),
 		semconv.HTTPRouteKey.String("/api/questions/{questionId}/answers"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateAnswerOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -75,10 +75,10 @@ func (s *Server) handleCreateAnswerRequest(args [1]string, argsEscaped bool, w h
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -87,9 +87,9 @@ func (s *Server) handleCreateAnswerRequest(args [1]string, argsEscaped bool, w h
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -191,7 +191,7 @@ func (s *Server) handleCreateAnswerRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
-// handleCreateQuestionRequest handles createQuestion operation.
+// handleCreateQuestionRequest は createQuestion オペレーションを処理する。
 //
 // 成功したリクエストごとに状態が open の新しい質問を作成する。.
 //
@@ -204,21 +204,21 @@ func (s *Server) handleCreateQuestionRequest(args [0]string, argsEscaped bool, w
 		semconv.HTTPRequestMethodKey.String("POST"),
 		semconv.HTTPRouteKey.String("/api/questions"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -233,10 +233,10 @@ func (s *Server) handleCreateQuestionRequest(args [0]string, argsEscaped bool, w
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -245,9 +245,9 @@ func (s *Server) handleCreateQuestionRequest(args [0]string, argsEscaped bool, w
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -334,9 +334,9 @@ func (s *Server) handleCreateQuestionRequest(args [0]string, argsEscaped bool, w
 	}
 }
 
-// handleCreateTaskRequest handles createTask operation.
+// handleCreateTaskRequest は createTask オペレーションを処理する。
 //
-// Create a task.
+// タスクを作成する。
 //
 // POST /api/tasks
 func (s *Server) handleCreateTaskRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -347,21 +347,21 @@ func (s *Server) handleCreateTaskRequest(args [0]string, argsEscaped bool, w htt
 		semconv.HTTPRequestMethodKey.String("POST"),
 		semconv.HTTPRouteKey.String("/api/tasks"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateTaskOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -376,10 +376,10 @@ func (s *Server) handleCreateTaskRequest(args [0]string, argsEscaped bool, w htt
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -388,9 +388,9 @@ func (s *Server) handleCreateTaskRequest(args [0]string, argsEscaped bool, w htt
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -477,9 +477,9 @@ func (s *Server) handleCreateTaskRequest(args [0]string, argsEscaped bool, w htt
 	}
 }
 
-// handleGetFeedRequest handles getFeed operation.
+// handleGetFeedRequest は getFeed オペレーションを処理する。
 //
-// Get feed rows joined across tasks/projects/members.
+// tasks、projects、members の各テーブルを結合し、フィードの行を取得する。
 //
 // GET /api/feed
 func (s *Server) handleGetFeedRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -490,21 +490,21 @@ func (s *Server) handleGetFeedRequest(args [0]string, argsEscaped bool, w http.R
 		semconv.HTTPRequestMethodKey.String("GET"),
 		semconv.HTTPRouteKey.String("/api/feed"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), GetFeedOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -519,10 +519,10 @@ func (s *Server) handleGetFeedRequest(args [0]string, argsEscaped bool, w http.R
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -531,9 +531,9 @@ func (s *Server) handleGetFeedRequest(args [0]string, argsEscaped bool, w http.R
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -601,7 +601,7 @@ func (s *Server) handleGetFeedRequest(args [0]string, argsEscaped bool, w http.R
 	}
 }
 
-// handleGetMeRequest handles getMe operation.
+// handleGetMeRequest は getMe オペレーションを処理する。
 //
 // 表示名を設定するまでは traQ ID を表示名として返す。.
 //
@@ -614,21 +614,21 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 		semconv.HTTPRequestMethodKey.String("GET"),
 		semconv.HTTPRouteKey.String("/api/me"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), GetMeOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -643,10 +643,10 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -655,9 +655,9 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -725,9 +725,9 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 	}
 }
 
-// handleGetMembersRequest handles getMembers operation.
+// handleGetMembersRequest は getMembers オペレーションを処理する。
 //
-// Get members.
+// 部員を取得する。
 //
 // GET /api/members
 func (s *Server) handleGetMembersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -738,21 +738,21 @@ func (s *Server) handleGetMembersRequest(args [0]string, argsEscaped bool, w htt
 		semconv.HTTPRequestMethodKey.String("GET"),
 		semconv.HTTPRouteKey.String("/api/members"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), GetMembersOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -767,10 +767,10 @@ func (s *Server) handleGetMembersRequest(args [0]string, argsEscaped bool, w htt
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -779,9 +779,9 @@ func (s *Server) handleGetMembersRequest(args [0]string, argsEscaped bool, w htt
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -849,7 +849,7 @@ func (s *Server) handleGetMembersRequest(args [0]string, argsEscaped bool, w htt
 	}
 }
 
-// handleGetQuestionRequest handles getQuestion operation.
+// handleGetQuestionRequest は getQuestion オペレーションを処理する。
 //
 // 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
 // は空の配列になる。.
@@ -863,21 +863,21 @@ func (s *Server) handleGetQuestionRequest(args [1]string, argsEscaped bool, w ht
 		semconv.HTTPRequestMethodKey.String("GET"),
 		semconv.HTTPRouteKey.String("/api/questions/{questionId}"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), GetQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -892,10 +892,10 @@ func (s *Server) handleGetQuestionRequest(args [1]string, argsEscaped bool, w ht
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -904,9 +904,9 @@ func (s *Server) handleGetQuestionRequest(args [1]string, argsEscaped bool, w ht
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -993,9 +993,9 @@ func (s *Server) handleGetQuestionRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
-// handleInitializeRequest handles initialize operation.
+// handleInitializeRequest は initialize オペレーションを処理する。
 //
-// Recreate schema and seed sample data.
+// スキーマを再作成し、サンプルデータを投入する。
 //
 // POST /initialize
 func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1006,21 +1006,21 @@ func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w htt
 		semconv.HTTPRequestMethodKey.String("POST"),
 		semconv.HTTPRouteKey.String("/initialize"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), InitializeOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1035,10 +1035,10 @@ func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w htt
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1047,9 +1047,9 @@ func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w htt
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -1117,7 +1117,7 @@ func (s *Server) handleInitializeRequest(args [0]string, argsEscaped bool, w htt
 	}
 }
 
-// handleListQuestionsRequest handles listQuestions operation.
+// handleListQuestionsRequest は listQuestions オペレーションを処理する。
 //
 // 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
 // 最終ページを超えた場合も指定したページと総件数を返し、items
@@ -1132,21 +1132,21 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 		semconv.HTTPRequestMethodKey.String("GET"),
 		semconv.HTTPRouteKey.String("/api/questions"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), ListQuestionsOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1161,10 +1161,10 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1173,9 +1173,9 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -1266,7 +1266,7 @@ func (s *Server) handleListQuestionsRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
-// handleUpdateAnswerRequest handles updateAnswer operation.
+// handleUpdateAnswerRequest は updateAnswer オペレーションを処理する。
 //
 // 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
 //
@@ -1279,21 +1279,21 @@ func (s *Server) handleUpdateAnswerRequest(args [1]string, argsEscaped bool, w h
 		semconv.HTTPRequestMethodKey.String("PATCH"),
 		semconv.HTTPRouteKey.String("/api/answers/{answerId}"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateAnswerOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1308,10 +1308,10 @@ func (s *Server) handleUpdateAnswerRequest(args [1]string, argsEscaped bool, w h
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1320,9 +1320,9 @@ func (s *Server) handleUpdateAnswerRequest(args [1]string, argsEscaped bool, w h
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -1424,7 +1424,7 @@ func (s *Server) handleUpdateAnswerRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
-// handleUpdateMeRequest handles updateMe operation.
+// handleUpdateMeRequest は updateMe オペレーションを処理する。
 //
 // 変更した表示名は、過去に投稿した質問と回答にも反映される。.
 //
@@ -1437,21 +1437,21 @@ func (s *Server) handleUpdateMeRequest(args [0]string, argsEscaped bool, w http.
 		semconv.HTTPRequestMethodKey.String("PATCH"),
 		semconv.HTTPRouteKey.String("/api/me"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateMeOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1466,10 +1466,10 @@ func (s *Server) handleUpdateMeRequest(args [0]string, argsEscaped bool, w http.
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1478,9 +1478,9 @@ func (s *Server) handleUpdateMeRequest(args [0]string, argsEscaped bool, w http.
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -1567,7 +1567,7 @@ func (s *Server) handleUpdateMeRequest(args [0]string, argsEscaped bool, w http.
 	}
 }
 
-// handleUpdateQuestionRequest handles updateQuestion operation.
+// handleUpdateQuestionRequest は updateQuestion オペレーションを処理する。
 //
 // 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
 //
@@ -1580,21 +1580,21 @@ func (s *Server) handleUpdateQuestionRequest(args [1]string, argsEscaped bool, w
 		semconv.HTTPRequestMethodKey.String("PATCH"),
 		semconv.HTTPRouteKey.String("/api/questions/{questionId}"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateQuestionOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1609,10 +1609,10 @@ func (s *Server) handleUpdateQuestionRequest(args [1]string, argsEscaped bool, w
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1621,9 +1621,9 @@ func (s *Server) handleUpdateQuestionRequest(args [1]string, argsEscaped bool, w
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)
@@ -1725,7 +1725,7 @@ func (s *Server) handleUpdateQuestionRequest(args [1]string, argsEscaped bool, w
 	}
 }
 
-// handleUpdateQuestionStatusRequest handles updateQuestionStatus operation.
+// handleUpdateQuestionStatusRequest は updateQuestionStatus オペレーションを処理する。
 //
 // 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
 // 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
@@ -1739,21 +1739,21 @@ func (s *Server) handleUpdateQuestionStatusRequest(args [1]string, argsEscaped b
 		semconv.HTTPRequestMethodKey.String("PATCH"),
 		semconv.HTTPRouteKey.String("/api/questions/{questionId}/status"),
 	}
-	// Add attributes from config.
+	// 設定で指定した属性を追加する。
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
-	// Start a span for this request.
+	// このリクエストのスパンを開始する。
 	ctx, span := s.cfg.Tracer.Start(r.Context(), UpdateQuestionStatusOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
 	defer span.End()
 
-	// Add Labeler to context.
+	// コンテキストに Labeler を追加する。
 	labeler := &Labeler{attrs: otelAttrs}
 	ctx = contextWithLabeler(ctx, labeler)
 
-	// Run stopwatch.
+	// 処理時間の計測を開始する。
 	startTime := time.Now()
 	defer func() {
 		elapsedDuration := time.Since(startTime)
@@ -1768,10 +1768,10 @@ func (s *Server) handleUpdateQuestionStatusRequest(args [1]string, argsEscaped b
 		}
 		attrOpt := metric.WithAttributes(attrs...)
 
-		// Increment request counter.
+		// リクエスト数を 1 増やす。
 		s.requests.Add(ctx, 1, attrOpt)
 
-		// Use floating point division here for higher precision (instead of Millisecond method).
+		// 精度を上げるため、Millisecond メソッドの代わりに浮動小数点数で除算する。
 		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
 	}()
 
@@ -1780,9 +1780,9 @@ func (s *Server) handleUpdateQuestionStatusRequest(args [1]string, argsEscaped b
 			span.RecordError(err)
 
 			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
+			// HTTP ステータスコードが 1xx、2xx、3xx のいずれかなら、原則としてスパンのステータスは設定しない。
+			// レスポンス本文の受信中にネットワークエラーが起きたり、3xx でリダイレクト回数の
+			// 上限を超えたりした場合は、スパンのステータスを Error に設定する必要がある。
 			code := statusWriter.status
 			if code < 100 || code >= 500 {
 				span.SetStatus(codes.Error, stage)

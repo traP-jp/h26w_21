@@ -23,7 +23,7 @@ func (s *Server) decodeCreateAnswerRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -52,7 +52,7 @@ func (s *Server) decodeCreateAnswerRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -102,7 +102,7 @@ func (s *Server) decodeCreateQuestionRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -131,7 +131,7 @@ func (s *Server) decodeCreateQuestionRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -181,7 +181,7 @@ func (s *Server) decodeCreateTaskRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -210,7 +210,7 @@ func (s *Server) decodeCreateTaskRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -252,7 +252,7 @@ func (s *Server) decodeUpdateAnswerRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -281,7 +281,7 @@ func (s *Server) decodeUpdateAnswerRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -331,7 +331,7 @@ func (s *Server) decodeUpdateMeRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -360,7 +360,7 @@ func (s *Server) decodeUpdateMeRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -410,7 +410,7 @@ func (s *Server) decodeUpdateQuestionRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -439,7 +439,7 @@ func (s *Server) decodeUpdateQuestionRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
@@ -489,7 +489,7 @@ func (s *Server) decodeUpdateQuestionStatusRequest(r *http.Request) (
 	var closers []func() error
 	close = func() error {
 		var merr error
-		// Close in reverse order, to match defer behavior.
+		// defer と同じ挙動になるよう、逆順に閉じる。
 		for i := len(closers) - 1; i >= 0; i-- {
 			c := closers[i]
 			merr = errors.Join(merr, c())
@@ -518,7 +518,7 @@ func (s *Server) decodeUpdateQuestionStatusRequest(r *http.Request) (
 			return req, rawBody, close, err
 		}
 
-		// Reset the body to allow for downstream reading.
+		// 後続の処理でも読み取れるように本文を元に戻す。
 		r.Body = io.NopCloser(bytes.NewBuffer(buf))
 
 		if len(buf) == 0 {
