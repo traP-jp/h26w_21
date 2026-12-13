@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -17,7 +19,13 @@ import (
 
 func main() {
 	dsn := getenv("DB_DSN", "app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true")
-	db, err := sqlx.Connect("mysql", dsn)
+	dbConfig, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		log.Fatalf("invalid DB_DSN: %v", err)
+	}
+	dbConfig.ParseTime = true
+	dbConfig.Loc = time.UTC
+	db, err := sqlx.Connect("mysql", dbConfig.FormatDSN())
 	if err != nil {
 		log.Fatalf("failed to connect db: %v", err)
 	}
@@ -28,6 +36,11 @@ func main() {
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+		Skipper: func(c echo.Context) bool {
+			path := c.Request().URL.Path
+			return path == "/api/me" || path == "/api/questions" ||
+				strings.HasPrefix(path, "/api/questions/") || strings.HasPrefix(path, "/api/answers/")
+		},
 		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
 		AllowHeaders: []string{echo.HeaderContentType, authx.HeaderForwardedUser},
 		AllowOrigins: []string{"*"},
@@ -39,6 +52,9 @@ func main() {
 	e.GET("/api/feed", h.GetFeedEcho)
 	e.GET("/api/members", h.GetMembersEcho)
 	e.POST("/api/tasks", h.CreateTaskEcho)
+	if err := handler.RegisterKnowledgeAPI(e, h, os.Getenv("QA_DEV_USERS"), os.Getenv("QA_ADMIN_USERS")); err != nil {
+		log.Fatalf("failed to register knowledge API: %v", err)
+	}
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
