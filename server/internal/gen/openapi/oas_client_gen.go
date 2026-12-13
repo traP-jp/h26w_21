@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-faster/errors"
+	"github.com/ogen-go/ogen/conv"
 	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/otelogen"
 	"github.com/ogen-go/ogen/uri"
@@ -26,6 +27,18 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
+	// CreateAnswer invokes createAnswer operation.
+	//
+	// 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
+	//
+	// POST /api/questions/{questionId}/answers
+	CreateAnswer(ctx context.Context, request *WriteAnswerRequest, params CreateAnswerParams) (CreateAnswerRes, error)
+	// CreateQuestion invokes createQuestion operation.
+	//
+	// 成功したリクエストごとに状態が open の新しい質問を作成する。.
+	//
+	// POST /api/questions
+	CreateQuestion(ctx context.Context, request *CreateQuestionRequest) (CreateQuestionRes, error)
 	// CreateTask invokes createTask operation.
 	//
 	// Create a task.
@@ -38,18 +51,64 @@ type Invoker interface {
 	//
 	// GET /api/feed
 	GetFeed(ctx context.Context) (*FeedResponse, error)
+	// GetMe invokes getMe operation.
+	//
+	// 表示名を設定するまでは traQ ID を表示名として返す。.
+	//
+	// GET /api/me
+	GetMe(ctx context.Context) (GetMeRes, error)
 	// GetMembers invokes getMembers operation.
 	//
 	// Get members.
 	//
 	// GET /api/members
 	GetMembers(ctx context.Context) (*MembersResponse, error)
+	// GetQuestion invokes getQuestion operation.
+	//
+	// 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
+	// は空の配列になる。.
+	//
+	// GET /api/questions/{questionId}
+	GetQuestion(ctx context.Context, params GetQuestionParams) (GetQuestionRes, error)
 	// Initialize invokes initialize operation.
 	//
 	// Recreate schema and seed sample data.
 	//
 	// POST /initialize
 	Initialize(ctx context.Context) error
+	// ListQuestions invokes listQuestions operation.
+	//
+	// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+	// 最終ページを超えた場合も指定したページと総件数を返し、items
+	// は空の配列になる。.
+	//
+	// GET /api/questions
+	ListQuestions(ctx context.Context, params ListQuestionsParams) (ListQuestionsRes, error)
+	// UpdateAnswer invokes updateAnswer operation.
+	//
+	// 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
+	//
+	// PATCH /api/answers/{answerId}
+	UpdateAnswer(ctx context.Context, request *WriteAnswerRequest, params UpdateAnswerParams) (UpdateAnswerRes, error)
+	// UpdateMe invokes updateMe operation.
+	//
+	// 変更した表示名は、過去に投稿した質問と回答にも反映される。.
+	//
+	// PATCH /api/me
+	UpdateMe(ctx context.Context, request *UpdateMeRequest) (UpdateMeRes, error)
+	// UpdateQuestion invokes updateQuestion operation.
+	//
+	// 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
+	//
+	// PATCH /api/questions/{questionId}
+	UpdateQuestion(ctx context.Context, request *UpdateQuestionRequest, params UpdateQuestionParams) (UpdateQuestionRes, error)
+	// UpdateQuestionStatus invokes updateQuestionStatus operation.
+	//
+	// 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+	// 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
+	//
+	// PATCH /api/questions/{questionId}/status
+	UpdateQuestionStatus(ctx context.Context, request *UpdateQuestionStatusRequest, params UpdateQuestionStatusParams) (UpdateQuestionStatusRes, error)
 }
 
 // Client implements OAS client.
@@ -89,6 +148,182 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 		return c.serverURL
 	}
 	return u
+}
+
+// CreateAnswer invokes createAnswer operation.
+//
+// 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
+//
+// POST /api/questions/{questionId}/answers
+func (c *Client) CreateAnswer(ctx context.Context, request *WriteAnswerRequest, params CreateAnswerParams) (CreateAnswerRes, error) {
+	res, err := c.sendCreateAnswer(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateAnswer(ctx context.Context, request *WriteAnswerRequest, params CreateAnswerParams) (res CreateAnswerRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createAnswer"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/api/questions/{questionId}/answers"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateAnswerOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/questions/"
+	{
+		// Encode "questionId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "questionId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int32(params.QuestionId); true {
+				return e.EncodeValue(conv.Int32ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/answers"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateAnswerRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateAnswerResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateQuestion invokes createQuestion operation.
+//
+// 成功したリクエストごとに状態が open の新しい質問を作成する。.
+//
+// POST /api/questions
+func (c *Client) CreateQuestion(ctx context.Context, request *CreateQuestionRequest) (CreateQuestionRes, error) {
+	res, err := c.sendCreateQuestion(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateQuestion(ctx context.Context, request *CreateQuestionRequest) (res CreateQuestionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createQuestion"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/api/questions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateQuestionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/questions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateQuestionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateQuestionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
 }
 
 // CreateTask invokes createTask operation.
@@ -242,6 +477,80 @@ func (c *Client) sendGetFeed(ctx context.Context) (res *FeedResponse, err error)
 	return result, nil
 }
 
+// GetMe invokes getMe operation.
+//
+// 表示名を設定するまでは traQ ID を表示名として返す。.
+//
+// GET /api/me
+func (c *Client) GetMe(ctx context.Context) (GetMeRes, error) {
+	res, err := c.sendGetMe(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetMe(ctx context.Context) (res GetMeRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getMe"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/me"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetMeOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/me"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetMeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetMembers invokes getMembers operation.
 //
 // Get members.
@@ -316,6 +625,102 @@ func (c *Client) sendGetMembers(ctx context.Context) (res *MembersResponse, err 
 	return result, nil
 }
 
+// GetQuestion invokes getQuestion operation.
+//
+// 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
+// は空の配列になる。.
+//
+// GET /api/questions/{questionId}
+func (c *Client) GetQuestion(ctx context.Context, params GetQuestionParams) (GetQuestionRes, error) {
+	res, err := c.sendGetQuestion(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetQuestion(ctx context.Context, params GetQuestionParams) (res GetQuestionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getQuestion"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/questions/{questionId}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetQuestionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/api/questions/"
+	{
+		// Encode "questionId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "questionId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int32(params.QuestionId); true {
+				return e.EncodeValue(conv.Int32ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetQuestionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // Initialize invokes initialize operation.
 //
 // Recreate schema and seed sample data.
@@ -383,6 +788,499 @@ func (c *Client) sendInitialize(ctx context.Context) (res *InitializeNoContent, 
 
 	stage = "DecodeResponse"
 	result, err := decodeInitializeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListQuestions invokes listQuestions operation.
+//
+// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+// 最終ページを超えた場合も指定したページと総件数を返し、items
+// は空の配列になる。.
+//
+// GET /api/questions
+func (c *Client) ListQuestions(ctx context.Context, params ListQuestionsParams) (ListQuestionsRes, error) {
+	res, err := c.sendListQuestions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListQuestions(ctx context.Context, params ListQuestionsParams) (res ListQuestionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listQuestions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/questions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListQuestionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/questions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				if unwrapped := int32(val); true {
+					return e.EncodeValue(conv.Int32ToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "pageSize" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "pageSize",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				if unwrapped := int32(val); true {
+					return e.EncodeValue(conv.Int32ToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeListQuestionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateAnswer invokes updateAnswer operation.
+//
+// 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
+//
+// PATCH /api/answers/{answerId}
+func (c *Client) UpdateAnswer(ctx context.Context, request *WriteAnswerRequest, params UpdateAnswerParams) (UpdateAnswerRes, error) {
+	res, err := c.sendUpdateAnswer(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateAnswer(ctx context.Context, request *WriteAnswerRequest, params UpdateAnswerParams) (res UpdateAnswerRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateAnswer"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/api/answers/{answerId}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateAnswerOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/api/answers/"
+	{
+		// Encode "answerId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "answerId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int32(params.AnswerId); true {
+				return e.EncodeValue(conv.Int32ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateAnswerRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateAnswerResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMe invokes updateMe operation.
+//
+// 変更した表示名は、過去に投稿した質問と回答にも反映される。.
+//
+// PATCH /api/me
+func (c *Client) UpdateMe(ctx context.Context, request *UpdateMeRequest) (UpdateMeRes, error) {
+	res, err := c.sendUpdateMe(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendUpdateMe(ctx context.Context, request *UpdateMeRequest) (res UpdateMeRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMe"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/api/me"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMeOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/me"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMeRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateQuestion invokes updateQuestion operation.
+//
+// 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
+//
+// PATCH /api/questions/{questionId}
+func (c *Client) UpdateQuestion(ctx context.Context, request *UpdateQuestionRequest, params UpdateQuestionParams) (UpdateQuestionRes, error) {
+	res, err := c.sendUpdateQuestion(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateQuestion(ctx context.Context, request *UpdateQuestionRequest, params UpdateQuestionParams) (res UpdateQuestionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateQuestion"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/api/questions/{questionId}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateQuestionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/api/questions/"
+	{
+		// Encode "questionId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "questionId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int32(params.QuestionId); true {
+				return e.EncodeValue(conv.Int32ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateQuestionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateQuestionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateQuestionStatus invokes updateQuestionStatus operation.
+//
+// 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+// 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
+//
+// PATCH /api/questions/{questionId}/status
+func (c *Client) UpdateQuestionStatus(ctx context.Context, request *UpdateQuestionStatusRequest, params UpdateQuestionStatusParams) (UpdateQuestionStatusRes, error) {
+	res, err := c.sendUpdateQuestionStatus(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateQuestionStatus(ctx context.Context, request *UpdateQuestionStatusRequest, params UpdateQuestionStatusParams) (res UpdateQuestionStatusRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateQuestionStatus"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/api/questions/{questionId}/status"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateQuestionStatusOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/questions/"
+	{
+		// Encode "questionId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "questionId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int32(params.QuestionId); true {
+				return e.EncodeValue(conv.Int32ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/status"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateQuestionStatusRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateQuestionStatusResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

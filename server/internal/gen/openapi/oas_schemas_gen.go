@@ -2,6 +2,260 @@
 
 package openapi
 
+import (
+	"time"
+
+	"github.com/go-faster/errors"
+)
+
+// Ref: #/components/schemas/Answer
+type Answer struct {
+	ID         PostId        `json:"id"`
+	QuestionId PostId        `json:"questionId"`
+	Body       PostBody      `json:"body"`
+	Author     MemberProfile `json:"author"`
+	CreatedAt  UtcTimestamp  `json:"createdAt"`
+	UpdatedAt  UtcTimestamp  `json:"updatedAt"`
+}
+
+// GetID returns the value of ID.
+func (s *Answer) GetID() PostId {
+	return s.ID
+}
+
+// GetQuestionId returns the value of QuestionId.
+func (s *Answer) GetQuestionId() PostId {
+	return s.QuestionId
+}
+
+// GetBody returns the value of Body.
+func (s *Answer) GetBody() PostBody {
+	return s.Body
+}
+
+// GetAuthor returns the value of Author.
+func (s *Answer) GetAuthor() MemberProfile {
+	return s.Author
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Answer) GetCreatedAt() UtcTimestamp {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Answer) GetUpdatedAt() UtcTimestamp {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Answer) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetQuestionId sets the value of QuestionId.
+func (s *Answer) SetQuestionId(val PostId) {
+	s.QuestionId = val
+}
+
+// SetBody sets the value of Body.
+func (s *Answer) SetBody(val PostBody) {
+	s.Body = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *Answer) SetAuthor(val MemberProfile) {
+	s.Author = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Answer) SetCreatedAt(val UtcTimestamp) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Answer) SetUpdatedAt(val UtcTimestamp) {
+	s.UpdatedAt = val
+}
+
+func (*Answer) createAnswerRes() {}
+func (*Answer) updateAnswerRes() {}
+
+// Merged schema.
+// Ref: #/components/schemas/AnswerDetail
+type AnswerDetail struct {
+	ID          PostId            `json:"id"`
+	QuestionId  PostId            `json:"questionId"`
+	Body        PostBody          `json:"body"`
+	Author      MemberProfile     `json:"author"`
+	CreatedAt   UtcTimestamp      `json:"createdAt"`
+	UpdatedAt   UtcTimestamp      `json:"updatedAt"`
+	Permissions AnswerPermissions `json:"permissions"`
+}
+
+// GetID returns the value of ID.
+func (s *AnswerDetail) GetID() PostId {
+	return s.ID
+}
+
+// GetQuestionId returns the value of QuestionId.
+func (s *AnswerDetail) GetQuestionId() PostId {
+	return s.QuestionId
+}
+
+// GetBody returns the value of Body.
+func (s *AnswerDetail) GetBody() PostBody {
+	return s.Body
+}
+
+// GetAuthor returns the value of Author.
+func (s *AnswerDetail) GetAuthor() MemberProfile {
+	return s.Author
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AnswerDetail) GetCreatedAt() UtcTimestamp {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AnswerDetail) GetUpdatedAt() UtcTimestamp {
+	return s.UpdatedAt
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *AnswerDetail) GetPermissions() AnswerPermissions {
+	return s.Permissions
+}
+
+// SetID sets the value of ID.
+func (s *AnswerDetail) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetQuestionId sets the value of QuestionId.
+func (s *AnswerDetail) SetQuestionId(val PostId) {
+	s.QuestionId = val
+}
+
+// SetBody sets the value of Body.
+func (s *AnswerDetail) SetBody(val PostBody) {
+	s.Body = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *AnswerDetail) SetAuthor(val MemberProfile) {
+	s.Author = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AnswerDetail) SetCreatedAt(val UtcTimestamp) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AnswerDetail) SetUpdatedAt(val UtcTimestamp) {
+	s.UpdatedAt = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *AnswerDetail) SetPermissions(val AnswerPermissions) {
+	s.Permissions = val
+}
+
+// Ref: #/components/schemas/AnswerPermissions
+type AnswerPermissions struct {
+	// 閲覧者が回答者本人かどうか。.
+	CanEdit bool `json:"canEdit"`
+}
+
+// GetCanEdit returns the value of CanEdit.
+func (s *AnswerPermissions) GetCanEdit() bool {
+	return s.CanEdit
+}
+
+// SetCanEdit sets the value of CanEdit.
+func (s *AnswerPermissions) SetCanEdit(val bool) {
+	s.CanEdit = val
+}
+
+// Ref: #/components/schemas/ApiError
+type ApiError struct {
+	Message string `json:"message"`
+}
+
+// GetMessage returns the value of Message.
+func (s *ApiError) GetMessage() string {
+	return s.Message
+}
+
+// SetMessage sets the value of Message.
+func (s *ApiError) SetMessage(val string) {
+	s.Message = val
+}
+
+type CreateAnswerBadRequest ApiError
+
+func (*CreateAnswerBadRequest) createAnswerRes() {}
+
+type CreateAnswerForbidden ApiError
+
+func (*CreateAnswerForbidden) createAnswerRes() {}
+
+type CreateAnswerInternalServerError ApiError
+
+func (*CreateAnswerInternalServerError) createAnswerRes() {}
+
+type CreateAnswerNotFound ApiError
+
+func (*CreateAnswerNotFound) createAnswerRes() {}
+
+type CreateAnswerUnauthorized ApiError
+
+func (*CreateAnswerUnauthorized) createAnswerRes() {}
+
+type CreateQuestionBadRequest ApiError
+
+func (*CreateQuestionBadRequest) createQuestionRes() {}
+
+type CreateQuestionForbidden ApiError
+
+func (*CreateQuestionForbidden) createQuestionRes() {}
+
+type CreateQuestionInternalServerError ApiError
+
+func (*CreateQuestionInternalServerError) createQuestionRes() {}
+
+// Ref: #/components/schemas/CreateQuestionRequest
+type CreateQuestionRequest struct {
+	Title QuestionTitle `json:"title"`
+	Body  PostBody      `json:"body"`
+}
+
+// GetTitle returns the value of Title.
+func (s *CreateQuestionRequest) GetTitle() QuestionTitle {
+	return s.Title
+}
+
+// GetBody returns the value of Body.
+func (s *CreateQuestionRequest) GetBody() PostBody {
+	return s.Body
+}
+
+// SetTitle sets the value of Title.
+func (s *CreateQuestionRequest) SetTitle(val QuestionTitle) {
+	s.Title = val
+}
+
+// SetBody sets the value of Body.
+func (s *CreateQuestionRequest) SetBody(val PostBody) {
+	s.Body = val
+}
+
+type CreateQuestionUnauthorized ApiError
+
+func (*CreateQuestionUnauthorized) createQuestionRes() {}
+
 // CreateTaskCreated is response for CreateTask operation.
 type CreateTaskCreated struct{}
 
@@ -30,6 +284,8 @@ func (s *CreateTaskRequest) SetTitle(val string) {
 func (s *CreateTaskRequest) SetMemberID(val int64) {
 	s.MemberID = val
 }
+
+type DisplayName string
 
 // Ref: #/components/schemas/FeedItem
 type FeedItem struct {
@@ -116,8 +372,56 @@ func (s *FeedResponse) SetData(val []FeedItem) {
 	s.Data = val
 }
 
+type GetMeForbidden ApiError
+
+func (*GetMeForbidden) getMeRes() {}
+
+type GetMeInternalServerError ApiError
+
+func (*GetMeInternalServerError) getMeRes() {}
+
+type GetMeUnauthorized ApiError
+
+func (*GetMeUnauthorized) getMeRes() {}
+
+type GetQuestionBadRequest ApiError
+
+func (*GetQuestionBadRequest) getQuestionRes() {}
+
+type GetQuestionForbidden ApiError
+
+func (*GetQuestionForbidden) getQuestionRes() {}
+
+type GetQuestionInternalServerError ApiError
+
+func (*GetQuestionInternalServerError) getQuestionRes() {}
+
+type GetQuestionNotFound ApiError
+
+func (*GetQuestionNotFound) getQuestionRes() {}
+
+type GetQuestionUnauthorized ApiError
+
+func (*GetQuestionUnauthorized) getQuestionRes() {}
+
 // InitializeNoContent is response for Initialize operation.
 type InitializeNoContent struct{}
+
+type ListQuestionsBadRequest ApiError
+
+func (*ListQuestionsBadRequest) listQuestionsRes() {}
+
+type ListQuestionsForbidden ApiError
+
+func (*ListQuestionsForbidden) listQuestionsRes() {}
+
+type ListQuestionsInternalServerError ApiError
+
+func (*ListQuestionsInternalServerError) listQuestionsRes() {}
+
+type ListQuestionsUnauthorized ApiError
+
+func (*ListQuestionsUnauthorized) listQuestionsRes() {}
 
 // Ref: #/components/schemas/Member
 type Member struct {
@@ -145,6 +449,36 @@ func (s *Member) SetName(val string) {
 	s.Name = val
 }
 
+// Ref: #/components/schemas/MemberProfile
+type MemberProfile struct {
+	DisplayName DisplayName `json:"displayName"`
+	// TraQ の固定アカウント名。.
+	TraqId string `json:"traqId"`
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *MemberProfile) GetDisplayName() DisplayName {
+	return s.DisplayName
+}
+
+// GetTraqId returns the value of TraqId.
+func (s *MemberProfile) GetTraqId() string {
+	return s.TraqId
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *MemberProfile) SetDisplayName(val DisplayName) {
+	s.DisplayName = val
+}
+
+// SetTraqId sets the value of TraqId.
+func (s *MemberProfile) SetTraqId(val string) {
+	s.TraqId = val
+}
+
+func (*MemberProfile) getMeRes()    {}
+func (*MemberProfile) updateMeRes() {}
+
 // Ref: #/components/schemas/MembersResponse
 type MembersResponse struct {
 	Data []Member `json:"data"`
@@ -158,4 +492,729 @@ func (s *MembersResponse) GetData() []Member {
 // SetData sets the value of Data.
 func (s *MembersResponse) SetData(val []Member) {
 	s.Data = val
+}
+
+// NewOptPageNumber returns new OptPageNumber with value set to v.
+func NewOptPageNumber(v PageNumber) OptPageNumber {
+	return OptPageNumber{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPageNumber is optional PageNumber.
+type OptPageNumber struct {
+	Value PageNumber
+	Set   bool
+}
+
+// IsSet returns true if OptPageNumber was set.
+func (o OptPageNumber) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPageNumber) Reset() {
+	var v PageNumber
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPageNumber) SetTo(v PageNumber) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPageNumber) Get() (v PageNumber, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPageNumber) Or(d PageNumber) PageNumber {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPageSize returns new OptPageSize with value set to v.
+func NewOptPageSize(v PageSize) OptPageSize {
+	return OptPageSize{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPageSize is optional PageSize.
+type OptPageSize struct {
+	Value PageSize
+	Set   bool
+}
+
+// IsSet returns true if OptPageSize was set.
+func (o OptPageSize) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPageSize) Reset() {
+	var v PageSize
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPageSize) SetTo(v PageSize) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPageSize) Get() (v PageSize, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPageSize) Or(d PageSize) PageSize {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPostBody returns new OptPostBody with value set to v.
+func NewOptPostBody(v PostBody) OptPostBody {
+	return OptPostBody{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPostBody is optional PostBody.
+type OptPostBody struct {
+	Value PostBody
+	Set   bool
+}
+
+// IsSet returns true if OptPostBody was set.
+func (o OptPostBody) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPostBody) Reset() {
+	var v PostBody
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPostBody) SetTo(v PostBody) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPostBody) Get() (v PostBody, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPostBody) Or(d PostBody) PostBody {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQuestionTitle returns new OptQuestionTitle with value set to v.
+func NewOptQuestionTitle(v QuestionTitle) OptQuestionTitle {
+	return OptQuestionTitle{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQuestionTitle is optional QuestionTitle.
+type OptQuestionTitle struct {
+	Value QuestionTitle
+	Set   bool
+}
+
+// IsSet returns true if OptQuestionTitle was set.
+func (o OptQuestionTitle) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQuestionTitle) Reset() {
+	var v QuestionTitle
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQuestionTitle) SetTo(v QuestionTitle) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQuestionTitle) Get() (v QuestionTitle, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQuestionTitle) Or(d QuestionTitle) QuestionTitle {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+type PageNumber int32
+
+type PageSize int32
+
+type PostBody string
+
+type PostId int32
+
+// Merged schema.
+// Ref: #/components/schemas/Question
+type Question struct {
+	ID        PostId         `json:"id"`
+	Title     QuestionTitle  `json:"title"`
+	Status    QuestionStatus `json:"status"`
+	Author    MemberProfile  `json:"author"`
+	CreatedAt UtcTimestamp   `json:"createdAt"`
+	UpdatedAt UtcTimestamp   `json:"updatedAt"`
+	Body      PostBody       `json:"body"`
+}
+
+// GetID returns the value of ID.
+func (s *Question) GetID() PostId {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *Question) GetTitle() QuestionTitle {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *Question) GetStatus() QuestionStatus {
+	return s.Status
+}
+
+// GetAuthor returns the value of Author.
+func (s *Question) GetAuthor() MemberProfile {
+	return s.Author
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Question) GetCreatedAt() UtcTimestamp {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Question) GetUpdatedAt() UtcTimestamp {
+	return s.UpdatedAt
+}
+
+// GetBody returns the value of Body.
+func (s *Question) GetBody() PostBody {
+	return s.Body
+}
+
+// SetID sets the value of ID.
+func (s *Question) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *Question) SetTitle(val QuestionTitle) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Question) SetStatus(val QuestionStatus) {
+	s.Status = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *Question) SetAuthor(val MemberProfile) {
+	s.Author = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Question) SetCreatedAt(val UtcTimestamp) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Question) SetUpdatedAt(val UtcTimestamp) {
+	s.UpdatedAt = val
+}
+
+// SetBody sets the value of Body.
+func (s *Question) SetBody(val PostBody) {
+	s.Body = val
+}
+
+func (*Question) createQuestionRes()       {}
+func (*Question) updateQuestionRes()       {}
+func (*Question) updateQuestionStatusRes() {}
+
+// Merged schema.
+// Ref: #/components/schemas/QuestionDetail
+type QuestionDetail struct {
+	ID          PostId              `json:"id"`
+	Title       QuestionTitle       `json:"title"`
+	Status      QuestionStatus      `json:"status"`
+	Author      MemberProfile       `json:"author"`
+	CreatedAt   UtcTimestamp        `json:"createdAt"`
+	UpdatedAt   UtcTimestamp        `json:"updatedAt"`
+	Body        PostBody            `json:"body"`
+	Answers     []AnswerDetail      `json:"answers"`
+	Permissions QuestionPermissions `json:"permissions"`
+}
+
+// GetID returns the value of ID.
+func (s *QuestionDetail) GetID() PostId {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *QuestionDetail) GetTitle() QuestionTitle {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *QuestionDetail) GetStatus() QuestionStatus {
+	return s.Status
+}
+
+// GetAuthor returns the value of Author.
+func (s *QuestionDetail) GetAuthor() MemberProfile {
+	return s.Author
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *QuestionDetail) GetCreatedAt() UtcTimestamp {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *QuestionDetail) GetUpdatedAt() UtcTimestamp {
+	return s.UpdatedAt
+}
+
+// GetBody returns the value of Body.
+func (s *QuestionDetail) GetBody() PostBody {
+	return s.Body
+}
+
+// GetAnswers returns the value of Answers.
+func (s *QuestionDetail) GetAnswers() []AnswerDetail {
+	return s.Answers
+}
+
+// GetPermissions returns the value of Permissions.
+func (s *QuestionDetail) GetPermissions() QuestionPermissions {
+	return s.Permissions
+}
+
+// SetID sets the value of ID.
+func (s *QuestionDetail) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *QuestionDetail) SetTitle(val QuestionTitle) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *QuestionDetail) SetStatus(val QuestionStatus) {
+	s.Status = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *QuestionDetail) SetAuthor(val MemberProfile) {
+	s.Author = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *QuestionDetail) SetCreatedAt(val UtcTimestamp) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *QuestionDetail) SetUpdatedAt(val UtcTimestamp) {
+	s.UpdatedAt = val
+}
+
+// SetBody sets the value of Body.
+func (s *QuestionDetail) SetBody(val PostBody) {
+	s.Body = val
+}
+
+// SetAnswers sets the value of Answers.
+func (s *QuestionDetail) SetAnswers(val []AnswerDetail) {
+	s.Answers = val
+}
+
+// SetPermissions sets the value of Permissions.
+func (s *QuestionDetail) SetPermissions(val QuestionPermissions) {
+	s.Permissions = val
+}
+
+func (*QuestionDetail) getQuestionRes() {}
+
+// Ref: #/components/schemas/QuestionListItem
+type QuestionListItem struct {
+	ID        PostId         `json:"id"`
+	Title     QuestionTitle  `json:"title"`
+	Status    QuestionStatus `json:"status"`
+	Author    MemberProfile  `json:"author"`
+	CreatedAt UtcTimestamp   `json:"createdAt"`
+	UpdatedAt UtcTimestamp   `json:"updatedAt"`
+}
+
+// GetID returns the value of ID.
+func (s *QuestionListItem) GetID() PostId {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *QuestionListItem) GetTitle() QuestionTitle {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *QuestionListItem) GetStatus() QuestionStatus {
+	return s.Status
+}
+
+// GetAuthor returns the value of Author.
+func (s *QuestionListItem) GetAuthor() MemberProfile {
+	return s.Author
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *QuestionListItem) GetCreatedAt() UtcTimestamp {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *QuestionListItem) GetUpdatedAt() UtcTimestamp {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *QuestionListItem) SetID(val PostId) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *QuestionListItem) SetTitle(val QuestionTitle) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *QuestionListItem) SetStatus(val QuestionStatus) {
+	s.Status = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *QuestionListItem) SetAuthor(val MemberProfile) {
+	s.Author = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *QuestionListItem) SetCreatedAt(val UtcTimestamp) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *QuestionListItem) SetUpdatedAt(val UtcTimestamp) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/QuestionPage
+type QuestionPage struct {
+	Items      []QuestionListItem `json:"items"`
+	Page       PageNumber         `json:"page"`
+	PageSize   PageSize           `json:"pageSize"`
+	TotalCount int32              `json:"totalCount"`
+}
+
+// GetItems returns the value of Items.
+func (s *QuestionPage) GetItems() []QuestionListItem {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *QuestionPage) GetPage() PageNumber {
+	return s.Page
+}
+
+// GetPageSize returns the value of PageSize.
+func (s *QuestionPage) GetPageSize() PageSize {
+	return s.PageSize
+}
+
+// GetTotalCount returns the value of TotalCount.
+func (s *QuestionPage) GetTotalCount() int32 {
+	return s.TotalCount
+}
+
+// SetItems sets the value of Items.
+func (s *QuestionPage) SetItems(val []QuestionListItem) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *QuestionPage) SetPage(val PageNumber) {
+	s.Page = val
+}
+
+// SetPageSize sets the value of PageSize.
+func (s *QuestionPage) SetPageSize(val PageSize) {
+	s.PageSize = val
+}
+
+// SetTotalCount sets the value of TotalCount.
+func (s *QuestionPage) SetTotalCount(val int32) {
+	s.TotalCount = val
+}
+
+func (*QuestionPage) listQuestionsRes() {}
+
+// Ref: #/components/schemas/QuestionPermissions
+type QuestionPermissions struct {
+	// 閲覧者が質問者本人かどうか。.
+	CanEdit bool `json:"canEdit"`
+	// 閲覧者が質問者本人または管理者かどうか。.
+	CanChangeStatus bool `json:"canChangeStatus"`
+}
+
+// GetCanEdit returns the value of CanEdit.
+func (s *QuestionPermissions) GetCanEdit() bool {
+	return s.CanEdit
+}
+
+// GetCanChangeStatus returns the value of CanChangeStatus.
+func (s *QuestionPermissions) GetCanChangeStatus() bool {
+	return s.CanChangeStatus
+}
+
+// SetCanEdit sets the value of CanEdit.
+func (s *QuestionPermissions) SetCanEdit(val bool) {
+	s.CanEdit = val
+}
+
+// SetCanChangeStatus sets the value of CanChangeStatus.
+func (s *QuestionPermissions) SetCanChangeStatus(val bool) {
+	s.CanChangeStatus = val
+}
+
+// Ref: #/components/schemas/QuestionStatus
+type QuestionStatus string
+
+const (
+	QuestionStatusOpen   QuestionStatus = "open"
+	QuestionStatusClosed QuestionStatus = "closed"
+)
+
+// AllValues returns all QuestionStatus values.
+func (QuestionStatus) AllValues() []QuestionStatus {
+	return []QuestionStatus{
+		QuestionStatusOpen,
+		QuestionStatusClosed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s QuestionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case QuestionStatusOpen:
+		return []byte(s), nil
+	case QuestionStatusClosed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *QuestionStatus) UnmarshalText(data []byte) error {
+	switch QuestionStatus(data) {
+	case QuestionStatusOpen:
+		*s = QuestionStatusOpen
+		return nil
+	case QuestionStatusClosed:
+		*s = QuestionStatusClosed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type QuestionTitle string
+
+type UpdateAnswerBadRequest ApiError
+
+func (*UpdateAnswerBadRequest) updateAnswerRes() {}
+
+type UpdateAnswerForbidden ApiError
+
+func (*UpdateAnswerForbidden) updateAnswerRes() {}
+
+type UpdateAnswerInternalServerError ApiError
+
+func (*UpdateAnswerInternalServerError) updateAnswerRes() {}
+
+type UpdateAnswerNotFound ApiError
+
+func (*UpdateAnswerNotFound) updateAnswerRes() {}
+
+type UpdateAnswerUnauthorized ApiError
+
+func (*UpdateAnswerUnauthorized) updateAnswerRes() {}
+
+type UpdateMeBadRequest ApiError
+
+func (*UpdateMeBadRequest) updateMeRes() {}
+
+type UpdateMeForbidden ApiError
+
+func (*UpdateMeForbidden) updateMeRes() {}
+
+type UpdateMeInternalServerError ApiError
+
+func (*UpdateMeInternalServerError) updateMeRes() {}
+
+// Ref: #/components/schemas/UpdateMeRequest
+type UpdateMeRequest struct {
+	DisplayName DisplayName `json:"displayName"`
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *UpdateMeRequest) GetDisplayName() DisplayName {
+	return s.DisplayName
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *UpdateMeRequest) SetDisplayName(val DisplayName) {
+	s.DisplayName = val
+}
+
+type UpdateMeUnauthorized ApiError
+
+func (*UpdateMeUnauthorized) updateMeRes() {}
+
+type UpdateQuestionBadRequest ApiError
+
+func (*UpdateQuestionBadRequest) updateQuestionRes() {}
+
+type UpdateQuestionForbidden ApiError
+
+func (*UpdateQuestionForbidden) updateQuestionRes() {}
+
+type UpdateQuestionInternalServerError ApiError
+
+func (*UpdateQuestionInternalServerError) updateQuestionRes() {}
+
+type UpdateQuestionNotFound ApiError
+
+func (*UpdateQuestionNotFound) updateQuestionRes() {}
+
+// Ref: #/components/schemas/UpdateQuestionRequest
+type UpdateQuestionRequest struct {
+	Title OptQuestionTitle `json:"title"`
+	Body  OptPostBody      `json:"body"`
+}
+
+// GetTitle returns the value of Title.
+func (s *UpdateQuestionRequest) GetTitle() OptQuestionTitle {
+	return s.Title
+}
+
+// GetBody returns the value of Body.
+func (s *UpdateQuestionRequest) GetBody() OptPostBody {
+	return s.Body
+}
+
+// SetTitle sets the value of Title.
+func (s *UpdateQuestionRequest) SetTitle(val OptQuestionTitle) {
+	s.Title = val
+}
+
+// SetBody sets the value of Body.
+func (s *UpdateQuestionRequest) SetBody(val OptPostBody) {
+	s.Body = val
+}
+
+type UpdateQuestionStatusBadRequest ApiError
+
+func (*UpdateQuestionStatusBadRequest) updateQuestionStatusRes() {}
+
+type UpdateQuestionStatusForbidden ApiError
+
+func (*UpdateQuestionStatusForbidden) updateQuestionStatusRes() {}
+
+type UpdateQuestionStatusInternalServerError ApiError
+
+func (*UpdateQuestionStatusInternalServerError) updateQuestionStatusRes() {}
+
+type UpdateQuestionStatusNotFound ApiError
+
+func (*UpdateQuestionStatusNotFound) updateQuestionStatusRes() {}
+
+// Ref: #/components/schemas/UpdateQuestionStatusRequest
+type UpdateQuestionStatusRequest struct {
+	Status QuestionStatus `json:"status"`
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdateQuestionStatusRequest) GetStatus() QuestionStatus {
+	return s.Status
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdateQuestionStatusRequest) SetStatus(val QuestionStatus) {
+	s.Status = val
+}
+
+type UpdateQuestionStatusUnauthorized ApiError
+
+func (*UpdateQuestionStatusUnauthorized) updateQuestionStatusRes() {}
+
+type UpdateQuestionUnauthorized ApiError
+
+func (*UpdateQuestionUnauthorized) updateQuestionRes() {}
+
+type UtcTimestamp time.Time
+
+// Ref: #/components/schemas/WriteAnswerRequest
+type WriteAnswerRequest struct {
+	Body PostBody `json:"body"`
+}
+
+// GetBody returns the value of Body.
+func (s *WriteAnswerRequest) GetBody() PostBody {
+	return s.Body
+}
+
+// SetBody sets the value of Body.
+func (s *WriteAnswerRequest) SetBody(val PostBody) {
+	s.Body = val
 }

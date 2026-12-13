@@ -72,6 +72,142 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 自分のプロフィールを取得する
+     * @description 表示名を設定するまでは traQ ID を表示名として返す。
+     */
+    get: operations["getMe"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * 自分の表示名を変更する
+     * @description 変更した表示名は、過去に投稿した質問と回答にも反映される。
+     */
+    patch: operations["updateMe"];
+    trace?: never;
+  };
+  "/api/questions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 新着質問一覧を取得する
+     * @description 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+     *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
+     */
+    get: operations["listQuestions"];
+    put?: never;
+    /**
+     * 質問を投稿する
+     * @description 成功したリクエストごとに状態が open の新しい質問を作成する。
+     */
+    post: operations["createQuestion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/questions/{questionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * 質問詳細と回答を取得する
+     * @description 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+     */
+    get: operations["getQuestion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * 自分の質問を編集する
+     * @description 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+     */
+    patch: operations["updateQuestion"];
+    trace?: never;
+  };
+  "/api/questions/{questionId}/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * 質問を閉じる、または再開する
+     * @description 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+     *     現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+     */
+    patch: operations["updateQuestionStatus"];
+    trace?: never;
+  };
+  "/api/questions/{questionId}/answers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 質問に回答を投稿する
+     * @description 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+     */
+    post: operations["createAnswer"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/answers/{answerId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * 自分の回答を編集する
+     * @description 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+     */
+    patch: operations["updateAnswer"];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -102,9 +238,168 @@ export interface components {
       /** Format: int64 */
       member_id: number;
     };
+    /** Format: int32 */
+    PostId: number;
+    /**
+     * Format: int32
+     * @default 1
+     */
+    PageNumber: number;
+    /**
+     * Format: int32
+     * @default 20
+     */
+    PageSize: number;
+    /**
+     * Format: date-time
+     * @description UTC の RFC 3339 形式の日時。小数秒はマイクロ秒まで保持する。
+     */
+    UtcTimestamp: string;
+    /** @description 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。 */
+    DisplayName: string;
+    QuestionTitle: string;
+    /** @description Markdown の文字列。改行と空白を保持する。 */
+    PostBody: string;
+    MemberProfile: {
+      displayName: components["schemas"]["DisplayName"];
+      /** @description traQ の固定アカウント名。 */
+      traqId: string;
+    };
+    UpdateMeRequest: {
+      displayName: components["schemas"]["DisplayName"];
+    };
+    /** @enum {string} */
+    QuestionStatus: "open" | "closed";
+    CreateQuestionRequest: {
+      title: components["schemas"]["QuestionTitle"];
+      body: components["schemas"]["PostBody"];
+    };
+    UpdateQuestionRequest: {
+      title?: components["schemas"]["QuestionTitle"];
+      body?: components["schemas"]["PostBody"];
+    };
+    UpdateQuestionStatusRequest: {
+      status: components["schemas"]["QuestionStatus"];
+    };
+    WriteAnswerRequest: {
+      body: components["schemas"]["PostBody"];
+    };
+    QuestionListItem: {
+      id: components["schemas"]["PostId"];
+      title: components["schemas"]["QuestionTitle"];
+      status: components["schemas"]["QuestionStatus"];
+      author: components["schemas"]["MemberProfile"];
+      createdAt: components["schemas"]["UtcTimestamp"];
+      updatedAt: components["schemas"]["UtcTimestamp"];
+    };
+    Question: components["schemas"]["QuestionListItem"] & {
+      body: components["schemas"]["PostBody"];
+    };
+    QuestionDetail: components["schemas"]["Question"] & {
+      answers: components["schemas"]["AnswerDetail"][];
+      permissions: components["schemas"]["QuestionPermissions"];
+    };
+    QuestionPermissions: {
+      /** @description 閲覧者が質問者本人かどうか。 */
+      canEdit: boolean;
+      /** @description 閲覧者が質問者本人または管理者かどうか。 */
+      canChangeStatus: boolean;
+    };
+    QuestionPage: {
+      items: components["schemas"]["QuestionListItem"][];
+      page: components["schemas"]["PageNumber"];
+      pageSize: components["schemas"]["PageSize"];
+      /** Format: int32 */
+      totalCount: number;
+    };
+    Answer: {
+      id: components["schemas"]["PostId"];
+      questionId: components["schemas"]["PostId"];
+      body: components["schemas"]["PostBody"];
+      author: components["schemas"]["MemberProfile"];
+      createdAt: components["schemas"]["UtcTimestamp"];
+      updatedAt: components["schemas"]["UtcTimestamp"];
+    };
+    AnswerDetail: components["schemas"]["Answer"] & {
+      permissions: components["schemas"]["AnswerPermissions"];
+    };
+    AnswerPermissions: {
+      /** @description 閲覧者が回答者本人かどうか。 */
+      canEdit: boolean;
+    };
+    ApiError: {
+      message: string;
+    };
   };
-  responses: never;
-  parameters: never;
+  responses: {
+    /** @description 自分の現在のプロフィール */
+    MemberProfile: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["MemberProfile"];
+      };
+    };
+    /** @description 保存した質問 */
+    UpdatedQuestion: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["Question"];
+      };
+    };
+    /** @description ID、ページ指定、JSON、または入力値が不正 */
+    BadRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description 利用者を識別できない */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description 識別した利用者が部員に該当しないか、対象の操作の権限がない */
+    Forbidden: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description 指定された質問または回答が存在しない */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description サーバーで予期しない障害が発生した */
+    InternalServerError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+  };
+  parameters: {
+    QuestionId: components["schemas"]["PostId"];
+    AnswerId: components["schemas"]["PostId"];
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -189,6 +484,231 @@ export interface operations {
         };
         content?: never;
       };
+    };
+  };
+  getMe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["MemberProfile"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  updateMe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateMeRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["MemberProfile"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listQuestions: {
+    parameters: {
+      query?: {
+        page?: components["schemas"]["PageNumber"];
+        pageSize?: components["schemas"]["PageSize"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 質問一覧とページ情報 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QuestionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  createQuestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateQuestionRequest"];
+      };
+    };
+    responses: {
+      /** @description 作成した質問 */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Question"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  getQuestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 質問詳細と閲覧者の操作権限 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QuestionDetail"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  updateQuestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateQuestionRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["UpdatedQuestion"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  updateQuestionStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateQuestionStatusRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["UpdatedQuestion"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  createAnswer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WriteAnswerRequest"];
+      };
+    };
+    responses: {
+      /** @description 作成した回答 */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Answer"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  updateAnswer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WriteAnswerRequest"];
+      };
+    };
+    responses: {
+      /** @description 保存した回答 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Answer"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
     };
   };
 }

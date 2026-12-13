@@ -6,8 +6,17 @@ package openapi
 type OperationName = string
 
 const (
-	CreateTaskOperation OperationName = "CreateTask"
-	GetFeedOperation    OperationName = "GetFeed"
-	GetMembersOperation OperationName = "GetMembers"
-	InitializeOperation OperationName = "Initialize"
+	CreateAnswerOperation         OperationName = "CreateAnswer"
+	CreateQuestionOperation       OperationName = "CreateQuestion"
+	CreateTaskOperation           OperationName = "CreateTask"
+	GetFeedOperation              OperationName = "GetFeed"
+	GetMeOperation                OperationName = "GetMe"
+	GetMembersOperation           OperationName = "GetMembers"
+	GetQuestionOperation          OperationName = "GetQuestion"
+	InitializeOperation           OperationName = "Initialize"
+	ListQuestionsOperation        OperationName = "ListQuestions"
+	UpdateAnswerOperation         OperationName = "UpdateAnswer"
+	UpdateMeOperation             OperationName = "UpdateMe"
+	UpdateQuestionOperation       OperationName = "UpdateQuestion"
+	UpdateQuestionStatusOperation OperationName = "UpdateQuestionStatus"
 )

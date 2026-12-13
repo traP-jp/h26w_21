@@ -8,6 +8,18 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// CreateAnswer implements createAnswer operation.
+	//
+	// 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。.
+	//
+	// POST /api/questions/{questionId}/answers
+	CreateAnswer(ctx context.Context, req *WriteAnswerRequest, params CreateAnswerParams) (CreateAnswerRes, error)
+	// CreateQuestion implements createQuestion operation.
+	//
+	// 成功したリクエストごとに状態が open の新しい質問を作成する。.
+	//
+	// POST /api/questions
+	CreateQuestion(ctx context.Context, req *CreateQuestionRequest) (CreateQuestionRes, error)
 	// CreateTask implements createTask operation.
 	//
 	// Create a task.
@@ -20,18 +32,64 @@ type Handler interface {
 	//
 	// GET /api/feed
 	GetFeed(ctx context.Context) (*FeedResponse, error)
+	// GetMe implements getMe operation.
+	//
+	// 表示名を設定するまでは traQ ID を表示名として返す。.
+	//
+	// GET /api/me
+	GetMe(ctx context.Context) (GetMeRes, error)
 	// GetMembers implements getMembers operation.
 	//
 	// Get members.
 	//
 	// GET /api/members
 	GetMembers(ctx context.Context) (*MembersResponse, error)
+	// GetQuestion implements getQuestion operation.
+	//
+	// 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers
+	// は空の配列になる。.
+	//
+	// GET /api/questions/{questionId}
+	GetQuestion(ctx context.Context, params GetQuestionParams) (GetQuestionRes, error)
 	// Initialize implements initialize operation.
 	//
 	// Recreate schema and seed sample data.
 	//
 	// POST /initialize
 	Initialize(ctx context.Context) error
+	// ListQuestions implements listQuestions operation.
+	//
+	// 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+	// 最終ページを超えた場合も指定したページと総件数を返し、items
+	// は空の配列になる。.
+	//
+	// GET /api/questions
+	ListQuestions(ctx context.Context, params ListQuestionsParams) (ListQuestionsRes, error)
+	// UpdateAnswer implements updateAnswer operation.
+	//
+	// 投稿者本人が本文を更新できる。後から保存した本文を採用する。.
+	//
+	// PATCH /api/answers/{answerId}
+	UpdateAnswer(ctx context.Context, req *WriteAnswerRequest, params UpdateAnswerParams) (UpdateAnswerRes, error)
+	// UpdateMe implements updateMe operation.
+	//
+	// 変更した表示名は、過去に投稿した質問と回答にも反映される。.
+	//
+	// PATCH /api/me
+	UpdateMe(ctx context.Context, req *UpdateMeRequest) (UpdateMeRes, error)
+	// UpdateQuestion implements updateQuestion operation.
+	//
+	// 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。.
+	//
+	// PATCH /api/questions/{questionId}
+	UpdateQuestion(ctx context.Context, req *UpdateQuestionRequest, params UpdateQuestionParams) (UpdateQuestionRes, error)
+	// UpdateQuestionStatus implements updateQuestionStatus operation.
+	//
+	// 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+	// 現在と同じ状態を指定すると 200 を返し、更新日時は維持する。.
+	//
+	// PATCH /api/questions/{questionId}/status
+	UpdateQuestionStatus(ctx context.Context, req *UpdateQuestionStatusRequest, params UpdateQuestionStatusParams) (UpdateQuestionStatusRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

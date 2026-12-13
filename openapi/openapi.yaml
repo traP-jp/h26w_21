@@ -1,7 +1,11 @@
 openapi: 3.1.0
 info:
-  title: web-mini-template API
+  title: traP 知恵袋 API
   version: 0.1.0
+  description: |
+    知恵袋のすべての操作は、サーバーが特定した traP 部員として実行する。
+    ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
+    サンプル画面の API も移行期間中はこの定義に含める。
 servers:
   - url: http://localhost:8080
 paths:
@@ -47,7 +51,289 @@ paths:
       responses:
         '201':
           description: Created
+  /api/me:
+    get:
+      operationId: getMe
+      summary: 自分のプロフィールを取得する
+      description: 表示名を設定するまでは traQ ID を表示名として返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      operationId: updateMe
+      summary: 自分の表示名を変更する
+      description: 変更した表示名は、過去に投稿した質問と回答にも反映される。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions:
+    get:
+      operationId: listQuestions
+      summary: 新着質問一覧を取得する
+      description: |
+        開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+        最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
+      parameters:
+        - name: page
+          in: query
+          schema:
+            $ref: '#/components/schemas/PageNumber'
+        - name: pageSize
+          in: query
+          schema:
+            $ref: '#/components/schemas/PageSize'
+      responses:
+        '200':
+          description: 質問一覧とページ情報
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      operationId: createQuestion
+      summary: 質問を投稿する
+      description: 成功したリクエストごとに状態が open の新しい質問を作成する。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuestionRequest'
+      responses:
+        '201':
+          description: 作成した質問
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+    get:
+      operationId: getQuestion
+      summary: 質問詳細と回答を取得する
+      description: 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+      responses:
+        '200':
+          description: 質問詳細と閲覧者の操作権限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      operationId: updateQuestion
+      summary: 自分の質問を編集する
+      description: 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateQuestionRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/status:
+    patch:
+      operationId: updateQuestionStatus
+      summary: 質問を閉じる、または再開する
+      description: |
+        質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+        現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+      parameters:
+        - $ref: '#/components/parameters/QuestionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateQuestionStatusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/answers:
+    post:
+      operationId: createAnswer
+      summary: 質問に回答を投稿する
+      description: 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+      parameters:
+        - $ref: '#/components/parameters/QuestionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteAnswerRequest'
+      responses:
+        '201':
+          description: 作成した回答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Answer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/answers/{answerId}:
+    patch:
+      operationId: updateAnswer
+      summary: 自分の回答を編集する
+      description: 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+      parameters:
+        - $ref: '#/components/parameters/AnswerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteAnswerRequest'
+      responses:
+        '200':
+          description: 保存した回答
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Answer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
+  parameters:
+    QuestionId:
+      name: questionId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PostId'
+    AnswerId:
+      name: answerId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/PostId'
+  responses:
+    MemberProfile:
+      description: 自分の現在のプロフィール
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberProfile'
+    UpdatedQuestion:
+      description: 保存した質問
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Question'
+    BadRequest:
+      description: ID、ページ指定、JSON、または入力値が不正
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: 利用者を識別できない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: 識別した利用者が部員に該当しないか、対象の操作の権限がない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: 指定された質問または回答が存在しない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    InternalServerError:
+      description: サーバーで予期しない障害が発生した
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
   schemas:
     FeedItem:
       type: object
@@ -113,3 +399,193 @@ components:
         member_id:
           type: integer
           format: int64
+    PostId:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    PageNumber:
+      type: integer
+      format: int32
+      minimum: 1
+      default: 1
+    PageSize:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 100
+      default: 20
+    UtcTimestamp:
+      type: string
+      format: date-time
+      description: UTC の RFC 3339 形式の日時。小数秒はマイクロ秒まで保持する。
+      x-ogen-time-format: '2006-01-02T15:04:05.000000Z07:00'
+    DisplayName:
+      type: string
+      minLength: 1
+      maxLength: 32
+      description: 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    QuestionTitle:
+      type: string
+      minLength: 1
+      maxLength: 120
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    PostBody:
+      type: string
+      minLength: 1
+      maxLength: 20000
+      description: Markdown の文字列。改行と空白を保持する。
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    MemberProfile:
+      type: object
+      required: [displayName, traqId]
+      properties:
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+        traqId:
+          type: string
+          description: traQ の固定アカウント名。
+          minLength: 1
+          maxLength: 32
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+    QuestionStatus:
+      type: string
+      enum: [open, closed]
+    CreateQuestionRequest:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        title:
+          $ref: '#/components/schemas/QuestionTitle'
+        body:
+          $ref: '#/components/schemas/PostBody'
+    UpdateQuestionRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          $ref: '#/components/schemas/QuestionTitle'
+        body:
+          $ref: '#/components/schemas/PostBody'
+    UpdateQuestionStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+    WriteAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          $ref: '#/components/schemas/PostBody'
+    QuestionListItem:
+      type: object
+      required: [id, title, status, author, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PostId'
+        title:
+          $ref: '#/components/schemas/QuestionTitle'
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        author:
+          $ref: '#/components/schemas/MemberProfile'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    Question:
+      allOf:
+        - $ref: '#/components/schemas/QuestionListItem'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              $ref: '#/components/schemas/PostBody'
+    QuestionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Question'
+        - type: object
+          required: [answers, permissions]
+          properties:
+            answers:
+              type: array
+              items:
+                $ref: '#/components/schemas/AnswerDetail'
+            permissions:
+              $ref: '#/components/schemas/QuestionPermissions'
+    QuestionPermissions:
+      type: object
+      required: [canEdit, canChangeStatus]
+      properties:
+        canEdit:
+          type: boolean
+          description: 閲覧者が質問者本人かどうか。
+        canChangeStatus:
+          type: boolean
+          description: 閲覧者が質問者本人または管理者かどうか。
+    QuestionPage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionListItem'
+        page:
+          $ref: '#/components/schemas/PageNumber'
+        pageSize:
+          $ref: '#/components/schemas/PageSize'
+        totalCount:
+          type: integer
+          format: int32
+          minimum: 0
+    Answer:
+      type: object
+      required: [id, questionId, body, author, createdAt, updatedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PostId'
+        questionId:
+          $ref: '#/components/schemas/PostId'
+        body:
+          $ref: '#/components/schemas/PostBody'
+        author:
+          $ref: '#/components/schemas/MemberProfile'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    AnswerDetail:
+      allOf:
+        - $ref: '#/components/schemas/Answer'
+        - type: object
+          required: [permissions]
+          properties:
+            permissions:
+              $ref: '#/components/schemas/AnswerPermissions'
+    AnswerPermissions:
+      type: object
+      required: [canEdit]
+      properties:
+        canEdit:
+          type: boolean
+          description: 閲覧者が回答者本人かどうか。
+    ApiError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
