@@ -30,8 +30,7 @@ const router = createRouter({
     {
       path: "/questions/:id(\\d+)",
       name: "question-detail",
-      component: PlaceholderView,
-      meta: { title: "質問詳細" },
+      component: () => import("./views/QuestionDetailView.vue"),
     },
     {
       path: "/:pathMatch(.*)*",
