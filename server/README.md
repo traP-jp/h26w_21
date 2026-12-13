@@ -34,7 +34,7 @@ mise run server-build
 mise run server-test
 ```
 
-`server-test` では `testcontainers-go` で MySQL コンテナを起動して結合テストを実行します。Docker が必要です。
+`server-test` では `testcontainers-go` で MySQL コンテナを起動し、API の結合テストと、マイグレーションを up → down → up で流すテストを実行します。Docker が必要です。
 
 ## Migration
 
@@ -64,4 +64,5 @@ push またはマージしたマイグレーションは書き換えず、変更
   - `request.go`: リクエストの読み取りと入力チェック
   - `models.go`: レスポンスの型と DB の行からの変換
   - `profile.go` / `questions.go` / `answers.go`: 各エンドポイントのハンドラー
-- `migrations`: DB migration
+- `migrations`: DB migration と、それを起動時に適用する処理
+- `testutil`: テスト用の MySQL コンテナの起動と接続

@@ -14,6 +14,7 @@ import (
 
 	"github.com/traP-jp/h26w_21/server/handler"
 	"github.com/traP-jp/h26w_21/server/migrations"
+	"github.com/traP-jp/h26w_21/server/testutil"
 )
 
 const (
@@ -24,8 +25,8 @@ const (
 
 func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	t.Parallel()
-	dsn := startMySQL(t, context.Background())
-	db := connectDBWithRetry(t, dsn)
+	dsn := testutil.StartMySQL(t, context.Background())
+	db := testutil.ConnectDB(t, dsn)
 	t.Cleanup(func() { _ = db.Close() })
 	if err := migrations.Up(dsn); err != nil {
 		t.Fatal(err)
@@ -127,7 +128,7 @@ func TestKnowledgeAPIWithMySQL(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopenedDB := connectDBWithRetry(t, dsn)
+	reopenedDB := testutil.ConnectDB(t, dsn)
 	t.Cleanup(func() { _ = reopenedDB.Close() })
 	restarted := knowledgeTestRouter(t, reopenedDB)
 	detail := decodeKnowledge[handler.QuestionDetail](t, knowledgeRequest(t, restarted, http.MethodGet, questionPath, alice, "", http.StatusOK))

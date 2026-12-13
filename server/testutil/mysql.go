@@ -1,4 +1,5 @@
-package handler_test
+// Package testutil は、テストで使う MySQL コンテナの起動と接続をまとめる。
+package testutil
 
 import (
 	"context"
@@ -12,7 +13,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-func startMySQL(t *testing.T, ctx context.Context) string {
+// StartMySQL は MySQL のコンテナを起動し、その DSN を返す。コンテナはテストの終了時に止める。
+func StartMySQL(t *testing.T, ctx context.Context) string {
 	t.Helper()
 
 	req := testcontainers.ContainerRequest{
@@ -52,7 +54,8 @@ func startMySQL(t *testing.T, ctx context.Context) string {
 	return fmt.Sprintf("app:app@tcp(%s:%s)/app?parseTime=true&multiStatements=true", host, port.Port())
 }
 
-func connectDBWithRetry(t *testing.T, dsn string) *sqlx.DB {
+// ConnectDB は、MySQL が接続を受け付けるようになるまで待ってから接続する。
+func ConnectDB(t *testing.T, dsn string) *sqlx.DB {
 	t.Helper()
 
 	const attempts = 60
