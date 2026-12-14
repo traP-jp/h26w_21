@@ -16,7 +16,7 @@
 import { computed, ref } from "vue";
 
 import { usePostEditor } from "../composables/usePostEditor";
-import { createAnswer, updateAnswer, updateQuestion } from "../lib/api";
+import { createAnswer, replaceQuestionTags, updateAnswer, updateQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
 import { sameTags } from "../lib/question";
 import type {
@@ -52,23 +52,33 @@ const draft = ref<QuestionDraft>({ ...initial });
 const titleError = computed(() => (question ? questionTitleError(draft.value.title) : ""));
 const changes = computed(() => {
   const fields: QuestionChanges = {};
-  const { title, category, tags } = draft.value;
+  const { title, category } = draft.value;
   if (question) {
     if (title !== initial.title) fields.title = title;
     if (category !== undefined && category !== initial.category) fields.category = category;
-    if (!sameTags(tags, initial.tags)) fields.tags = tags;
   }
   if (body.value !== initialBody) fields.body = body.value;
   return fields;
 });
 
+const tagsChanged = computed(() => !!question && !sameTags(draft.value.tags, initial.tags));
+
 function canSubmit() {
-  return !props.disabled && !titleError.value && (!post || Object.keys(changes.value).length > 0);
+  return (
+    !props.disabled &&
+    !titleError.value &&
+    (!post || tagsChanged.value || Object.keys(changes.value).length > 0)
+  );
 }
 
 async function submit() {
-  const saved = await save<SavedPost>(() => {
-    if (question) return updateQuestion(question.id, changes.value);
+  const saved = await save<SavedPost>(async () => {
+    if (question) {
+      const savedQuestion = Object.keys(changes.value).length
+        ? await updateQuestion(question.id, changes.value)
+        : question;
+      return tagsChanged.value ? replaceQuestionTags(question.id, draft.value.tags) : savedQuestion;
+    }
     if (post) return updateAnswer(post.id, body.value);
     return createAnswer(questionId, body.value);
   });

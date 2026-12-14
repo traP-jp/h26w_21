@@ -1,36 +1,65 @@
 <template>
-  <v-text-field
-    :model-value="composingValue ?? keyword"
-    type="search"
-    label="質問をキーワード検索"
-    single-line
-    :prepend-inner-icon="mdiMagnify"
-    @update:model-value="onInput"
-    @compositionstart="composingValue = keyword"
-    @compositionend="onCompositionEnd"
-  />
+  <form role="search" @submit.prevent="search">
+    <v-text-field
+      v-model="input"
+      :list="listId"
+      type="search"
+      label="タグで検索（完全一致）"
+      single-line
+      :prepend-inner-icon="mdiMagnify"
+      @compositionstart="composing = true"
+      @compositionend="composing = false"
+    />
+    <datalist :id="listId">
+      <option v-for="tag in tags" :key="tag" :value="tag" />
+    </datalist>
+  </form>
 </template>
 
 <script setup lang="ts">
 import { mdiMagnify } from "@mdi/js";
-import { ref } from "vue";
+import { onUnmounted, ref, useId, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
-const keyword = defineModel<string>({ required: true });
-// IME 変換中の文字列は、確定するまで検索条件に反映しない。
-const composingValue = ref<string>();
+import { getTags } from "../lib/api";
+import { normalizeTag } from "../lib/question";
+import { questionTagLocation } from "../lib/questionRoutes";
 
-function onInput(value: string) {
-  if (composingValue.value !== undefined) {
-    composingValue.value = value;
-  } else {
-    keyword.value = value;
+const props = defineProps<{ tag?: string }>();
+const route = useRoute();
+const router = useRouter();
+const listId = useId();
+const input = ref(props.tag ?? "");
+const composing = ref(false);
+const tags = ref<string[]>([]);
+const controller = new AbortController();
+onUnmounted(() => controller.abort());
+// 候補の取得に失敗しても手入力で検索できる。
+getTags(controller.signal)
+  .catch(() => [])
+  .then((items) => {
+    if (!controller.signal.aborted) tags.value = items;
+  });
+
+function search() {
+  if (composing.value) return;
+  const tag = normalizeTag(input.value);
+  if (route.name !== "home") {
+    void router.push(questionTagLocation(tag));
+  } else if (tag !== (props.tag ?? "")) {
+    void router.replace(questionTagLocation(tag, route.query));
   }
 }
 
-function onCompositionEnd() {
-  if (composingValue.value !== undefined) {
-    keyword.value = composingValue.value;
-    composingValue.value = undefined;
-  }
-}
+watch(
+  () => props.tag,
+  (tag) => {
+    input.value = tag ?? "";
+  },
+);
+watch([input, composing], (_, __, onCleanup) => {
+  if (route.name !== "home" || composing.value) return;
+  const timer = setTimeout(search, 300);
+  onCleanup(() => clearTimeout(timer));
+});
 </script>

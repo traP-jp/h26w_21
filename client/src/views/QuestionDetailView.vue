@@ -1,14 +1,5 @@
 <template>
-  <QuestionLayout detail>
-    <template #search>
-      <form role="search" @submit.prevent="search">
-        <SearchField v-model="keyword" />
-      </form>
-    </template>
-    <template #sidebar>
-      <HomeSidebar :unanswered-count="unansweredCount" />
-    </template>
-
+  <QuestionLayout detail :unanswered-count="unansweredCount">
     <nav class="breadcrumbs" aria-label="パンくず">
       <RouterLink to="/">ホーム</RouterLink>
       <template v-if="question?.category">
@@ -39,10 +30,10 @@
     <template v-if="question" :key="question.id">
       <QuestionPost
         :post="question"
-        :changing="changingStatus"
-        :status-error="statusError"
-        @change-status="changeStatus"
-        @edit="statusError = ''"
+        :closing="closing"
+        :close-error="closeError"
+        @close="close"
+        @edit="closeError = ''"
         :disabled="writesDisabled"
         @saved="onSaved"
       />
@@ -67,21 +58,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
-import HomeSidebar from "../components/HomeSidebar.vue";
 import PostEditor from "../components/PostEditor.vue";
 import QuestionLayout from "../components/QuestionLayout.vue";
 import QuestionPost from "../components/QuestionPost.vue";
-import SearchField from "../components/SearchField.vue";
 import { useQuestionDetail } from "../composables/useQuestionDetail";
 import { useScrollRestoration } from "../composables/useScrollRestoration";
-import { questionCategoryLocation, questionSearchLocation } from "../lib/questionRoutes";
+import { questionCategoryLocation } from "../lib/questionRoutes";
 
-const router = useRouter();
 const route = useRoute();
-const keyword = ref("");
 const {
   question,
   unansweredCount,
@@ -90,15 +76,11 @@ const {
   writesDisabled,
   reload,
   onSaved,
-  changeStatus,
-  changingStatus,
-  statusError,
+  close,
+  closing,
+  closeError,
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);
-
-function search() {
-  void router.push(questionSearchLocation(keyword.value));
-}
 </script>
 
 <style scoped>

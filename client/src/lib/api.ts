@@ -1,86 +1,90 @@
-import type {
-  GetQuestionsParams,
-  NewQuestion,
-  QuestionChanges,
-  QuestionDetail,
-  QuestionInterestResponse,
-  QuestionsResponse,
-  SavedAnswer,
-  SavedQuestion,
-} from "../types/question";
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "../gen/api-types";
+import type { NewQuestion, QuestionChanges, QuestionsQuery } from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+const api = createClient<paths>({ baseUrl: apiBase });
 
-async function request<T>(path: string, options: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, options);
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(
-      typeof error?.message === "string" && error.message.trim()
-        ? error.message
-        : `通信に失敗しました（${response.status}）。`,
-    );
+function unwrap<T>({
+  data,
+  error,
+  response,
+}: {
+  data?: T;
+  error?: components["schemas"]["ApiError"];
+  response: Response;
+}): T {
+  if (!response.ok || data == null) {
+    const message = typeof error?.message === "string" && error.message.trim();
+    throw new Error(message || `通信に失敗しました（${response.status}）。`);
   }
-  return response.json();
+  return data;
 }
 
-function savePost<T>(path: string, method: "POST" | "PATCH", data: object) {
-  return request<T>(path, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
+export async function createQuestion(body: NewQuestion) {
+  return unwrap(await api.POST("/api/questions", { body }));
 }
 
-export function getQuestions(params: GetQuestionsParams, signal: AbortSignal) {
-  const searchParams = new URLSearchParams({
-    category: params.category,
-    tab: params.tab,
-    level: params.level,
-    status: params.status,
-    sort: params.sort,
-    page: String(params.page),
-    pageSize: String(params.pageSize),
-  });
-  if (params.keyword) searchParams.set("keyword", params.keyword);
-  return request<QuestionsResponse>(`/api/questions?${searchParams}`, { signal });
+export async function replaceQuestionTags(questionId: number, tags: string[]) {
+  return unwrap(
+    await api.PUT("/api/questions/{questionId}/tags", {
+      params: { path: { questionId } },
+      body: { tags },
+    }),
+  );
+}
+
+export async function getTags(signal: AbortSignal) {
+  return unwrap(await api.GET("/api/tags", { signal })).items;
+}
+
+export async function getQuestions(query: QuestionsQuery, signal: AbortSignal) {
+  return unwrap(await api.GET("/api/questions", { params: { query }, signal }));
 }
 
 export async function getUnansweredCount(signal: AbortSignal) {
-  // 一覧 API の集計値だけを使うので、取得する質問は最小件数にする。
-  const result = await request<Pick<QuestionsResponse, "unansweredCount">>(
-    "/api/questions?pageSize=1",
-    { signal },
+  return (await getQuestions({ pageSize: 1 }, signal)).unansweredCount;
+}
+
+export async function setQuestionInterest(questionId: number, interested: boolean) {
+  const params = { path: { questionId } };
+  return unwrap(
+    interested
+      ? await api.POST("/api/questions/{questionId}/interest", { params })
+      : await api.DELETE("/api/questions/{questionId}/interest", { params }),
   );
-  return result.unansweredCount ?? null;
 }
 
-export function setQuestionInterest(questionId: number, interested: boolean) {
-  return request<QuestionInterestResponse>(`/api/questions/${questionId}/interest`, {
-    method: interested ? "POST" : "DELETE",
-  });
+export async function getQuestionDetail(questionId: number, signal: AbortSignal) {
+  return unwrap(
+    await api.GET("/api/questions/{questionId}", { params: { path: { questionId } }, signal }),
+  );
 }
 
-export function getQuestionDetail(id: number, signal: AbortSignal) {
-  return request<QuestionDetail>(`/api/questions/${id}`, { signal });
+export async function updateQuestion(questionId: number, body: QuestionChanges) {
+  return unwrap(
+    await api.PATCH("/api/questions/{questionId}", { params: { path: { questionId } }, body }),
+  );
 }
 
-export function createQuestion(data: NewQuestion) {
-  return savePost<SavedQuestion>("/api/questions", "POST", data);
+export async function closeQuestion(questionId: number) {
+  return unwrap(
+    await api.POST("/api/questions/{questionId}/close", { params: { path: { questionId } } }),
+  );
 }
 
-export function updateQuestion(id: number, changes: QuestionChanges) {
-  return savePost<SavedQuestion>(`/api/questions/${id}`, "PATCH", changes);
+export async function createAnswer(questionId: number, body: string) {
+  return unwrap(
+    await api.POST("/api/questions/{questionId}/answers", {
+      params: { path: { questionId } },
+      body: { body },
+    }),
+  );
 }
 
-export function updateQuestionStatus(id: number, status: "open" | "closed") {
-  return savePost<SavedQuestion>(`/api/questions/${id}/status`, "PATCH", { status });
-}
-
-export function createAnswer(questionId: number, body: string) {
-  return savePost<SavedAnswer>(`/api/questions/${questionId}/answers`, "POST", { body });
-}
-
-export function updateAnswer(answerId: number, body: string) {
-  return savePost<SavedAnswer>(`/api/answers/${answerId}`, "PATCH", { body });
+export async function updateAnswer(answerId: number, body: string) {
+  return unwrap(
+    await api.PATCH("/api/answers/{answerId}", { params: { path: { answerId } }, body: { body } }),
+  );
 }

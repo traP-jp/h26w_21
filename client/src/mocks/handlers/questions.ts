@@ -1,116 +1,93 @@
 import { HttpResponse, http } from "msw/http";
 
+import type { components } from "../../gen/api-types";
 import { apiBase } from "../../lib/api";
-import { DEFAULT_QUESTION_PAGE_SIZE, getDisplayStatus } from "../../lib/question";
-import type {
-  QuestionInterestResponse,
-  QuestionSummary,
-  QuestionsResponse,
-} from "../../types/question";
+import { DEFAULT_QUESTION_PAGE_SIZE, isCategory, normalizeTag } from "../../lib/question";
+import type { QuestionSummary, QuestionsQuery } from "../../types/question";
 import { type MockQuestionRecord, mockQuestions } from "../data/questions";
+import { findQuestion, invalid, positiveInt } from "./common";
 
-function isUnanswered(question: MockQuestionRecord) {
-  return getDisplayStatus(question) === "unanswered";
+type Schemas = components["schemas"];
+
+function toQuestionSummary({
+  body: _body,
+  answers: _answers,
+  ...summary
+}: MockQuestionRecord): QuestionSummary {
+  return summary;
 }
 
-function toQuestionSummary(record: MockQuestionRecord): QuestionSummary {
-  return {
-    id: record.id,
-    title: record.title,
-    status: record.status,
-    category: record.category,
-    author: record.author,
-    answerCount: record.answerCount,
-    interestCount: record.interestCount,
-    interested: record.interested,
-  };
-}
-
-function updateQuestionInterest(
-  rawId: string | readonly string[] | undefined,
-  interested: boolean,
-) {
-  const questionId = Number(rawId);
-  const question = mockQuestions.find((item) => item.id === questionId);
-  if (!question) {
-    return HttpResponse.json({ message: "投稿が見つかりません。" }, { status: 404 });
-  }
+function updateQuestionInterest(rawId: unknown, interested: boolean) {
+  const question = findQuestion(rawId);
+  if (question instanceof Response) return question;
 
   if (question.interested !== interested) {
     question.interested = interested;
-    question.interestCount = Math.max(0, question.interestCount + (interested ? 1 : -1));
+    question.interestCount += interested ? 1 : -1;
   }
-
-  const body: QuestionInterestResponse = {
+  return HttpResponse.json<Schemas["QuestionInterest"]>({
     id: question.id,
-    interested: question.interested,
+    interested,
     interestCount: question.interestCount,
-  };
-  return HttpResponse.json(body);
+  });
+}
+
+function parseQuery(params: URLSearchParams) {
+  const category = params.get("category") ?? "all";
+  const tag = params.get("tag");
+  const sort = params.get("sort") ?? "newest";
+  const page = positiveInt(params.get("page") ?? "1");
+  const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
+  if (!page || !pageSize || (sort !== "newest" && sort !== "interest")) return;
+  if (category !== "all" && !isCategory(category)) return;
+  if (tag !== null && (!tag || tag !== normalizeTag(tag) || /[\r\n\u2028\u2029]/.test(tag))) return;
+
+  const query = {
+    category,
+    tag: tag ?? undefined,
+    sort,
+    page,
+    pageSize,
+  } satisfies QuestionsQuery;
+  for (const key of params.keys()) {
+    if (!Object.hasOwn(query, key) || params.getAll(key).length > 1) return;
+  }
+  return query;
 }
 
 export const questionHandlers = [
+  http.get(`${apiBase}/api/tags`, () =>
+    HttpResponse.json<Schemas["TagList"]>({
+      items: [...new Set(mockQuestions.flatMap((q) => q.tags))].sort(),
+    }),
+  ),
   http.get(`${apiBase}/api/questions`, ({ request }) => {
-    const params = new URL(request.url).searchParams;
-    const keyword = (params.get("keyword") ?? "").trim().toLowerCase();
-    const category = params.get("category") ?? "all";
-    const tab = params.get("tab") ?? "timeline";
-    const level = params.get("level") ?? "all";
-    const status = params.get("status") ?? "all";
-    const sort = params.get("sort") ?? "updated";
-    const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
-    const pageSize = Math.max(
-      1,
-      Number.parseInt(params.get("pageSize") ?? "", 10) || DEFAULT_QUESTION_PAGE_SIZE,
+    const query = parseQuery(new URL(request.url).searchParams);
+    if (!query) return invalid();
+    const { category, tag, sort, page, pageSize } = query;
+    const filtered = mockQuestions.filter(
+      (q) => (category === "all" || q.category === category) && (!tag || q.tags.includes(tag)),
     );
-
-    const filtered = mockQuestions.filter((item) => {
-      if (category !== "all" && item.category !== category) return false;
-      if (level !== "all" && item.level !== level) return false;
-      if (status !== "all" && getDisplayStatus(item) !== status) return false;
-      if (tab === "unanswered" && !isUnanswered(item)) return false;
-      if (tab === "unresolved" && item.status !== "open") return false;
-      if (tab === "assigned" && !item.assignedToMe) return false;
-
-      return (
-        !keyword ||
-        `${item.title} ${item.category} @${item.author.traqId}`.toLowerCase().includes(keyword)
-      );
+    filtered.sort((a, b) => {
+      if (sort === "interest" && a.interestCount !== b.interestCount)
+        return b.interestCount - a.interestCount;
+      return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;
     });
 
-    switch (sort) {
-      case "newest":
-        filtered.sort((a, b) => b.id - a.id);
-        break;
-      case "interest":
-        filtered.sort((a, b) => b.interestCount - a.interestCount);
-        break;
-      case "answers":
-        filtered.sort((a, b) => b.answerCount - a.answerCount);
-        break;
-      case "updated":
-      default:
-        filtered.sort((a, b) => b.updateSequence - a.updateSequence);
-        break;
-    }
-
-    const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-    const body: QuestionsResponse = {
-      items: paged.map(toQuestionSummary),
+    return HttpResponse.json<Schemas["QuestionPage"]>({
+      items: filtered.slice((page - 1) * pageSize, page * pageSize).map(toQuestionSummary),
       total: filtered.length,
       page,
       pageSize,
-      unansweredCount: mockQuestions.filter(isUnanswered).length,
-    };
-
-    return HttpResponse.json(body);
+      unansweredCount: mockQuestions.filter((q) => q.status === "open" && q.answerCount === 0)
+        .length,
+    });
   }),
 
-  http.post(`${apiBase}/api/questions/:id/interest`, ({ params }) => {
-    return updateQuestionInterest(params.id, true);
-  }),
-
-  http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) => {
-    return updateQuestionInterest(params.id, false);
-  }),
+  http.post(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
+    updateQuestionInterest(params.id, true),
+  ),
+  http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
+    updateQuestionInterest(params.id, false),
+  ),
 ];

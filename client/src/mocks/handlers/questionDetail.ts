@@ -1,168 +1,175 @@
 import { HttpResponse, http } from "msw/http";
 
+import type { components } from "../../gen/api-types";
 import { apiBase } from "../../lib/api";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, validPostText } from "../../lib/post";
-import { QUESTION_CATEGORIES, type QuestionCategory, sameTags } from "../../lib/question";
-import type {
-  AnswerDetail,
-  NewQuestion,
-  SavedAnswer,
-  QuestionChanges,
-  QuestionDetail,
-  SavedQuestion,
-} from "../../types/question";
+import { isCategory, sameTags } from "../../lib/question";
+import type { QuestionChanges, QuestionDetail } from "../../types/question";
 import {
-  addMockQuestion,
   type MockQuestionRecord,
   mockAnswer,
+  addMockQuestion,
   mockQuestions,
-  nextUpdateSequence,
   viewer,
 } from "../data/questions";
+import { findQuestion, forbidden, invalid, missing, positiveInt } from "./common";
 
+type Schemas = components["schemas"];
 const questionPath = `${apiBase}/api/questions/:id`;
-const findQuestion = (id: unknown) => mockQuestions.find((item) => item.id === Number(id));
-const missing = () => HttpResponse.json({ message: "投稿が見つかりません。" }, { status: 404 });
-const forbidden = () => HttpResponse.json({ message: "操作権限がありません。" }, { status: 403 });
-const invalid = () =>
-  HttpResponse.json({ message: "入力内容を確認してください。" }, { status: 400 });
 
-function questionData(record: MockQuestionRecord): SavedQuestion {
-  const { id, title, author, body, createdAt, updatedAt, status, category, tags } = record;
-  return {
-    id,
-    title,
-    author,
-    body,
-    createdAt,
-    updatedAt,
-    status,
-    category,
-    tags,
-  };
+function questionData({ answers: _answers, ...question }: MockQuestionRecord): Schemas["Question"] {
+  return question;
 }
 
-function answerData({ permissions: _permissions, ...data }: AnswerDetail): SavedAnswer {
-  return data;
+function permissions(record: MockQuestionRecord): Schemas["QuestionPermissions"] {
+  const isAuthor = record.author.traqId === viewer.traqId;
+  return { isAuthor, canClose: isAuthor && record.status === "open" };
 }
 
-function markUpdated(record: MockQuestionRecord) {
-  record.updateSequence = nextUpdateSequence();
+function validTags(tags: unknown): tags is string[] {
+  return (
+    Array.isArray(tags) &&
+    tags.length <= 50 &&
+    new Set(tags).size === tags.length &&
+    tags.every(
+      (t) =>
+        typeof t === "string" &&
+        t.length > 0 &&
+        [...t].length <= 32 &&
+        t === t.trim() &&
+        !t.startsWith("#") &&
+        !/[\r\n\u0085\u2028\u2029]/.test(t),
+    )
+  );
 }
 
 function isValid(value: unknown, max: number): value is string {
   return typeof value === "string" && validPostText(value, max);
 }
 
-function isValidCategory(value: unknown): value is QuestionCategory {
-  return typeof value === "string" && (QUESTION_CATEGORIES as readonly string[]).includes(value);
+function isQuestionChanges(value: unknown): value is QuestionChanges {
+  if (!value || typeof value !== "object") return false;
+  const keys = Object.keys(value);
+  return (
+    keys.length > 0 &&
+    keys.every((key) => ["title", "body", "category"].includes(key)) &&
+    (!("title" in value) || isValid(value.title, MAX_TITLE_LENGTH)) &&
+    (!("body" in value) || isValid(value.body, MAX_BODY_LENGTH)) &&
+    (!("category" in value) || isCategory(value.category))
+  );
 }
 
-function isValidTags(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.every((tag) => typeof tag === "string" && tag.trim()) &&
-    new Set(value).size === value.length
-  );
+async function readAnswer(request: Request) {
+  const data: unknown = await request.json().catch(() => null);
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Object.keys(data).length !== 1 ||
+    !("body" in data) ||
+    !isValid(data.body, MAX_BODY_LENGTH)
+  )
+    return;
+  return data.body;
 }
 
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {
-    const data = (await request.json().catch(() => null)) as NewQuestion | null;
-    if (!data) return invalid();
-    const { title, body, category, tags = [] } = data;
+    const data = (await request.json().catch(() => null)) as
+      | Schemas["CreateQuestionRequest"]
+      | null;
     if (
-      !isValid(title, MAX_TITLE_LENGTH) ||
-      !isValid(body, MAX_BODY_LENGTH) ||
-      !isValidCategory(category) ||
-      !isValidTags(tags)
-    ) {
+      !data ||
+      Object.keys(data).some((k) => !["title", "body", "category", "tags"].includes(k)) ||
+      !isValid(data.title, MAX_TITLE_LENGTH) ||
+      !isValid(data.body, MAX_BODY_LENGTH) ||
+      !isCategory(data.category) ||
+      (data.tags !== undefined && !validTags(data.tags))
+    )
       return invalid();
-    }
-
-    const question = addMockQuestion({ title, body, category, tags });
-    return HttpResponse.json(questionData(question), { status: 201 });
+    return HttpResponse.json(questionData(addMockQuestion(data)), { status: 201 });
   }),
-
+  http.put(`${questionPath}/tags`, async ({ request, params }) => {
+    const record = findQuestion(params.id);
+    if (record instanceof Response) return record;
+    const data = (await request.json().catch(() => null)) as
+      | Schemas["ReplaceQuestionTagsRequest"]
+      | null;
+    if (!data || Object.keys(data).length !== 1 || !validTags(data.tags)) return invalid();
+    if (!sameTags(data.tags, record.tags)) {
+      record.tags = data.tags;
+      record.updatedAt = new Date().toISOString();
+    }
+    return HttpResponse.json(questionData(record));
+  }),
   http.get(questionPath, ({ params }) => {
     const record = findQuestion(params.id);
-    if (!record) return missing();
-    const owner = record.author.traqId === viewer.traqId;
-    const detail: QuestionDetail = {
+    if (record instanceof Response) return record;
+    return HttpResponse.json<QuestionDetail>({
       ...questionData(record),
-      answers: record.answers,
-      permissions: { canEdit: owner, canChangeStatus: owner },
-    };
-    return HttpResponse.json(detail);
+      answers: record.answers.map((answer) => ({
+        ...answer,
+        permissions: {
+          isAuthor: answer.author.traqId === viewer.traqId,
+        },
+      })),
+      permissions: permissions(record),
+    });
   }),
 
   http.patch(questionPath, async ({ params, request }) => {
+    const changes: unknown = await request.json().catch(() => null);
+    if (!isQuestionChanges(changes)) return invalid();
     const record = findQuestion(params.id);
-    if (!record) return missing();
-    if (record.author.traqId !== viewer.traqId) return forbidden();
-    const data = (await request.json().catch(() => null)) as QuestionChanges | null;
-    if (!data) return invalid();
-    const { title, body, category, tags } = data;
-    if (title === undefined && body === undefined && category === undefined && tags === undefined)
-      return invalid();
-    if (title !== undefined && !isValid(title, MAX_TITLE_LENGTH)) return invalid();
-    if (body !== undefined && !isValid(body, MAX_BODY_LENGTH)) return invalid();
-    if (category !== undefined && !isValidCategory(category)) return invalid();
-    if (tags !== undefined && !isValidTags(tags)) return invalid();
-    if (
-      (title ?? record.title) !== record.title ||
-      (body ?? record.body) !== record.body ||
-      (category ?? record.category) !== record.category ||
-      (tags !== undefined && !sameTags(tags, record.tags ?? []))
-    ) {
-      record.title = title ?? record.title;
-      record.body = body ?? record.body;
-      record.category = category ?? record.category;
-      record.tags = tags ?? record.tags;
-      record.updatedAt = new Date().toISOString();
-      markUpdated(record);
+    if (record instanceof Response) return record;
+    if (!permissions(record).isAuthor) return forbidden();
+    const { title = record.title, body = record.body, category = record.category } = changes;
+    if (title !== record.title || body !== record.body)
+      record.lastActivityAt = new Date().toISOString();
+    if (title !== record.title || body !== record.body || category !== record.category) {
+      Object.assign(record, { title, body, category, updatedAt: new Date().toISOString() });
     }
     return HttpResponse.json(questionData(record));
   }),
 
-  http.patch(`${questionPath}/status`, async ({ params, request }) => {
+  http.post(`${questionPath}/close`, ({ params }) => {
     const record = findQuestion(params.id);
-    if (!record) return missing();
+    if (record instanceof Response) return record;
     if (record.author.traqId !== viewer.traqId) return forbidden();
-    const { status } = (await request.json()) as { status: string };
-    if (status !== "open" && status !== "closed") return invalid();
-    if (record.status !== status) {
-      record.status = status;
+    if (record.status === "open") {
+      record.status = "closed";
       record.updatedAt = new Date().toISOString();
-      markUpdated(record);
     }
-    return HttpResponse.json(questionData(record));
+    return HttpResponse.json<Schemas["ClosedQuestion"]>({
+      ...questionData(record),
+      status: "closed",
+      permissions: { isAuthor: true, canClose: false },
+    });
   }),
 
   http.post(`${questionPath}/answers`, async ({ params, request }) => {
+    const body = await readAnswer(request);
+    if (!body) return invalid();
     const record = findQuestion(params.id);
-    if (!record) return missing();
-    const { body } = (await request.json()) as { body: string };
-    if (!isValid(body, MAX_BODY_LENGTH)) return invalid();
+    if (record instanceof Response) return record;
     const answer = mockAnswer(record.id, body);
     record.answers.push(answer);
-    markUpdated(record);
-    return HttpResponse.json(answerData(answer), { status: 201 });
+    record.lastActivityAt = answer.createdAt;
+    return HttpResponse.json(answer, { status: 201 });
   }),
 
   http.patch(`${apiBase}/api/answers/:id`, async ({ params, request }) => {
-    const answer = mockQuestions
-      .flatMap((record) => record.answers)
-      .find((item) => item.id === Number(params.id));
-    if (!answer) return missing();
-    if (!answer.permissions.canEdit) return forbidden();
-    const { body } = (await request.json()) as { body: string };
-    if (!isValid(body, MAX_BODY_LENGTH)) return invalid();
-    if (body !== answer.body) {
+    const id = positiveInt(params.id);
+    const body = await readAnswer(request);
+    if (!id || !body) return invalid();
+    const record = mockQuestions.find((q) => q.answers.some((a) => a.id === id));
+    const answer = record?.answers.find((a) => a.id === id);
+    if (!record || !answer) return missing();
+    if (answer.author.traqId !== viewer.traqId) return forbidden();
+    if (answer.body !== body) {
       answer.body = body;
       answer.updatedAt = new Date().toISOString();
-      markUpdated(findQuestion(answer.questionId)!);
+      record.lastActivityAt = answer.updatedAt;
     }
-    return HttpResponse.json(answerData(answer));
+    return HttpResponse.json(answer);
   }),
 ];

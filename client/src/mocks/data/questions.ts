@@ -1,20 +1,10 @@
-import type { QuestionLevelFilter } from "../../lib/question";
-import type { AnswerDetail, NewQuestion, QuestionSummary } from "../../types/question";
-
+import type { components } from "../../gen/api-types";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
-export type MockQuestionRecord = Omit<QuestionSummary, "answerCount"> & {
-  level?: Exclude<QuestionLevelFilter, "all">;
-  tags?: string[];
-  updateSequence: number;
-  assignedToMe?: boolean;
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-  answers: AnswerDetail[];
-  readonly answerCount: number;
+export type MockQuestionRecord = components["schemas"]["Question"] & {
+  answers: components["schemas"]["Answer"][];
 };
 
 const createdAt = "2026-12-12T09:30:00.000000Z";
@@ -26,7 +16,7 @@ export function mockAnswer(
   author = viewer,
   timestamp = new Date().toISOString(),
   updatedAt = timestamp,
-): AnswerDetail {
+): components["schemas"]["Answer"] {
   return {
     id: nextAnswerId++,
     questionId,
@@ -34,44 +24,27 @@ export function mockAnswer(
     author,
     createdAt: timestamp,
     updatedAt,
-    permissions: { canEdit: author.traqId === viewer.traqId },
+    reactions: { hearted: false, stamps: [] },
   };
 }
 
 function mockQuestion(
-  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "answerCount">,
+  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount">,
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     ...data,
     createdAt: timestamp,
     updatedAt: timestamp,
+    lastActivityAt: data.answers.reduce(
+      (latest, answer) =>
+        Date.parse(answer.updatedAt) > Date.parse(latest) ? answer.updatedAt : latest,
+      timestamp,
+    ),
     get answerCount() {
       return this.answers.length;
     },
   };
-}
-
-export function nextUpdateSequence() {
-  return Math.max(0, ...mockQuestions.map((item) => item.updateSequence)) + 1;
-}
-
-export function addMockQuestion(data: NewQuestion) {
-  const question = mockQuestion(
-    {
-      ...data,
-      id: Math.max(0, ...mockQuestions.map((item) => item.id)) + 1,
-      author: viewer,
-      answers: [],
-      status: "open",
-      interestCount: 0,
-      interested: false,
-      updateSequence: nextUpdateSequence(),
-    },
-    new Date().toISOString(),
-  );
-  mockQuestions.push(question);
-  return question;
 }
 
 export const mockQuestions = [
@@ -80,6 +53,7 @@ export const mockQuestions = [
     title: "NeoShowcase で Go サーバーのヘルスチェックが 502 になる",
     status: "open",
     category: "SysAd",
+    tags: ["Go", "NeoShowcase"],
     author: viewer,
     body: [
       "NeoShowcase に Go サーバーをデプロイしたところ、ヘルスチェックが 502 になります。",
@@ -112,14 +86,13 @@ export const mockQuestions = [
     ],
     interestCount: 0,
     interested: false,
-    level: "intermediate",
-    updateSequence: 5,
   }),
   mockQuestion({
     id: 1,
     title: "Go サーバーのヘルスチェック",
     status: "open",
     category: "SysAd",
+    tags: ["Go"],
     author: viewer,
     body: "Go のサーバーにヘルスチェック用のエンドポイントを追加したいです。何を返せばよいですか？",
     answers: [
@@ -138,28 +111,25 @@ export const mockQuestions = [
     ],
     interestCount: 12,
     interested: true,
-    level: "intermediate",
-    updateSequence: 4,
-    assignedToMe: true,
   }),
   mockQuestion({
     id: 2,
     title: "シェーダーのバッファについて",
     status: "open",
     category: "graphics",
+    tags: ["シェーダー", "C++"],
     author: { displayName: "きつね", traqId: "kitsne" },
     body: "複数のシェーダーで同じ行列を共有するとき、どのバッファを使うのがよいでしょうか？",
     answers: [],
     interestCount: 6,
     interested: false,
-    level: "advanced",
-    updateSequence: 3,
   }),
   mockQuestion({
     id: 3,
     title: "traQ の送信設定",
-    status: "solved",
-    category: "日常",
+    status: "closed",
+    category: "traP",
+    tags: ["traQ"],
     author: { displayName: "新入部員", traqId: "traP_newbie" },
     body: "Enter キーで改行するように変更できますか？",
     answers: [
@@ -172,14 +142,13 @@ export const mockQuestions = [
     ],
     interestCount: 24,
     interested: false,
-    level: "beginner",
-    updateSequence: 2,
   }),
   mockQuestion({
     id: 4,
     title: "木DP のマージ方法",
     status: "open",
     category: "algorithm",
+    tags: ["DP", "C++"],
     author: { displayName: "あるご", traqId: "algo_lover" },
     body: "部分木の集合を親にマージするときの計算量を削減したいです。",
     answers: [
@@ -192,7 +161,23 @@ export const mockQuestions = [
     ],
     interestCount: 9,
     interested: false,
-    level: "intermediate",
-    updateSequence: 1,
   }),
 ];
+
+export function addMockQuestion(data: components["schemas"]["CreateQuestionRequest"]) {
+  const record = mockQuestion(
+    {
+      ...data,
+      tags: data.tags ?? [],
+      id: Math.max(0, ...mockQuestions.map((q) => q.id)) + 1,
+      author: viewer,
+      answers: [],
+      status: "open",
+      interestCount: 0,
+      interested: false,
+    },
+    new Date().toISOString(),
+  );
+  mockQuestions.push(record);
+  return record;
+}
