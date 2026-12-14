@@ -1,14 +1,13 @@
 import { createApp } from "vue";
 
 import App from "./App.vue";
-import { mockAPIEnabled } from "./lib/api";
 import { vuetify } from "./plugins/vuetify";
 import router from "./router";
 
 import "./style.css";
 
 async function enableMocking(): Promise<void> {
-  if (!mockAPIEnabled) {
+  if (!import.meta.env.DEV || import.meta.env.VITE_ENABLE_MSW === "false") {
     return;
   }
 

@@ -9,7 +9,6 @@ import type {
 } from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
-export const mockAPIEnabled = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MSW !== "false";
 
 async function request<T>(path: string, options: RequestInit): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, options);

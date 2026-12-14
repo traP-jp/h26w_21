@@ -1,6 +1,3 @@
-import type { operations } from "../gen/api-types";
-import { mockAPIEnabled } from "./api";
-
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
 
 export const QUESTION_TABS = [
@@ -35,24 +32,12 @@ export const QUESTION_STATUS_FILTERS = [
   })),
 ];
 
-type APIQuestionSort = NonNullable<
-  NonNullable<operations["listQuestions"]["parameters"]["query"]>["sort"]
->;
-
-const API_QUESTION_SORTS = [
+export const QUESTION_SORTS = [
+  { value: "updated", label: "最終更新順" },
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
-] as const satisfies ReadonlyArray<{ value: APIQuestionSort; label: string }>;
-
-export const QUESTION_SORTS = mockAPIEnabled
-  ? ([
-      { value: "updated", label: "最終更新順" },
-      ...API_QUESTION_SORTS,
-      { value: "answers", label: "回答数順" },
-    ] as const)
-  : API_QUESTION_SORTS;
-
-export const DEFAULT_QUESTION_SORT = QUESTION_SORTS[0].value;
+  { value: "answers", label: "回答数順" },
+] as const;
 
 export const QUESTION_CATEGORIES = [
   "algorithm",

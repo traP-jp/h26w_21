@@ -57,7 +57,6 @@ import { useQuestions } from "../composables/useQuestions";
 import { useScrollRestoration } from "../composables/useScrollRestoration";
 import {
   DEFAULT_QUESTION_PAGE_SIZE,
-  DEFAULT_QUESTION_SORT,
   QUESTION_CATEGORY_FILTERS,
   isQuestionTab,
   type QuestionLevelFilter,
@@ -102,7 +101,7 @@ const categoryFilter = computed(
 );
 const levelFilter = ref<QuestionLevelFilter>("all");
 const statusFilter = ref<QuestionStatusFilter>("all");
-const sortBy = ref<QuestionSort>(DEFAULT_QUESTION_SORT);
+const sortBy = ref<QuestionSort>("updated");
 const filters = computed(() => ({
   keyword: appliedKeyword.value,
   category: categoryFilter.value,
