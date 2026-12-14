@@ -30,6 +30,8 @@ func TestQuestionRequestValidation(t *testing.T) {
 		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
 	}
 	apiRequest(t, e, http.MethodPatch, "/api/questions/1/status", alice, `{"status":"invalid"}`, http.StatusBadRequest)
+	tooLargeBody := `{"title":"質問","body":"` + strings.Repeat("a", 1<<20) + `","category":"日常"}`
+	apiRequest(t, e, http.MethodPost, "/api/questions", alice, tooLargeBody, http.StatusRequestEntityTooLarge)
 }
 
 func TestAnswerRequestValidation(t *testing.T) {
