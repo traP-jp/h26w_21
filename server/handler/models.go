@@ -22,6 +22,7 @@ type MemberProfile struct {
 type QuestionListItem struct {
 	ID            int32         `json:"id"`
 	Title         string        `json:"title"`
+	Category      string        `json:"category"`
 	Status        string        `json:"status"`
 	Author        MemberProfile `json:"author"`
 	CreatedAt     string        `json:"createdAt"`
@@ -52,10 +53,10 @@ type QuestionPermissions struct {
 }
 
 type QuestionPage struct {
-	Items      []QuestionListItem `json:"items"`
-	Page       int32              `json:"page"`
-	PageSize   int32              `json:"pageSize"`
-	TotalCount int32              `json:"totalCount"`
+	Items    []QuestionListItem `json:"items"`
+	Page     int32              `json:"page"`
+	PageSize int32              `json:"pageSize"`
+	Total    int32              `json:"total"`
 }
 
 type QuestionInterest struct {
@@ -106,6 +107,7 @@ type questionRow struct {
 	DisplayName   string    `db:"display_name"`
 	Title         string    `db:"title"`
 	Body          string    `db:"body"`
+	Category      string    `db:"category"`
 	Status        string    `db:"status"`
 	CreatedAt     time.Time `db:"created_at"`
 	UpdatedAt     time.Time `db:"updated_at"`
@@ -117,6 +119,7 @@ func (q questionRow) listItem() QuestionListItem {
 	return QuestionListItem{
 		ID:            q.ID,
 		Title:         q.Title,
+		Category:      q.Category,
 		Status:        q.Status,
 		Author:        MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
 		CreatedAt:     formatTimestamp(q.CreatedAt),
@@ -152,7 +155,7 @@ func (a answerRow) answer() Answer {
 }
 
 const questionColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-		q.title, q.status, q.created_at, q.updated_at,
+		q.title, q.category, q.status, q.created_at, q.updated_at,
 		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
 		EXISTS (SELECT 1 FROM qa_question_interests i WHERE i.question_id = q.id AND i.traq_id = ?) AS interested`
 
