@@ -50,8 +50,17 @@ paths:
       description: |
         開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
         気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
-        最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
+        総件数はカテゴリで絞り込んだ後の件数。最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
       parameters:
+        - name: category
+          in: query
+          description: カテゴリ名の大文字小文字を区別して絞り込む。省略または all で全件を対象とする。空文字列や複数指定は不正。
+          schema:
+            default: all
+            anyOf:
+              - $ref: '#/components/schemas/QuestionCategory'
+              - type: string
+                enum: [all]
         - name: page
           in: query
           schema:
@@ -85,7 +94,7 @@ paths:
     post:
       operationId: createQuestion
       summary: 質問を投稿する
-      description: 成功したリクエストごとに状態が open の新しい質問を作成する。
+      description: カテゴリを1つ指定する。成功したリクエストごとに状態が open の新しい質問を作成する。
       requestBody:
         required: true
         content:
@@ -134,7 +143,7 @@ paths:
     patch:
       operationId: updateQuestion
       summary: 自分の質問を編集する
-      description: 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+      description: 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。指定した値がすべて現在と同じ場合は更新日時を維持する。
       requestBody:
         required: true
         content:
@@ -425,15 +434,21 @@ components:
     QuestionStatus:
       type: string
       enum: [open, closed]
+    QuestionCategory:
+      type: string
+      description: 質問者が知りたいことに最も近いカテゴリ。大文字小文字を区別する。
+      enum: [algorithm, SysAd, graphics, sound, CTF, game, kaggle, Univ, 日常]
     CreateQuestionRequest:
       type: object
       additionalProperties: false
-      required: [title, body]
+      required: [title, body, category]
       properties:
         title:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
+        category:
+          $ref: '#/components/schemas/QuestionCategory'
     UpdateQuestionRequest:
       type: object
       additionalProperties: false
@@ -443,6 +458,8 @@ components:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
+        category:
+          $ref: '#/components/schemas/QuestionCategory'
     UpdateQuestionStatusRequest:
       type: object
       additionalProperties: false
@@ -459,12 +476,14 @@ components:
           $ref: '#/components/schemas/PostBody'
     QuestionListItem:
       type: object
-      required: [id, title, status, author, createdAt, updatedAt, interested, interestCount]
+      required: [id, title, status, category, author, createdAt, updatedAt, interested, interestCount]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
         title:
           $ref: '#/components/schemas/QuestionTitle'
+        category:
+          $ref: '#/components/schemas/QuestionCategory'
         status:
           $ref: '#/components/schemas/QuestionStatus'
         author:
@@ -523,6 +542,7 @@ components:
           type: integer
           format: int32
           minimum: 0
+          description: 絞り込み後、ページ分割前の質問数。
     Interested:
       type: boolean
       description: 閲覧者自身がこの質問に「気になる」を付けているかどうか。

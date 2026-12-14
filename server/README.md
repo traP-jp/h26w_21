@@ -23,7 +23,7 @@ API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' http://127.0.0.1:8080/api/me
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"日常"}' \
   http://127.0.0.1:8080/api/questions
 ```
 

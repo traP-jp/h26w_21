@@ -18,9 +18,9 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 		t.Fatalf("initial page = %+v", empty)
 	}
 
-	postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文"}`)
+	postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"日常"}`)
 	largeBody := strings.Repeat("😀", 20000)
-	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody})
+	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "日常"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	e := testRouter(db)
 	apiRequest(t, e, http.MethodGet, "/api/questions/2147483647", alice, "", http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"日常"}`)
 	if question.ID <= 0 || question.Status != "open" || question.CreatedAt != question.UpdatedAt || question.Body != "# Markdown\n" {
 		t.Fatalf("created question = %+v", question)
 	}
