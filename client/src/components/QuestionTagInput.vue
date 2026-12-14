@@ -8,7 +8,6 @@
     chips
     closable-chips
     single-line
-    hide-no-data
     placeholder="タグを追加..."
     @update:model-value="setTags"
   >
@@ -16,7 +15,6 @@
       <v-chip
         v-bind="props"
         :close-label="`タグ「${item}」を削除`"
-        size="small"
         color="background"
         variant="flat"
         border

@@ -29,7 +29,7 @@
         :loading="saving"
         :disabled="disabled"
       >
-        {{ submitLabel }}
+        {{ submitLabels[mode] }}
       </v-btn>
     </div>
   </form>
@@ -41,10 +41,15 @@ import { computed, useId } from "vue";
 import PostBodyEditor from "./PostBodyEditor.vue";
 import PostField from "./PostField.vue";
 
+const submitLabels = {
+  "create-question": "質問を投稿する",
+  edit: "変更を保存",
+  reply: "回答を投稿する",
+} as const;
+
 const props = defineProps<{
-  mode: "create-question" | "edit" | "reply";
+  mode: keyof typeof submitLabels;
   placeholder: string;
-  submitLabel: string;
   saving: boolean;
   disabled: boolean;
   invalid: boolean;
