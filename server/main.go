@@ -62,17 +62,33 @@ func main() {
 }
 
 // assetsMiddleware は、ビルド済みの画面を dir から配信するミドルウェアを返す。
-// dir にファイルがあればそれを返し、どのルートにも当たらない GET には index.html を返す（SPA のため）。
-// /api 以下には使わない。使うと API の 404 まで index.html に置き換わってしまう。
+// /api 以下には何もしない。それ以外では、dir にファイルがあればそれを返し、
+// 無ければ index.html を返す（SPA のため）。ただし /assets/ 以下で無いものは 404 にする。
+// デプロイ前のビルドの JS を古いタブが読みに来たとき、HTML を返して原因をわかりにくくしないため。
 func assetsMiddleware(dir string) echo.MiddlewareFunc {
-	return middleware.StaticWithConfig(middleware.StaticConfig{
+
+	// パスが /api/ 以下または /assets/ 以下のどちらでもない場合は SPA ルーティング
+	spa := middleware.StaticWithConfig(middleware.StaticConfig{
 		Root:  dir,
 		HTML5: true,
 		Skipper: func(c echo.Context) bool {
-			p := c.Request().URL.Path
-			return p == "/api" || strings.HasPrefix(p, "/api/")
+			return strings.HasPrefix(c.Request().URL.Path, "/api/") ||
+				strings.HasPrefix(c.Request().URL.Path, "/assets/")
 		},
 	})
+
+	// パスが /assets/ 以下の場合は静的ファイルを返し、なければ 404
+	files := middleware.StaticWithConfig(middleware.StaticConfig{
+		Root: dir,
+		Skipper: func(c echo.Context) bool {
+			return !strings.HasPrefix(c.Request().URL.Path, "/assets/")
+		},
+	})
+
+	// このミドルウェアでは /api/ 以下を処理しない
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return files(spa(next))
+	}
 }
 
 func getenv(key, fallback string) string {

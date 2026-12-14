@@ -14,6 +14,7 @@ func TestAssetsMiddleware(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "index.html"), "INDEX")
 	writeFile(t, filepath.Join(dir, "assets", "app.js"), "JS")
+	writeFile(t, filepath.Join(dir, "favicon.svg"), "SVG")
 
 	e := echo.New()
 	e.Use(assetsMiddleware(dir))
@@ -29,8 +30,11 @@ func TestAssetsMiddleware(t *testing.T) {
 		body   string
 	}{
 		{"/assets/app.js", http.StatusOK, "JS"},
+		{"/favicon.svg", http.StatusOK, "SVG"},
 		{"/", http.StatusOK, "INDEX"},
 		{"/questions/1", http.StatusOK, "INDEX"},
+		// 無い /assets/ のファイルは index.html に置き換わらない。
+		{"/assets/old.js", http.StatusNotFound, ""},
 		// API の 404 は index.html に置き換わらない。
 		{"/api/questions/999", http.StatusNotFound, ""},
 		{"/api/unknown", http.StatusNotFound, ""},
