@@ -56,6 +56,7 @@ export const vuetify = createVuetify({
     },
   },
   defaults: {
+    VCombobox: fieldDefaults,
     VSelect: fieldDefaults,
     VTextField: fieldDefaults,
     VChip: {
