@@ -11,16 +11,7 @@
       <div v-if="$slots.search" class="search-field"><slot name="search" /></div>
 
       <div class="header-actions">
-        <v-btn
-          :to="{ name: 'question-new' }"
-          color="primary"
-          variant="flat"
-          height="40"
-          :prepend-icon="mdiPlus"
-          class="ask-button"
-        >
-          質問する
-        </v-btn>
+        <QuestionCreateDialog />
         <v-avatar size="36" color="border" class="user-avatar" aria-hidden="true"> A </v-avatar>
       </div>
     </div>
@@ -28,9 +19,11 @@
 </template>
 
 <script setup lang="ts">
-import { mdiChatOutline, mdiPlus } from "@mdi/js";
+import { mdiChatOutline } from "@mdi/js";
 import { RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
+
+import QuestionCreateDialog from "./QuestionCreateDialog.vue";
 
 const { xs } = useDisplay();
 </script>
@@ -115,10 +108,6 @@ const { xs } = useDisplay();
 
   .header-actions {
     gap: 8px;
-  }
-
-  .ask-button {
-    padding-inline: 10px;
   }
 }
 </style>
