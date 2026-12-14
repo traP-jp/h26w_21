@@ -8,7 +8,14 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// ListQuestions は GET /api/questions。作成日時と質問 ID の新しい順に返す。
+type questionSort string
+
+const (
+	questionSortNewest   questionSort = "newest"
+	questionSortInterest questionSort = "interest"
+)
+
+// ListQuestions は GET /api/questions。新着順、または「気になる」の人数が多い順に返す。
 // 最終ページを超えたページを指定しても 200 で、items は空の配列になる。
 func (h *Handler) ListQuestions(c echo.Context) error {
 	page, err := queryInt(c, "page", 1, 1, math.MaxInt32)
@@ -20,7 +27,26 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		return err
 	}
 
+	sort := questionSortNewest
+	if values := c.QueryParams()["sort"]; len(values) > 0 {
+		if len(values) != 1 {
+			return badRequest("sort must be specified at most once")
+		}
+		sort = questionSort(values[0])
+	}
+	const newestOrder = `q.created_at DESC, q.id DESC`
+	var orderBy string
+	switch sort {
+	case questionSortNewest:
+		orderBy = newestOrder
+	case questionSortInterest:
+		orderBy = `interest_count DESC, ` + newestOrder
+	default:
+		return badRequest("sort must be newest or interest")
+	}
+
 	ctx := c.Request().Context()
+	me := currentMember(c)
 	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.TotalCount, `SELECT COUNT(*) FROM qa_questions`); err != nil {
@@ -28,8 +54,8 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 		var rows []questionRow
 		offset := (int64(page) - 1) * int64(pageSize)
-		if err := tx.SelectContext(ctx, &rows, selectQuestions+`
-			ORDER BY q.created_at DESC, q.id DESC LIMIT ? OFFSET ?`, pageSize, offset); err != nil {
+		if err := tx.SelectContext(ctx, &rows, `SELECT `+questionColumns+questionsWithProfile+`
+			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, me.traqID, pageSize, offset); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -78,7 +104,7 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 		if err != nil {
 			return err
 		}
-		created, err = readQuestion(ctx, tx, int32(id))
+		created, err = readQuestion(ctx, tx, int32(id), me.traqID)
 		return err
 	})
 	if err != nil {
@@ -99,7 +125,7 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	var question questionRow
 	var answers []answerRow
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
-		question, err = readQuestion(ctx, tx, id)
+		question, err = readQuestion(ctx, tx, id, me.traqID)
 		if err != nil {
 			return err
 		}
@@ -218,7 +244,7 @@ func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, chan
 				return err
 			}
 		}
-		saved, err = readQuestion(ctx, tx, id)
+		saved, err = readQuestion(ctx, tx, id, me.traqID)
 		return err
 	})
 	if err != nil {

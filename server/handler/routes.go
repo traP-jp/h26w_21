@@ -1,11 +1,24 @@
 package handler
 
-import "github.com/labstack/echo/v4"
+import (
+	"net/http"
+
+	"github.com/labstack/echo/v4"
+)
 
 // RegisterRoutes は知恵袋 API のルートを登録する。
 // 部員の確認は RequireMember で、e.Use で全体にかける。
 func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api := e.Group("/api")
+	// GET の応答には閲覧者ごとのデータが含まれるため、キャッシュへの保存を禁止する。
+	api.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			if c.Request().Method == http.MethodGet {
+				c.Response().Header().Set(echo.HeaderCacheControl, "private, no-store")
+			}
+			return next(c)
+		}
+	})
 
 	api.GET("/me", h.GetMe)
 	api.PATCH("/me", h.UpdateMe)
@@ -15,6 +28,9 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.GET("/questions/:questionId", h.GetQuestion)
 	api.PATCH("/questions/:questionId", h.UpdateQuestion)
 	api.PATCH("/questions/:questionId/status", h.UpdateQuestionStatus)
+	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
+	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
+	api.GET("/questions/:questionId/interested-members", h.ListInterestedMembers)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)

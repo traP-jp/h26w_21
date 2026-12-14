@@ -1,0 +1,53 @@
+package handler_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestQuestionRequestValidation(t *testing.T) {
+	t.Parallel()
+	e := testRouter(nil)
+	for _, query := range []string{
+		"page=0", "pageSize=101", "page=abc", "sort=", "sort=newset", "sort=updated", "sort=answers", "sort=newest&sort=interest",
+	} {
+		apiRequest(t, e, http.MethodGet, "/api/questions?"+query, alice, "", http.StatusBadRequest)
+	}
+	for _, id := range []string{"2147483648", "0", "abc"} {
+		apiRequest(t, e, http.MethodGet, "/api/questions/"+id, alice, "", http.StatusBadRequest)
+	}
+	for _, body := range []string{
+		`{"title":"\u3000","body":"text"}`, `{"title":"質問"}`, `{"title":"質問","body":"text","extra":1}`,
+		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text"}`,
+	} {
+		apiRequest(t, e, http.MethodPost, "/api/questions", alice, body, http.StatusBadRequest)
+	}
+	for _, body := range []string{
+		``, `{}`, `null`, `[]`, `{"body":null}`, `{"title":"訂正","body":null}`, `{"status":"closed"}`, `{"title":123}`, `{"title":"a"} {}`,
+	} {
+		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
+	}
+	apiRequest(t, e, http.MethodPatch, "/api/questions/1/status", alice, `{"status":"invalid"}`, http.StatusBadRequest)
+}
+
+func TestAnswerRequestValidation(t *testing.T) {
+	t.Parallel()
+	e := testRouter(nil)
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"body":" "}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPatch, "/api/answers/0", alice, `{"body":"回答"}`, http.StatusBadRequest)
+}
+
+func TestProfileRequestValidation(t *testing.T) {
+	t.Parallel()
+	apiRequest(t, testRouter(nil), http.MethodPatch, "/api/me", alice, `{"displayName":" \t"}`, http.StatusBadRequest)
+}
+
+func TestQuestionInterestRequestValidation(t *testing.T) {
+	t.Parallel()
+	e := testRouter(nil)
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		apiRequest(t, e, method, "/api/questions/0/interest", alice, "", http.StatusBadRequest)
+	}
+	apiRequest(t, e, http.MethodGet, "/api/questions/0/interested-members", alice, "", http.StatusBadRequest)
+}
