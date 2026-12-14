@@ -10,7 +10,9 @@ func TestQuestionRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
 	for _, query := range []string{
-		"page=0", "pageSize=101", "page=abc", "sort=", "sort=newset", "sort=updated", "sort=answers", "sort=newest&sort=interest",
+		"page=", "page=0", "page=abc", "page=1&page=2",
+		"pageSize=", "pageSize=0", "pageSize=101", "pageSize=10&pageSize=20",
+		"sort=", "sort=newset", "sort=updated", "sort=answers", "sort=newest&sort=interest",
 	} {
 		apiRequest(t, e, http.MethodGet, "/api/questions?"+query, alice, "", http.StatusBadRequest)
 	}

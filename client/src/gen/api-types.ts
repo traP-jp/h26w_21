@@ -455,7 +455,9 @@ export interface operations {
       query?: {
         /** @description カテゴリ名の大文字小文字を区別して絞り込む。省略または all で全件を対象とする。空文字列や複数指定は不正。 */
         category?: components["schemas"]["QuestionCategory"] | "all";
+        /** @description 1 以上の整数。空文字、不正な値、複数指定は 400 になる。 */
         page?: components["schemas"]["PageNumber"];
+        /** @description 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。 */
         pageSize?: components["schemas"]["PageSize"];
         /** @description newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。 */
         sort?: "newest" | "interest";
