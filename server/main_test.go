@@ -34,7 +34,7 @@ func TestAssetsMiddleware(t *testing.T) {
 		{"/", http.StatusOK, "INDEX"},
 		{"/questions/1", http.StatusOK, "INDEX"},
 		// 無い /assets/ のファイルは index.html に置き換わらない。
-		{"/assets/old.js", http.StatusNotFound, ""},
+		{"/assets/wont-exist.js", http.StatusNotFound, ""},
 		// API の 404 は index.html に置き換わらない。
 		{"/api/questions/999", http.StatusNotFound, ""},
 		{"/api/unknown", http.StatusNotFound, ""},
