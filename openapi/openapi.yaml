@@ -176,8 +176,9 @@ paths:
       operationId: updateQuestionStatus
       summary: 質問を閉じる、または再開する
       description: |
-        質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
-        現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+        質問者または管理者が質問を closed にできる。open にできるのは管理者に限る。
+        閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+        権限のある利用者が現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -188,7 +189,7 @@ paths:
               $ref: '#/components/schemas/UpdateQuestionStatusRequest'
       responses:
         '200':
-          $ref: '#/components/responses/UpdatedQuestion'
+          $ref: '#/components/responses/UpdatedQuestionStatus'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -353,6 +354,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Question'
+    UpdatedQuestionStatus:
+      description: 保存した質問と保存後の実行者の操作権限
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QuestionStatusUpdate'
     UpdatedQuestionInterest:
       description: 操作後の「気になる」の状態と人数
       content:
@@ -536,6 +543,14 @@ components:
                 $ref: '#/components/schemas/AnswerDetail'
             permissions:
               $ref: '#/components/schemas/QuestionPermissions'
+    QuestionStatusUpdate:
+      allOf:
+        - $ref: '#/components/schemas/Question'
+        - type: object
+          required: [permissions]
+          properties:
+            permissions:
+              $ref: '#/components/schemas/QuestionPermissions'
     QuestionPermissions:
       type: object
       required: [canEdit, canChangeStatus]
@@ -545,7 +560,7 @@ components:
           description: 閲覧者が質問者本人かどうか。
         canChangeStatus:
           type: boolean
-          description: 閲覧者が質問者本人または管理者かどうか。
+          description: 閲覧者が管理者の場合、または質問者本人が開いている質問を閲覧している場合に true になる。
     QuestionPage:
       type: object
       required: [items, page, pageSize, total]

@@ -90,7 +90,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` | 質問本体の各項目 |
-| `permissions` | 閲覧者の操作権限。`canEdit` は質問者本人かどうか、`canChangeStatus` は質問者本人または管理者かどうかを表す。 |
+| `permissions` | 閲覧者の操作権限。`canEdit` は質問者本人の場合に `true` になる。`canChangeStatus` は管理者の場合、または質問者本人が開いている質問を閲覧している場合に `true` になる。 |
 | `answers` | 回答の全件配列。各要素は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt`、`permissions` を含む。各回答の `permissions` は回答者本人かどうかを表す `canEdit` を持つ。 |
 
 #### 補足
@@ -130,7 +130,7 @@
 
 ### `PATCH /api/questions/{questionId}/status`
 
-質問の状態を `closed` または `open` に変更します。実行できるのは質問者または管理者です。どちらも、誰が閉じた質問でも再開できます。
+質問者と管理者は質問を閉じられます。再開できるのは管理者に限ります。
 
 #### パスパラメータ
 
@@ -142,11 +142,11 @@
 
 | 項目 | 必須 | 内容 |
 | --- | --- | --- |
-| `status` | 必須 | `closed` または `open` |
+| `status` | 必須 | 閉じる場合は `closed`、再開する場合は `open` |
 
 #### レスポンス
 
-成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
+成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount`、`permissions` です。`permissions` は保存後の状態における実行者の操作権限で、質問詳細と同じ形式です。
 
 #### 補足
 
@@ -342,7 +342,7 @@
 | --- | --- |
 | `400 Bad Request` | ID、ページ指定、JSON、または入力値が不正 |
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
-| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者・管理者以外による状態変更が該当する。 |
+| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない |
 | `404 Not Found` | 指定された質問または回答が存在しない |
 | `413 Request Entity Too Large` | リクエストボディが 1 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
