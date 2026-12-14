@@ -18,8 +18,9 @@ func TestQuestionRequestValidation(t *testing.T) {
 		apiRequest(t, e, http.MethodGet, "/api/questions/"+id, alice, "", http.StatusBadRequest)
 	}
 	for _, body := range []string{
-		`{"title":"\u3000","body":"text"}`, `{"title":"質問"}`, `{"title":"質問","body":"text","extra":1}`,
-		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text"}`,
+		`{"title":"\u3000","body":"text","category":"日常"}`, `{"title":"質問","category":"日常"}`,
+		`{"title":"質問","body":"text","category":"日常","extra":1}`,
+		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text","category":"日常"}`,
 	} {
 		apiRequest(t, e, http.MethodPost, "/api/questions", alice, body, http.StatusBadRequest)
 	}
