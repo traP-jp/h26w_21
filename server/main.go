@@ -3,7 +3,7 @@ package main
 import (
 	"log"
 	"os"
-	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -50,9 +50,7 @@ func main() {
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
-		indexPath := filepath.Join(assetsDir, "index.html")
-		e.Static("/", assetsDir)
-		e.File("/*", indexPath)
+		e.Use(assetsMiddleware(assetsDir))
 		log.Printf("serving assets from %s", assetsDir)
 	}
 
@@ -61,6 +59,20 @@ func main() {
 	if err := e.Start(addr); err != nil {
 		log.Fatalf("server exited: %v", err)
 	}
+}
+
+// assetsMiddleware は、ビルド済みの画面を dir から配信するミドルウェアを返す。
+// dir にファイルがあればそれを返し、どのルートにも当たらない GET には index.html を返す（SPA のため）。
+// /api 以下には使わない。使うと API の 404 まで index.html に置き換わってしまう。
+func assetsMiddleware(dir string) echo.MiddlewareFunc {
+	return middleware.StaticWithConfig(middleware.StaticConfig{
+		Root:  dir,
+		HTML5: true,
+		Skipper: func(c echo.Context) bool {
+			p := c.Request().URL.Path
+			return p == "/api" || strings.HasPrefix(p, "/api/")
+		},
+	})
 }
 
 func getenv(key, fallback string) string {

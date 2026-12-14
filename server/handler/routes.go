@@ -35,6 +35,6 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)
 
-	// 未定義の /api/... が、画面配信用の e.File("/*") に拾われて index.html を返さないようにする。
+	// 未定義の /api/... が、画面配信用のフォールバックに拾われて index.html を返さないようにする。
 	api.Any("/*", func(c echo.Context) error { return echo.ErrNotFound })
 }
