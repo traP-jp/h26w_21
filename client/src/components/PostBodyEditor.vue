@@ -4,6 +4,7 @@
       <v-btn
         v-for="tab in tabs"
         :key="tab"
+        class="editor-tab"
         :variant="activeTab === tab ? 'flat' : 'text'"
         height="32"
         min-width="0"
@@ -78,9 +79,8 @@ watch(body, (value) => {
 .editor-tabs {
   display: flex;
   align-items: center;
-  min-height: 41px;
   flex-wrap: wrap;
-  padding-inline: 10px;
+  padding: 4px 10px;
   gap: 4px;
   background: var(--subtle);
   border-bottom: 1px solid var(--border);
@@ -90,13 +90,13 @@ watch(body, (value) => {
   margin-left: auto;
 }
 
-.editor-tabs .v-btn {
+.editor-tab {
   padding-inline: 10px;
   border-radius: 2px;
   color: var(--text-secondary);
 }
 
-.editor-tabs [aria-pressed="true"] {
+.editor-tab[aria-pressed="true"] {
   color: var(--primary);
 }
 

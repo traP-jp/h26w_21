@@ -1,5 +1,10 @@
 <template>
-  <form class="post-form" :class="{ 'is-reply': isReply }" @submit.prevent="emit('submit')">
+  <form
+    class="post-form"
+    :class="{ 'is-reply': isReply, 'is-creating': creating }"
+    novalidate
+    @submit.prevent="emit('submit')"
+  >
     <slot />
 
     <PostField v-slot="{ id }" :label="isReply ? undefined : '本文'" :required="creating">
@@ -70,12 +75,21 @@ const errorId = useId();
   gap: var(--form-gap, 20px);
 }
 
+.is-creating {
+  --category-width: 272px;
+  --editor-height: clamp(140px, 23dvh, 240px);
+  --form-gap: 16px;
+  --editor-font-size: 14px;
+  --editor-line-height: 24px;
+}
+
 .is-reply {
   --form-gap: 12px;
   --editor-height: 140px;
 }
 
 .error-message {
+  margin: 0;
   overflow-wrap: anywhere;
 }
 

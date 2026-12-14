@@ -5,9 +5,7 @@
     :disabled="disabled"
     multiple
     trim-values
-    chips
     closable-chips
-    single-line
     placeholder="タグを追加..."
     @update:model-value="setTags"
   >

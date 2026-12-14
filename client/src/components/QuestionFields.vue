@@ -3,7 +3,6 @@
     <v-text-field
       :id="id"
       :model-value="draft.title"
-      single-line
       :required="creating"
       :disabled="disabled"
       :error-messages="titleError"
@@ -24,7 +23,6 @@
       :placeholder="creating ? 'カテゴリを選択' : undefined"
       :items="QUESTION_CATEGORIES"
       :menu-icon="mdiChevronDown"
-      single-line
       :required="creating"
       :disabled="disabled"
       class="category-select"
