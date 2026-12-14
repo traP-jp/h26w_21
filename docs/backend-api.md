@@ -344,6 +344,7 @@
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
 | `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者・管理者以外による状態変更が該当する。 |
 | `404 Not Found` | 指定された質問または回答が存在しない |
+| `413 Request Entity Too Large` | リクエストボディが 1 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 
 ## ローカル開発での利用
