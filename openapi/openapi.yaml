@@ -528,7 +528,7 @@ components:
           description: 閲覧者が質問者本人または管理者かどうか。
     QuestionPage:
       type: object
-      required: [items, page, pageSize, totalCount]
+      required: [items, page, pageSize, total]
       properties:
         items:
           type: array
@@ -538,7 +538,7 @@ components:
           $ref: '#/components/schemas/PageNumber'
         pageSize:
           $ref: '#/components/schemas/PageSize'
-        totalCount:
+        total:
           type: integer
           format: int32
           minimum: 0

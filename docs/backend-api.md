@@ -43,7 +43,7 @@
 | `items` | 質問の配列。各要素は `id`、`title`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含む。 |
 | `page` | ページ番号 |
 | `pageSize` | 1 ページの件数 |
-| `totalCount` | 絞り込み後、ページ分割前の質問の総件数 |
+| `total` | 絞り込み後、ページ分割前の質問の総件数 |
 
 #### 補足
 

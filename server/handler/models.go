@@ -48,10 +48,10 @@ type QuestionPermissions struct {
 }
 
 type QuestionPage struct {
-	Items      []QuestionListItem `json:"items"`
-	Page       int32              `json:"page"`
-	PageSize   int32              `json:"pageSize"`
-	TotalCount int32              `json:"totalCount"`
+	Items    []QuestionListItem `json:"items"`
+	Page     int32              `json:"page"`
+	PageSize int32              `json:"pageSize"`
+	Total    int32              `json:"total"`
 }
 
 type QuestionInterest struct {

@@ -66,7 +66,7 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 				}
 				ids = append(ids, item.ID)
 			}
-			if page.Items == nil || page.TotalCount != test.count || !slices.Equal(ids, test.ids) {
+			if page.Items == nil || page.Total != test.count || !slices.Equal(ids, test.ids) {
 				t.Fatalf("page %q = %s, want total %d and IDs %v", test.query, response.Body, test.count, test.ids)
 			}
 		}

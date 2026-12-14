@@ -285,7 +285,7 @@ export interface components {
        * Format: int32
        * @description 絞り込み後、ページ分割前の質問数。
        */
-      totalCount: number;
+      total: number;
     };
     /** @description 閲覧者自身がこの質問に「気になる」を付けているかどうか。 */
     Interested: boolean;
