@@ -1,10 +1,13 @@
-import { computed, ref } from "vue";
+import { computed, inject, ref, type InjectionKey, type Ref } from "vue";
 
 import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "../lib/post";
 
+export const postSavingKey: InjectionKey<Ref<boolean>> = Symbol("postSaving");
+
 export function usePostEditor(canSubmit: () => boolean, initialBody?: string) {
   const body = ref(initialBody ?? "");
-  const saving = ref(false);
+  // ダイアログ内では閉じる操作と同じ状態を参照し、回答投稿では独立して管理する。
+  const saving = inject(postSavingKey, () => ref(false), true);
   const error = ref("");
   const bodyError = computed(() => {
     if (postTextLength(body.value) > MAX_BODY_LENGTH)

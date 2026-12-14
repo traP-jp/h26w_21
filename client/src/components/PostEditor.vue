@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
 import { usePostEditor } from "../composables/usePostEditor";
 import { createAnswer, updateAnswer, updateQuestion } from "../lib/api";
@@ -35,7 +35,7 @@ const props = defineProps<
     | { post?: never; questionId: number }
   )
 >();
-const emit = defineEmits<{ cancel: []; saving: [value: boolean]; saved: [post: SavedPost] }>();
+const emit = defineEmits<{ cancel: []; saved: [post: SavedPost] }>();
 
 // 詳細の再取得があっても、変更の比較には編集開始時の値を使う。
 const { post, questionId } = props;
@@ -47,7 +47,6 @@ const initial = {
 };
 const initialBody = post?.body;
 const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody);
-watch(saving, (value) => emit("saving", value));
 
 const draft = ref<QuestionDraft>({ ...initial });
 const titleError = computed(() => (question ? questionTitleError(draft.value.title) : ""));

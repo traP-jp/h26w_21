@@ -1,9 +1,16 @@
 <template>
-  <v-dialog v-model="open" :aria-label="title" :persistent="saving">
+  <v-dialog
+    v-model="open"
+    :aria-label="title"
+    :persistent="locked"
+    :close-on-back="locked || closeOnBack"
+    scrim="#101828"
+    :opacity="0.45"
+  >
     <template v-if="$slots.activator" #activator="{ props }">
       <slot name="activator" :props="props" />
     </template>
-    <v-card border class="post-dialog-card">
+    <v-card :key="session" border class="post-dialog-card">
       <div class="dialog-header">
         <h2 class="dialog-title">{{ title }}</h2>
         <v-btn
@@ -12,7 +19,7 @@
           size="28"
           rounded="sm"
           aria-label="閉じる"
-          :disabled="saving"
+          :disabled="locked"
           class="close-button"
           @click="open = false"
         >
@@ -27,18 +34,32 @@
 
 <script setup lang="ts">
 import { mdiClose } from "@mdi/js";
+import { computed, provide, ref, watch } from "vue";
+
+import { postSavingKey } from "../composables/usePostEditor";
 
 const open = defineModel<boolean>({ required: true });
-defineProps<{ title: string; saving: boolean }>();
+const props = withDefaults(
+  defineProps<{ title: string; busy?: boolean; closeOnBack?: boolean }>(),
+  {
+    closeOnBack: true,
+  },
+);
+const saving = ref(false);
+provide(postSavingKey, saving);
+const locked = computed(() => saving.value || props.busy);
+
+// 閉じるアニメーション中は内容を残し、途中で開き直した場合もフォームを新しくする。
+const session = ref(0);
+watch(open, (value) => {
+  if (value) session.value++;
+});
 </script>
 
 <style scoped>
 .post-dialog-card {
   gap: 20px;
   padding: 24px;
-  box-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.13),
-    0 3px 8px rgba(15, 23, 42, 0.07);
 }
 
 .dialog-header {
