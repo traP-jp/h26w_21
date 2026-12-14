@@ -69,7 +69,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	me := currentMember(c)
 	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
-		if err := tx.GetContext(ctx, &result.TotalCount, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
+		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
 		}
 		var rows []questionRow
