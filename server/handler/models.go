@@ -41,6 +41,11 @@ type QuestionDetail struct {
 	Permissions QuestionPermissions `json:"permissions"`
 }
 
+type QuestionStatusUpdate struct {
+	Question
+	Permissions QuestionPermissions `json:"permissions"`
+}
+
 type QuestionPermissions struct {
 	CanEdit         bool `json:"canEdit"`
 	CanChangeStatus bool `json:"canChangeStatus"`

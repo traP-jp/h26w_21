@@ -28,7 +28,17 @@ func TestQuestionRequestValidation(t *testing.T) {
 	} {
 		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
 	}
-	apiRequest(t, e, http.MethodPatch, "/api/questions/1/status", alice, `{"status":"invalid"}`, http.StatusBadRequest)
+}
+
+func TestQuestionStatusRequests(t *testing.T) {
+	t.Parallel()
+	e := testRouter(nil)
+	const path = "/api/questions/1/status"
+	apiRequest(t, e, http.MethodPatch, "/api/questions/0/status", admin, `{"status":"closed"}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPatch, path, "", `{"status":"closed"}`, http.StatusUnauthorized)
+	for _, body := range []string{"", `{}`, `{"status":null}`, `{"status":"invalid"}`} {
+		apiRequest(t, e, http.MethodPatch, path, admin, body, http.StatusBadRequest)
+	}
 }
 
 func TestAnswerRequestValidation(t *testing.T) {

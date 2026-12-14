@@ -136,14 +136,10 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 		return err
 	}
 
-	isAuthor := me.traqID == question.AuthorID
 	detail := QuestionDetail{
-		Question: question.question(),
-		Answers:  []AnswerDetail{},
-		Permissions: QuestionPermissions{
-			CanEdit:         isAuthor,
-			CanChangeStatus: isAuthor || me.isAdmin,
-		},
+		Question:    question.question(),
+		Answers:     []AnswerDetail{},
+		Permissions: question.permissions(me),
 	}
 	for _, answer := range answers {
 		detail.Answers = append(detail.Answers, AnswerDetail{
@@ -152,6 +148,21 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 		})
 	}
 	return c.JSON(http.StatusOK, detail)
+}
+
+func (q questionRow) permissions(me member) QuestionPermissions {
+	nextStatus := statusOpen
+	if q.Status == statusOpen {
+		nextStatus = statusClosed
+	}
+	return QuestionPermissions{
+		CanEdit:         q.AuthorID == me.traqID,
+		CanChangeStatus: q.canSetStatus(me, nextStatus),
+	}
+}
+
+func (q questionRow) canSetStatus(me member, status string) bool {
+	return me.isAdmin || (status == statusClosed && q.AuthorID == me.traqID)
 }
 
 type updateQuestionRequest struct {
@@ -183,21 +194,30 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		}
 	}
 
-	return h.changeQuestion(c, id, false, func(q *questionRow) {
+	me := currentMember(c)
+	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
+		if q.AuthorID != me.traqID {
+			return false
+		}
 		if req.Title != nil {
 			q.Title = *req.Title
 		}
 		if req.Body != nil {
 			q.Body = *req.Body
 		}
+		return true
 	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, saved.question())
 }
 
 type updateQuestionStatusRequest struct {
 	Status *string `json:"status"`
 }
 
-// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者または管理者が、質問を閉じる・再開する。
+// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者と管理者が質問を閉じられ、管理者が再開できる。
 func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
 	id, err := pathID(c, "questionId")
 	if err != nil {
@@ -211,15 +231,28 @@ func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
 		return badRequest("status must be open or closed")
 	}
 
-	return h.changeQuestion(c, id, true, func(q *questionRow) {
-		q.Status = *req.Status
+	me := currentMember(c)
+	status := *req.Status
+	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
+		if !q.canSetStatus(me, status) {
+			return false
+		}
+		q.Status = status
+		return true
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, QuestionStatusUpdate{
+		Question:    saved.question(),
+		Permissions: saved.permissions(me),
 	})
 }
 
-// changeQuestion は質問を行ロックして読み、change で書き換え、変化があれば保存して 200 で返す。
-// 投稿者本人でなければ 403 を返す。allowAdmin が true なら管理者も変更できる。
+// changeQuestion は質問を行ロックして読み、change が許可した変更を保存する。
+// change が false を返した場合は 403 を返す。
 // 値が変わらなかったときは updated_at を更新しない。
-func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, change func(q *questionRow)) error {
+func (h *Handler) changeQuestion(c echo.Context, id int32, change func(q *questionRow) bool) (questionRow, error) {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved questionRow
@@ -230,12 +263,10 @@ func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, chan
 		if err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
-		if me.traqID != current.AuthorID && !(allowAdmin && me.isAdmin) {
+		next := current
+		if !change(&next) {
 			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
 		}
-
-		next := current
-		change(&next)
 		if next != current {
 			_, err := tx.ExecContext(ctx, `
 				UPDATE qa_questions SET title = ?, body = ?, status = ?, updated_at = UTC_TIMESTAMP(6)
@@ -247,8 +278,5 @@ func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, chan
 		saved, err = readQuestion(ctx, tx, id, me.traqID)
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	return c.JSON(http.StatusOK, saved.question())
+	return saved, err
 }

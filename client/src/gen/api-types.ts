@@ -95,8 +95,9 @@ export interface paths {
     head?: never;
     /**
      * 質問を閉じる、または再開する
-     * @description 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
-     *     現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+     * @description 質問者または管理者が質問を closed にできる。open にできるのは管理者に限る。
+     *     閉じた質問も閲覧、新規回答、本人による編集を続けられる。
+     *     権限のある利用者が現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
      */
     patch: operations["updateQuestionStatus"];
     trace?: never;
@@ -254,10 +255,13 @@ export interface components {
       answers: components["schemas"]["AnswerDetail"][];
       permissions: components["schemas"]["QuestionPermissions"];
     };
+    QuestionStatusUpdate: components["schemas"]["Question"] & {
+      permissions: components["schemas"]["QuestionPermissions"];
+    };
     QuestionPermissions: {
       /** @description 閲覧者が質問者本人かどうか。 */
       canEdit: boolean;
-      /** @description 閲覧者が質問者本人または管理者かどうか。 */
+      /** @description 閲覧者が管理者の場合、または質問者本人が開いている質問を閲覧している場合に true になる。 */
       canChangeStatus: boolean;
     };
     QuestionPage: {
@@ -318,6 +322,15 @@ export interface components {
       };
       content: {
         "application/json": components["schemas"]["Question"];
+      };
+    };
+    /** @description 保存した質問と保存後の実行者の操作権限 */
+    UpdatedQuestionStatus: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["QuestionStatusUpdate"];
       };
     };
     /** @description 操作後の「気になる」の状態と人数 */
@@ -542,7 +555,7 @@ export interface operations {
       };
     };
     responses: {
-      200: components["responses"]["UpdatedQuestion"];
+      200: components["responses"]["UpdatedQuestionStatus"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
