@@ -28,7 +28,7 @@ const invalid = () =>
   HttpResponse.json({ message: "入力内容を確認してください。" }, { status: 400 });
 
 function questionData(record: MockQuestionRecord): SavedQuestion {
-  const { id, title, author, body, createdAt, updatedAt, status, category } = record;
+  const { id, title, author, body, createdAt, updatedAt, status, category, tags } = record;
   return {
     id,
     title,
@@ -38,7 +38,7 @@ function questionData(record: MockQuestionRecord): SavedQuestion {
     updatedAt,
     status,
     category,
-    tags: record.tags,
+    tags,
   };
 }
 
