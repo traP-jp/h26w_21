@@ -68,6 +68,19 @@ export const QUESTION_CATEGORY_FILTERS: ReadonlyArray<{
   })),
 ];
 
+export function sameTags(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((tag, i) => tag === b[i]);
+}
+
+export function updateTags(current: readonly string[], values: readonly string[]) {
+  const next = new Set(
+    values.map((value) => value.trim().replace(/^#+/, "").trim()).filter(Boolean),
+  );
+  // VCombobox は既存のタグを再入力すると末尾に移すため、残すタグは元の順序を保つ。
+  const retained = current.filter((tag) => next.delete(tag));
+  return [...retained, ...next];
+}
+
 export function isQuestionTab(value: unknown): value is QuestionTab {
   return QUESTION_TABS.some((tab) => tab.value === value);
 }

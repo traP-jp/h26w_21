@@ -1,5 +1,6 @@
 import type {
   GetQuestionsParams,
+  NewQuestion,
   QuestionChanges,
   QuestionDetail,
   QuestionInterestResponse,
@@ -62,6 +63,10 @@ export function setQuestionInterest(questionId: number, interested: boolean) {
 
 export function getQuestionDetail(id: number, signal: AbortSignal) {
   return request<QuestionDetail>(`/api/questions/${id}`, { signal });
+}
+
+export function createQuestion(data: NewQuestion) {
+  return savePost<SavedQuestion>("/api/questions", "POST", data);
 }
 
 export function updateQuestion(id: number, changes: QuestionChanges) {
