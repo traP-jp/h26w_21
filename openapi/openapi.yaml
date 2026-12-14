@@ -46,9 +46,10 @@ paths:
   /api/questions:
     get:
       operationId: listQuestions
-      summary: 新着質問一覧を取得する
+      summary: 質問一覧を取得する
       description: |
-        開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+        開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+        気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
         最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
       parameters:
         - name: page
@@ -59,6 +60,13 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/PageSize'
+        - name: sort
+          in: query
+          description: newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。
+          schema:
+            type: string
+            enum: [newest, interest]
+            default: newest
       responses:
         '200':
           description: 質問一覧とページ情報
@@ -174,6 +182,67 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/interest:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+    post:
+      operationId: addQuestionInterest
+      summary: 質問に「気になる」を付ける
+      description: 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionInterest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: removeQuestionInterest
+      summary: 質問の「気になる」を外す
+      description: 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionInterest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/interested-members:
+    get:
+      operationId: listInterestedMembers
+      summary: 質問に「気になる」を付けている部員を取得する
+      description: 認証済みの部員なら誰でも取得できる。traQ ID の昇順で全員を返す。付けている部員がいない場合、items は空の配列になる。
+      parameters:
+        - $ref: '#/components/parameters/QuestionId'
+      responses:
+        '200':
+          description: 「気になる」を付けている部員の一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterestedMembers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/answers:
     post:
       operationId: createAnswer
@@ -261,6 +330,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Question'
+    UpdatedQuestionInterest:
+      description: 操作後の「気になる」の状態と人数
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QuestionInterest'
     BadRequest:
       description: ID、ページ指定、JSON、または入力値が不正
       content:
@@ -384,7 +459,7 @@ components:
           $ref: '#/components/schemas/PostBody'
     QuestionListItem:
       type: object
-      required: [id, title, status, author, createdAt, updatedAt]
+      required: [id, title, status, author, createdAt, updatedAt, interested, interestCount]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
@@ -398,6 +473,10 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         updatedAt:
           $ref: '#/components/schemas/UtcTimestamp'
+        interested:
+          $ref: '#/components/schemas/Interested'
+        interestCount:
+          $ref: '#/components/schemas/InterestCount'
     Question:
       allOf:
         - $ref: '#/components/schemas/QuestionListItem'
@@ -444,6 +523,32 @@ components:
           type: integer
           format: int32
           minimum: 0
+    Interested:
+      type: boolean
+      description: 閲覧者自身がこの質問に「気になる」を付けているかどうか。
+    InterestCount:
+      type: integer
+      format: int32
+      minimum: 0
+      description: この質問に「気になる」を付けている部員の人数。
+    QuestionInterest:
+      type: object
+      required: [id, interested, interestCount]
+      properties:
+        id:
+          $ref: '#/components/schemas/PostId'
+        interested:
+          $ref: '#/components/schemas/Interested'
+        interestCount:
+          $ref: '#/components/schemas/InterestCount'
+    InterestedMembers:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberProfile'
     Answer:
       type: object
       required: [id, questionId, body, author, createdAt, updatedAt]

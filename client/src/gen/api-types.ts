@@ -36,8 +36,9 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * 新着質問一覧を取得する
-     * @description 開いている質問と閉じた質問を、作成日時と質問 ID の降順で返す。
+     * 質問一覧を取得する
+     * @description 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+     *     気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
     get: operations["listQuestions"];
@@ -98,6 +99,52 @@ export interface paths {
      *     現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
      */
     patch: operations["updateQuestionStatus"];
+    trace?: never;
+  };
+  "/api/questions/{questionId}/interest": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 質問に「気になる」を付ける
+     * @description 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+     */
+    post: operations["addQuestionInterest"];
+    /**
+     * 質問の「気になる」を外す
+     * @description 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+     */
+    delete: operations["removeQuestionInterest"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/questions/{questionId}/interested-members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 質問に「気になる」を付けている部員を取得する
+     * @description 認証済みの部員なら誰でも取得できる。traQ ID の昇順で全員を返す。付けている部員がいない場合、items は空の配列になる。
+     */
+    get: operations["listInterestedMembers"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/questions/{questionId}/answers": {
@@ -197,6 +244,8 @@ export interface components {
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
+      interested: components["schemas"]["Interested"];
+      interestCount: components["schemas"]["InterestCount"];
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
@@ -217,6 +266,21 @@ export interface components {
       pageSize: components["schemas"]["PageSize"];
       /** Format: int32 */
       totalCount: number;
+    };
+    /** @description 閲覧者自身がこの質問に「気になる」を付けているかどうか。 */
+    Interested: boolean;
+    /**
+     * Format: int32
+     * @description この質問に「気になる」を付けている部員の人数。
+     */
+    InterestCount: number;
+    QuestionInterest: {
+      id: components["schemas"]["PostId"];
+      interested: components["schemas"]["Interested"];
+      interestCount: components["schemas"]["InterestCount"];
+    };
+    InterestedMembers: {
+      items: components["schemas"]["MemberProfile"][];
     };
     Answer: {
       id: components["schemas"]["PostId"];
@@ -254,6 +318,15 @@ export interface components {
       };
       content: {
         "application/json": components["schemas"]["Question"];
+      };
+    };
+    /** @description 操作後の「気になる」の状態と人数 */
+    UpdatedQuestionInterest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["QuestionInterest"];
       };
     };
     /** @description ID、ページ指定、JSON、または入力値が不正 */
@@ -352,6 +425,8 @@ export interface operations {
       query?: {
         page?: components["schemas"]["PageNumber"];
         pageSize?: components["schemas"]["PageSize"];
+        /** @description newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。 */
+        sort?: "newest" | "interest";
       };
       header?: never;
       path?: never;
@@ -468,6 +543,71 @@ export interface operations {
     };
     responses: {
       200: components["responses"]["UpdatedQuestion"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addQuestionInterest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionInterest"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  removeQuestionInterest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionInterest"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listInterestedMembers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 「気になる」を付けている部員の一覧 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InterestedMembers"];
+        };
+      };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];

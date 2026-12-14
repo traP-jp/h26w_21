@@ -15,17 +15,20 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
   http://127.0.0.1:8080/api/questions
 ```
 
-`POST` と `PATCH` では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。レスポンスは JSON で、表に示すオブジェクトが最上位に入ります。詳細な型と制約は OpenAPI 定義で確認できます。[OpenAPI 定義](../openapi/openapi.yaml)
+表の入力欄に JSON の項目がある操作では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。レスポンスは JSON で、表に示すオブジェクトが最上位に入ります。詳細な型と制約は OpenAPI 定義で確認できます。[OpenAPI 定義](../openapi/openapi.yaml)
 
 ## エンドポイント
 
 | メソッド | パス | 操作 | 入力 | 成功時の応答 |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/questions` | 新着質問一覧を取得する | クエリに `page`、`pageSize`（任意） | `200` と質問一覧・ページ情報 |
+| `GET` | `/api/questions` | 質問一覧を取得する | クエリに `page`、`pageSize`、`sort`（任意） | `200` と質問一覧・ページ情報 |
 | `POST` | `/api/questions` | 質問を投稿する | `title`、`body` | `201` と作成した質問 |
 | `GET` | `/api/questions/{questionId}` | 質問詳細と回答を取得する | パスに質問 ID | `200` と質問詳細 |
 | `PATCH` | `/api/questions/{questionId}` | 自分の質問を編集する | `title`、`body` のうち変更する項目 | `200` と保存した質問 |
 | `PATCH` | `/api/questions/{questionId}/status` | 質問を閉じる、または再開する | `status` に `closed` または `open` | `200` と保存した質問 |
+| `POST` | `/api/questions/{questionId}/interest` | 自分の「気になる」を付ける | パスに質問 ID | `200` と `{ id, interested, interestCount }` |
+| `DELETE` | `/api/questions/{questionId}/interest` | 自分の「気になる」を外す | パスに質問 ID | `200` と `{ id, interested, interestCount }` |
+| `GET` | `/api/questions/{questionId}/interested-members` | 「気になる」を付けている部員を取得する | パスに質問 ID | `200` と `{ items }` |
 | `POST` | `/api/questions/{questionId}/answers` | 質問に回答を投稿する | `body` | `201` と作成した回答 |
 | `PATCH` | `/api/answers/{answerId}` | 自分の回答を編集する | `body` | `200` と保存した回答 |
 | `GET` | `/api/me` | 自分のプロフィールを取得する | — | `200` とプロフィール |
@@ -47,9 +50,10 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 ### 一覧と詳細
 
-- 質問一覧は開いている質問と閉じた質問を含み、作成日時が新しい順、同時刻なら質問 ID の降順で返します。`page` は 1 から数え、既定は 1 です。`pageSize` は 1〜100 件で、既定は 20 件です。
+- 質問一覧は開いている質問と閉じた質問を含みます。`sort` に指定できる値は `newest`（新着順）と `interest`（気になる順）です。未指定時は `newest` を使います。空文字、未対応の値、複数指定には `400` を返します。
+- `sort=interest` の場合は「気になる」を付けている人数が多い順に並べてからページを分けます。同数の場合や `sort=newest` の場合は、作成日時が新しい順、同時刻なら質問 ID の降順です。`page` は 1 から数え、既定は 1 です。`pageSize` は 1〜100 件で、既定は 20 件です。
 - 一覧のレスポンスには `items`、`page`、`pageSize`、`totalCount` が入ります。最終ページを超えた場合も `200` を返し、`items` は空の配列、ページ情報と総件数は通常どおり返します。
-- 一覧の各項目は `id`、`title`、`status`、`author`、`createdAt`、`updatedAt` を含みます。作成・更新のレスポンスでは `body` が加わります。質問詳細ではさらに `answers` と `permissions` が加わります。
+- 一覧の各項目は `id`、`title`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含みます。作成・更新のレスポンスでは `body` が加わります。質問詳細ではさらに `answers` と `permissions` が加わります。
 - 詳細の `answers` には回答を全件、作成日時が古い順、同時刻なら回答 ID の昇順で返します。回答がないときは空の配列です。回答の基本項目は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt` です。詳細では各回答に `permissions` も入ります。
 
 ### 操作権限と質問の状態
@@ -57,6 +61,12 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 - 編集できるのは投稿者本人です。質問を閉じる、または再開できるのは、質問者と管理者です。どちらも、誰が閉じた質問でも再開できます。質問詳細では、閲覧者の権限として質問に `permissions.canEdit` と `permissions.canChangeStatus`、各回答に `permissions.canEdit` を返します。サーバーは書き込み時にも権限を確認します。
 - 新しい質問の初期状態は `open` です。閉じた質問も閲覧でき、新規回答や本人による編集ができます。権限のある利用者が現在と同じ状態を指定した場合も `200` を返します。
 - 質問者も自分の質問に回答でき、同じ部員が同じ質問に複数回回答できます。質問・回答は、再送を含め、成功した `POST` ごとに新しく作成されます。
+
+### 気になる
+
+- `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の合計人数です。質問者も付け外しでき、質問が閉じていても操作できます。
+- 付け外しのリクエストはボディなしで送ります。同じ操作を再送しても、「気になる」は部員ごとに一つまでで、`200` と操作後の状態・人数を返します。
+- 「気になる」を付けている部員の一覧は、認証済みの部員なら誰でも取得できます。`items` には `traqId` と現在の `displayName` を traQ ID の昇順で全件返します。付けている部員がいない場合は空の配列です。
 
 ### プロフィールと投稿者
 
@@ -77,7 +87,7 @@ curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
 
 ## 保存と最小版の範囲
 
-質問・回答のスキーマは `server/schema/schema.sql` で管理し（[DB スキーマの変更](migration.md)）、サーバーの再起動後も既存データを読み返せます。質問と回答の ID は MySQL の `INT` で連番を採番します。この範囲の整数は JavaScript で正確に扱えます。[MySQL の整数型](https://dev.mysql.com/doc/refman/8.4/en/integer-types.html) · [JavaScript の安全な整数](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER)
+質問・回答・「気になる」のスキーマは `server/schema/schema.sql` で管理し（[DB スキーマの変更](migration.md)）、サーバーの再起動後も既存データを読み返せます。質問と回答の ID は MySQL の `INT` で連番を採番します。この範囲の整数は JavaScript で正確に扱えます。[MySQL の整数型](https://dev.mysql.com/doc/refman/8.4/en/integer-types.html) · [JavaScript の安全な整数](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER)
 
 最小版の完成条件は、開発環境でエンドポイント表の操作が動き、再起動後に質問と回答を読み返せることです。質問の取り下げと投稿の削除は最小版の範囲外です。回答が増えた段階で、質問詳細の回答のページ分割を再検討します。
 

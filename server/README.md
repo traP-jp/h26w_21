@@ -55,6 +55,6 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
   - `auth.go`: `X-Forwarded-User` による部員の識別と管理者の判定
   - `request.go`: リクエストの読み取りと入力チェック
   - `models.go`: レスポンスの型と DB の行からの変換
-  - `profile.go` / `questions.go` / `answers.go`: 各エンドポイントのハンドラー
+  - `profile.go` / `questions.go` / `question_interests.go` / `answers.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

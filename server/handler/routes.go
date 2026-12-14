@@ -28,6 +28,9 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.GET("/questions/:questionId", h.GetQuestion)
 	api.PATCH("/questions/:questionId", h.UpdateQuestion)
 	api.PATCH("/questions/:questionId/status", h.UpdateQuestionStatus)
+	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
+	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
+	api.GET("/questions/:questionId/interested-members", h.ListInterestedMembers)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)

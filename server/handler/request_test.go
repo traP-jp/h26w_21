@@ -10,7 +10,7 @@ func TestQuestionRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
 	for _, query := range []string{
-		"page=0", "pageSize=101", "page=abc",
+		"page=0", "pageSize=101", "page=abc", "sort=", "sort=newset", "sort=updated", "sort=answers", "sort=newest&sort=interest",
 	} {
 		apiRequest(t, e, http.MethodGet, "/api/questions?"+query, alice, "", http.StatusBadRequest)
 	}
@@ -41,4 +41,13 @@ func TestAnswerRequestValidation(t *testing.T) {
 func TestProfileRequestValidation(t *testing.T) {
 	t.Parallel()
 	apiRequest(t, testRouter(nil), http.MethodPatch, "/api/me", alice, `{"displayName":" \t"}`, http.StatusBadRequest)
+}
+
+func TestQuestionInterestRequestValidation(t *testing.T) {
+	t.Parallel()
+	e := testRouter(nil)
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		apiRequest(t, e, method, "/api/questions/0/interest", alice, "", http.StatusBadRequest)
+	}
+	apiRequest(t, e, http.MethodGet, "/api/questions/0/interested-members", alice, "", http.StatusBadRequest)
 }

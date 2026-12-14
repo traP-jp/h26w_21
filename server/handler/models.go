@@ -20,12 +20,14 @@ type MemberProfile struct {
 }
 
 type QuestionListItem struct {
-	ID        int32         `json:"id"`
-	Title     string        `json:"title"`
-	Status    string        `json:"status"`
-	Author    MemberProfile `json:"author"`
-	CreatedAt string        `json:"createdAt"`
-	UpdatedAt string        `json:"updatedAt"`
+	ID            int32         `json:"id"`
+	Title         string        `json:"title"`
+	Status        string        `json:"status"`
+	Author        MemberProfile `json:"author"`
+	CreatedAt     string        `json:"createdAt"`
+	UpdatedAt     string        `json:"updatedAt"`
+	Interested    bool          `json:"interested"`
+	InterestCount int32         `json:"interestCount"`
 }
 
 type Question struct {
@@ -49,6 +51,16 @@ type QuestionPage struct {
 	Page       int32              `json:"page"`
 	PageSize   int32              `json:"pageSize"`
 	TotalCount int32              `json:"totalCount"`
+}
+
+type QuestionInterest struct {
+	ID            int32 `json:"id"`
+	Interested    bool  `json:"interested"`
+	InterestCount int32 `json:"interestCount"`
+}
+
+type InterestedMembers struct {
+	Items []MemberProfile `json:"items"`
 }
 
 type Answer struct {
@@ -84,24 +96,28 @@ func formatTimestamp(t time.Time) string {
 // DB から読んだ行。表示名は qa_profiles に未登録なら traQ ID になる。
 
 type questionRow struct {
-	ID          int32     `db:"id"`
-	AuthorID    string    `db:"author_id"`
-	DisplayName string    `db:"display_name"`
-	Title       string    `db:"title"`
-	Body        string    `db:"body"`
-	Status      string    `db:"status"`
-	CreatedAt   time.Time `db:"created_at"`
-	UpdatedAt   time.Time `db:"updated_at"`
+	ID            int32     `db:"id"`
+	AuthorID      string    `db:"author_id"`
+	DisplayName   string    `db:"display_name"`
+	Title         string    `db:"title"`
+	Body          string    `db:"body"`
+	Status        string    `db:"status"`
+	CreatedAt     time.Time `db:"created_at"`
+	UpdatedAt     time.Time `db:"updated_at"`
+	Interested    bool      `db:"interested"`
+	InterestCount int32     `db:"interest_count"`
 }
 
 func (q questionRow) listItem() QuestionListItem {
 	return QuestionListItem{
-		ID:        q.ID,
-		Title:     q.Title,
-		Status:    q.Status,
-		Author:    MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
-		CreatedAt: formatTimestamp(q.CreatedAt),
-		UpdatedAt: formatTimestamp(q.UpdatedAt),
+		ID:            q.ID,
+		Title:         q.Title,
+		Status:        q.Status,
+		Author:        MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
+		CreatedAt:     formatTimestamp(q.CreatedAt),
+		UpdatedAt:     formatTimestamp(q.UpdatedAt),
+		Interested:    q.Interested,
+		InterestCount: q.InterestCount,
 	}
 }
 
@@ -130,9 +146,12 @@ func (a answerRow) answer() Answer {
 	}
 }
 
-const selectQuestions = `
-	SELECT q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-		q.title, q.body, q.status, q.created_at, q.updated_at
+const questionColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
+		q.title, q.status, q.created_at, q.updated_at,
+		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
+		EXISTS (SELECT 1 FROM qa_question_interests i WHERE i.question_id = q.id AND i.traq_id = ?) AS interested`
+
+const questionsWithProfile = `
 	FROM qa_questions q LEFT JOIN qa_profiles p ON p.traq_id = q.author_id`
 
 const selectAnswers = `
@@ -140,9 +159,9 @@ const selectAnswers = `
 		a.body, a.created_at, a.updated_at
 	FROM qa_answers a LEFT JOIN qa_profiles p ON p.traq_id = a.author_id`
 
-func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32) (questionRow, error) {
+func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32, viewerID string) (questionRow, error) {
 	var row questionRow
-	err := tx.GetContext(ctx, &row, selectQuestions+` WHERE q.id = ?`, id)
+	err := tx.GetContext(ctx, &row, `SELECT `+questionColumns+`, q.body`+questionsWithProfile+` WHERE q.id = ?`, viewerID, id)
 	return row, notFoundIfNoRows(err, "Question not found")
 }
 
