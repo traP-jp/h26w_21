@@ -39,13 +39,13 @@ export interface paths {
      * 質問一覧を取得する
      * @description 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
      *     気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
-     *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
+     *     総件数はカテゴリで絞り込んだ後の件数。最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
     get: operations["listQuestions"];
     put?: never;
     /**
      * 質問を投稿する
-     * @description 成功したリクエストごとに状態が open の新しい質問を作成する。
+     * @description カテゴリを1つ指定する。成功したリクエストごとに状態が open の新しい質問を作成する。
      */
     post: operations["createQuestion"];
     delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
     head?: never;
     /**
      * 自分の質問を編集する
-     * @description 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+     * @description 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。指定した値がすべて現在と同じ場合は更新日時を維持する。
      */
     patch: operations["updateQuestion"];
     trace?: never;
@@ -223,13 +223,29 @@ export interface components {
     };
     /** @enum {string} */
     QuestionStatus: "open" | "closed";
+    /**
+     * @description 質問者が知りたいことに最も近いカテゴリ。大文字小文字を区別する。
+     * @enum {string}
+     */
+    QuestionCategory:
+      | "algorithm"
+      | "SysAd"
+      | "graphics"
+      | "sound"
+      | "CTF"
+      | "game"
+      | "kaggle"
+      | "Univ"
+      | "日常";
     CreateQuestionRequest: {
       title: components["schemas"]["QuestionTitle"];
       body: components["schemas"]["PostBody"];
+      category: components["schemas"]["QuestionCategory"];
     };
     UpdateQuestionRequest: {
       title?: components["schemas"]["QuestionTitle"];
       body?: components["schemas"]["PostBody"];
+      category?: components["schemas"]["QuestionCategory"];
     };
     UpdateQuestionStatusRequest: {
       status: components["schemas"]["QuestionStatus"];
@@ -240,6 +256,7 @@ export interface components {
     QuestionListItem: {
       id: components["schemas"]["PostId"];
       title: components["schemas"]["QuestionTitle"];
+      category: components["schemas"]["QuestionCategory"];
       status: components["schemas"]["QuestionStatus"];
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
@@ -264,8 +281,11 @@ export interface components {
       items: components["schemas"]["QuestionListItem"][];
       page: components["schemas"]["PageNumber"];
       pageSize: components["schemas"]["PageSize"];
-      /** Format: int32 */
-      totalCount: number;
+      /**
+       * Format: int32
+       * @description 絞り込み後、ページ分割前の質問数。
+       */
+      total: number;
     };
     /** @description 閲覧者自身がこの質問に「気になる」を付けているかどうか。 */
     Interested: boolean;
@@ -423,6 +443,8 @@ export interface operations {
   listQuestions: {
     parameters: {
       query?: {
+        /** @description カテゴリ名の大文字小文字を区別して絞り込む。省略または all で全件を対象とする。空文字列や複数指定は不正。 */
+        category?: components["schemas"]["QuestionCategory"] | "all";
         page?: components["schemas"]["PageNumber"];
         pageSize?: components["schemas"]["PageSize"];
         /** @description newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。 */

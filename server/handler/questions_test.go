@@ -13,14 +13,19 @@ import (
 func TestQuestionPaginationWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
-	empty := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions", alice, "", http.StatusOK))
-	if empty.Page != 1 || empty.PageSize != 20 || empty.TotalCount != 0 || empty.Items == nil || len(empty.Items) != 0 {
+	emptyResponse := apiRequest(t, e, http.MethodGet, "/api/questions", alice, "", http.StatusOK)
+	empty := decodeResponse[handler.QuestionPage](t, emptyResponse)
+	if empty.Page != 1 || empty.PageSize != 20 || empty.Total != 0 || empty.Items == nil || len(empty.Items) != 0 {
 		t.Fatalf("initial page = %+v", empty)
 	}
+	fields := decodeResponse[map[string]json.RawMessage](t, emptyResponse)
+	if string(fields["total"]) != "0" || fields["totalCount"] != nil {
+		t.Fatalf("expected only total as the count field, got %s", emptyResponse.Body)
+	}
 
-	postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文"}`)
+	postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"日常"}`)
 	largeBody := strings.Repeat("😀", 20000)
-	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody})
+	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "日常"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,11 +35,11 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 	}
 	apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d/status", latest.ID), bob, `{"status":"closed"}`, http.StatusOK)
 	page := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?pageSize=1", bob, "", http.StatusOK))
-	if page.Page != 1 || page.PageSize != 1 || page.TotalCount != 2 || len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" {
+	if page.Page != 1 || page.PageSize != 1 || page.Total != 2 || len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" {
 		t.Fatalf("newest page = %+v", page)
 	}
 	page = decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?page=3&pageSize=1", bob, "", http.StatusOK))
-	if page.Page != 3 || page.TotalCount != 2 || page.Items == nil || len(page.Items) != 0 {
+	if page.Page != 3 || page.Total != 2 || page.Items == nil || len(page.Items) != 0 {
 		t.Fatalf("out-of-range page = %+v", page)
 	}
 }
@@ -44,7 +49,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	e := testRouter(db)
 	apiRequest(t, e, http.MethodGet, "/api/questions/2147483647", alice, "", http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"日常"}`)
 	if question.ID <= 0 || question.Status != "open" || question.CreatedAt != question.UpdatedAt || question.Body != "# Markdown\n" {
 		t.Fatalf("created question = %+v", question)
 	}
