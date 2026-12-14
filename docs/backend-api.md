@@ -1,155 +1,136 @@
 # traP 知恵袋 バックエンド API
 
-フロントエンドから呼び出す `/api` エンドポイントの仕様です。詳細な型定義と制約は [OpenAPI 定義](../openapi/openapi.yaml) を参照してください。
+[OpenAPI 0.2.0](../openapi/openapi.yaml) は Phase 1 で定めた移行先の仕様です。型は `pnpm --dir client run codegen` で生成します。
+
+## 現行実装からの移行
+
+**現在の Go サーバーと MSW はまだこの仕様に対応していません。** 生成型だけを切り替えても、新しい操作や権限は有効になりません。
+
+| 対象 | 現行実装 | 移行先 |
+| --- | --- | --- |
+| 質問の作成・編集 | サーバーはタイトルと本文のみ受け付ける。MSW は質問作成に未対応で、編集時はタイトル・本文・カテゴリ名を受け付ける | カテゴリは ID で指定。作成後のタグ編集は専用の `PUT` に分離 |
+| 質問一覧 | サーバーの総件数は `totalCount`、MSW は `total`。検索条件や件数の定義も異なる | `totalCount` に統一し、カテゴリとタグの検索、回答数と未回答数に対応 |
+| クローズ | `PATCH /api/questions/{questionId}/status` は質問者と管理者が再開にも利用できる | `POST /api/questions/{questionId}/close` に置換。`canChangeStatus` を `canClose` に変更し、旧ルートを廃止 |
+| 「気になる」の公開範囲 | 現行サーバーの `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能 | 公開方針が決まるまで部員一覧を仕様から除外。移行時にサーバー側のルートも見直す |
+| 回答 | サーバーにリアクション、通知は未実装 | ハートとスタンプを追加。質問者に回答を通知する |
+
+## 合意事項と設計上の選択
+
+- **分類と検索**　カテゴリは班名に限定せず、「役員会」は設けません。タグは検索に利用し、全部員が編集できます。今回の設計では新規質問にカテゴリを 1 つ必須とし、既存の未分類の質問は `category: null` で表します。検索はカテゴリ ID と単一タグの完全一致に絞ります。
+- **質問の開閉**　手動で閉じられるのは質問者だけです。自動クローズも行い、どちらの場合も再開できません。今回の設計では状態を `open` と `closed` に限定し、未回答は開閉と独立して回答数で判定します。
+- **リアクション**　質問への「気になる」、質問者から回答へのハート、部員から回答へのスタンプを扱います。今回の設計ではハートとスタンプは付与だけを定義し、再送しても重複しません。
+- **編集と通知**　質問・回答は後から編集できます。編集履歴は残さず、作成日時と更新日時を保持します。質問者への回答通知はサーバーが担い、通知方法に依存する API は設けません。
+
+### 保留事項
+
+- カテゴリ名・件数、サービスの正式名称。
+- 自動クローズの期間と起点、クローズ後の追加投稿・編集・補足の扱い、お礼コメントとクローズ通知。
+- 質問へのスタンプ、回答へのグッド、リアクションした人の公開範囲、ハートとスタンプの解除、スタンプの取得元。
+- 通知方法・設定・購読、カテゴリマスター、レベル、個人指定、類似質問、追加のステータスや検索・並べ替え条件。MSW 独自のタブ、キーワード検索、最終更新順、回答数順も今回の対象外です。
 
 ## エンドポイント一覧
 
 | メソッド | パス | 概要 | 成功時 |
 | --- | --- | --- | --- |
-| `GET` | [`/api/questions`](#get-apiquestions) | 質問一覧を取得する | `200` |
+| `GET` | [`/api/categories`](#get-apicategories) | カテゴリ一覧を取得する | `200` |
+| `GET` | [`/api/tags`](#get-apitags) | 使用中のタグを取得する | `200` |
+| `GET` | [`/api/questions`](#get-apiquestions) | 質問を検索する | `200` |
 | `POST` | [`/api/questions`](#post-apiquestions) | 質問を投稿する | `201` |
 | `GET` | [`/api/questions/{questionId}`](#get-apiquestionsquestionid) | 質問詳細と回答を取得する | `200` |
 | `PATCH` | [`/api/questions/{questionId}`](#patch-apiquestionsquestionid) | 自分の質問を編集する | `200` |
-| `PATCH` | [`/api/questions/{questionId}/status`](#patch-apiquestionsquestionidstatus) | 質問を閉じる、または再開する | `200` |
+| `PUT` | [`/api/questions/{questionId}/tags`](#put-apiquestionsquestionidtags) | 質問のタグを置き換える | `200` |
+| `POST` | [`/api/questions/{questionId}/close`](#post-apiquestionsquestionidclose) | 自分の質問を閉じる | `200` |
 | `POST` | [`/api/questions/{questionId}/interest`](#post-apiquestionsquestionidinterest) | 自分の「気になる」を付ける | `200` |
 | `DELETE` | [`/api/questions/{questionId}/interest`](#delete-apiquestionsquestionidinterest) | 自分の「気になる」を外す | `200` |
-| `GET` | [`/api/questions/{questionId}/interested-members`](#get-apiquestionsquestionidinterested-members) | 「気になる」を付けている部員を取得する | `200` |
 | `POST` | [`/api/questions/{questionId}/answers`](#post-apiquestionsquestionidanswers) | 質問に回答を投稿する | `201` |
 | `PATCH` | [`/api/answers/{answerId}`](#patch-apianswersanswerid) | 自分の回答を編集する | `200` |
+| `POST` | [`/api/answers/{answerId}/heart`](#post-apianswersansweridheart) | 質問者が回答にハートを付ける | `200` |
+| `POST` | [`/api/answers/{answerId}/stamps/{stampId}`](#post-apianswersansweridstampsstampid) | 回答にスタンプを付ける | `200` |
 | `GET` | [`/api/me`](#get-apime) | 自分のプロフィールを取得する | `200` |
 | `PATCH` | [`/api/me`](#patch-apime) | 自分の表示名を変更する | `200` |
 
 ## API リファレンス
 
+### `GET /api/categories`
+
+選択可能なカテゴリを表示順に返します。名称をコードに固定せず、取得した `id` を作成・編集・検索に使用します。以下の名称と ID は例です。
+
+```json
+{"items":[{"id":1,"name":"ゲーム制作"}]}
+```
+
+### `GET /api/tags`
+
+質問に付いているタグを重複なく返します。入力補完用の一覧で、未登録の名前も投稿時や編集時に指定できます。
+
+```json
+{"items":["Vue","TypeScript"]}
+```
+
+タグ名には表示用の先頭の `#`、前後の空白、改行を含めません。空文字や同じタグの重複は `400` です。大文字と小文字を区別します。
+
 ### `GET /api/questions`
 
-質問一覧をページ単位で取得します。開いている質問と閉じた質問の両方を含みます。
+開いている質問と閉じた質問を検索します。各パラメータは任意で、同じパラメータの複数指定や不正な値は `400` です。
 
-#### クエリパラメータ
+| パラメータ | 既定値 | 内容 |
+| --- | --- | --- |
+| `categoryId` | 指定なし | カテゴリ ID が一致する質問 |
+| `tag` | 指定なし | 指定したタグが付いた質問。完全一致 |
+| `page` | `1` | 1 以上の整数 |
+| `pageSize` | `20` | 1 以上 100 以下の整数 |
+| `sort` | `newest` | `newest` は新着順、`interest` は気になる順 |
 
-| 項目 | 必須 | 既定値 | 制約 |
-| --- | --- | --- | --- |
-| `page` | 任意 | `1` | 1 以上の整数 |
-| `pageSize` | 任意 | `20` | 1 以上 100 以下の整数 |
-| `sort` | 任意 | `newest` | `newest` は新着順、`interest` は気になる順。空文字、未対応の値、複数指定は `400 Bad Request`。 |
+例として `GET /api/questions?categoryId=1&tag=Vue&sort=interest` は両方の条件に一致する質問を「気になる」の人数が多い順に並べてからページに分けます。同数の場合と新着順では作成日時、質問 ID の順に降順で並べます。
 
-#### レスポンス
-
-成功時は `200 OK` で次の項目を返します。
-
-| 項目 | 内容 |
+| レスポンス | 内容 |
 | --- | --- |
-| `items` | 質問の配列。各要素は `id`、`title`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含み、`body` は含まない。 |
-| `page` | ページ番号 |
-| `pageSize` | 1 ページの件数 |
-| `totalCount` | 質問の総件数 |
+| `items` | `QuestionListItem` の配列。各要素は `id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含む |
+| `page`、`pageSize` | ページ番号と 1 ページの件数 |
+| `totalCount` | 検索条件に一致した質問の総数。ページ分割前に集計 |
+| `unansweredCount` | 全体の未回答件数。検索条件やページにかかわらず、閉じた質問も含めて `answerCount` が 0 の質問を集計 |
 
-#### 補足
-
-- `sort=interest` の場合は「気になる」を付けている人数が多い順に並べてからページを分けます。
-- `sort=interest` で同数の場合や `sort=newest` の場合は、作成日時が新しい順、同時刻なら質問 ID の降順です。
-- 最終ページを超えた場合も `200 OK` を返し、`items` は空配列になります。ページ情報と総件数は通常どおり返します。
+該当なし、または最終ページを超えた場合も `200` で空の `items` とページ情報・件数を返します。
 
 ### `POST /api/questions`
 
-新しい質問を投稿します。初期状態は `open` です。
+`title`、`body`、`categoryId` は必須です。`tags` の省略時は空配列として扱います。カテゴリ一覧にない ID を送ると `400` になります。
 
-#### リクエストボディ
+```json
+{"title":"Vue の型定義について","body":"型を共有する方法を教えてください。","categoryId":1,"tags":["Vue","TypeScript"]}
+```
 
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `title` | 必須 | タイトル。1 文字以上 120 文字以下で、空白のみ不可。 |
-| `body` | 必須 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
-
-#### レスポンス
-
-成功時は `201 Created` で作成した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
-
-#### 補足
-
-- 再送を含め、成功した `POST` ごとに新しい質問を作成します。
-- 投稿時の `createdAt` と `updatedAt` は同じです。
-- 本文は改行と空白をそのまま保存します。
+再送を含め成功するたびに新しい質問を作成し、`201` で `Question` を返します。`Question` は一覧の項目に `body` を加えたものです。初期状態は `open` で、`createdAt` と `updatedAt` は同じです。
 
 ### `GET /api/questions/{questionId}`
 
-質問の詳細と回答一覧、閲覧者の操作権限を取得します。閉じた質問も閲覧できます。
+`Question` に `permissions` と `answers` を加えた詳細を返します。閉じた質問も閲覧できます。回答は作成日時、回答 ID の順に昇順で全件を返し、回答がない場合は空配列です。
 
-#### パスパラメータ
-
-| 項目 | 内容 |
+| 権限 | 意味 |
 | --- | --- |
-| `questionId` | 質問 ID |
+| `permissions.canEdit` | 質問者本人が現在タイトル・本文・カテゴリを編集できる |
+| `permissions.canEditTags` | 現在タグを編集できる。質問者以外の部員も対象 |
+| `permissions.canClose` | 質問者本人かつ `open` |
+| `permissions.canAnswer` | 現在回答を投稿できる |
+| `answers[].permissions.canEdit` | 回答者本人が現在その回答を編集できる |
+| `answers[].permissions.canHeart` | 質問者本人がその回答にハートを付けられる |
+| `answers[].permissions.canStamp` | その回答にスタンプを付けられる |
 
-#### レスポンス
-
-成功時は `200 OK` で次の項目を返します。
-
-| 項目 | 内容 |
-| --- | --- |
-| `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` | 質問本体の各項目 |
-| `permissions` | 閲覧者の操作権限。`canEdit` は質問者本人かどうか、`canChangeStatus` は質問者本人または管理者かどうかを表す。 |
-| `answers` | 回答の全件配列。各要素は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt`、`permissions` を含む。各回答の `permissions` は回答者本人かどうかを表す `canEdit` を持つ。 |
-
-#### 補足
-
-- `answers` は作成日時が古い順、同時刻なら回答 ID の昇順で返します。回答がないときは空配列です。
-- 質問が存在しない場合は `404 Not Found` を返します。
+クローズ後の投稿や編集の可否は未決です。画面は各操作に対応する権限を参照し、サーバーは書き込み時にも権限を検査します。
 
 ### `PATCH /api/questions/{questionId}`
 
-自分の質問のタイトルまたは本文を編集します。閉じた質問も本人が編集できます。実行できるのは投稿者本人のみです。
+質問者本人が `title`、`body`、`categoryId` のうち 1 つ以上を指定します。選択できないカテゴリ、`tags` や `status` の混入は `400` です。指定された項目だけを更新し、保存した `Question` を返します。
 
-#### パスパラメータ
+### `PUT /api/questions/{questionId}/tags`
 
-| 項目 | 内容 |
-| --- | --- |
-| `questionId` | 質問 ID |
+質問者以外の部員もタグを編集できます。`{"tags":["Vue","TypeScript"]}` で全件を置き換え、`{"tags":[]}` ですべて外します。保存した `Question` を返します。同じ配列の再送では更新日時を維持します。
 
-#### リクエストボディ
+### `POST /api/questions/{questionId}/close`
 
-変更する項目を 1 つ以上指定します。
+質問者本人がボディなしで実行し、閉じた `Question` を返します。本人以外は管理者でも `403` です。自動クローズとの競合や再送で既に閉じている場合も、本人には更新日時を維持して `200` を返します。
 
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `title` | 任意 | タイトル。1 文字以上 120 文字以下で、空白のみ不可。 |
-| `body` | 任意 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
-
-#### レスポンス
-
-成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
-
-#### 補足
-
-- 指定した項目だけを更新します。同じ項目を続けて更新した場合は、サーバーが後から保存した値を採用します。
-- タイトルまたは本文が実際に変わったときに `updatedAt` を更新します。
-- 他人の質問を編集しようとした場合は `403 Forbidden` を返します。質問が存在しない場合は `404 Not Found` を返します。
-
-### `PATCH /api/questions/{questionId}/status`
-
-質問の状態を `closed` または `open` に変更します。実行できるのは質問者または管理者です。どちらも、誰が閉じた質問でも再開できます。
-
-#### パスパラメータ
-
-| 項目 | 内容 |
-| --- | --- |
-| `questionId` | 質問 ID |
-
-#### リクエストボディ
-
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `status` | 必須 | `closed` または `open` |
-
-#### レスポンス
-
-成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
-
-#### 補足
-
-- 閉じた質問も閲覧でき、新規回答や本人による編集ができます。
-- 権限のある利用者が現在と同じ状態を指定した場合も `200 OK` を返します。状態が実際に変わったときに `updatedAt` を更新します。
-- 権限がない場合は `403 Forbidden` を返します。質問が存在しない場合は `404 Not Found` を返します。
+サーバーは別途、期限に達した質問を自動で閉じます。手動・自動とも `open` から `closed` への一方向です。再質問するときは元の質問を本文で引用し、新しい質問を投稿します。
 
 ### `POST /api/questions/{questionId}/interest`
 
@@ -203,81 +184,29 @@
 - 付けていない状態で送っても、`200 OK` と操作後の状態および人数を返します。
 - 質問が存在しない場合は `404 Not Found` を返します。
 
-### `GET /api/questions/{questionId}/interested-members`
-
-質問に「気になる」を付けている部員を取得します。認証済みの部員なら誰でも取得できます。
-
-#### パスパラメータ
-
-| 項目 | 内容 |
-| --- | --- |
-| `questionId` | 質問 ID |
-
-#### レスポンス
-
-成功時は `200 OK` で次の項目を返します。
-
-| 項目 | 内容 |
-| --- | --- |
-| `items` | 「気になる」を付けている部員の全件配列。各要素は `traqId` と現在の `displayName` を含む。 |
-
-#### 補足
-
-- `items` は traQ ID の昇順で返します。付けている部員がいない場合は空配列です。
-- 質問が存在しない場合は `404 Not Found` を返します。
-
 ### `POST /api/questions/{questionId}/answers`
 
-質問に回答を投稿します。閉じた質問にも回答できます。
+`body` を指定して投稿します。質問者も回答でき、同じ部員でも成功したリクエストごとに別の回答を作成します。質問者は回答の通知を受け取ります。
 
-#### パスパラメータ
-
-| 項目 | 内容 |
-| --- | --- |
-| `questionId` | 質問 ID |
-
-#### リクエストボディ
-
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `body` | 必須 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
-
-#### レスポンス
-
-成功時は `201 Created` で作成した回答を返します。含まれる項目は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt` です。
-
-#### 補足
-
-- 質問者も自分の質問に回答でき、同じ部員が同じ質問に複数回回答できます。
-- 再送を含め、成功した `POST` ごとに新しい回答を作成します。
-- 投稿時の `createdAt` と `updatedAt` は同じです。
-- 質問が存在しない場合は `404 Not Found` を返します。
+`201` で `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt`、`reactions` を含む `Answer` を返します。最初の `reactions` は `{"hearted":false,"stamps":[]}` です。
 
 ### `PATCH /api/answers/{answerId}`
 
-自分の回答を編集します。閉じた質問の回答も本人が編集できます。実行できるのは投稿者本人のみです。
+回答者本人が `body` を更新し、保存した `Answer` を返します。
 
-#### パスパラメータ
+### `POST /api/answers/{answerId}/heart`
 
-| 項目 | 内容 |
-| --- | --- |
-| `answerId` | 回答 ID |
+質問者だけが自分の質問に付いた回答にハートを付けられます。ボディは不要です。再送しても回答ごとにハートは 1 つです。
 
-#### リクエストボディ
+### `POST /api/answers/{answerId}/stamps/{stampId}`
 
-| 項目 | 必須 | 内容 |
-| --- | --- | --- |
-| `body` | 必須 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
+部員が回答にスタンプを付けます。ボディは不要です。`stampId` は空でない文字列です。同じ部員が同じ回答に同じスタンプを再送しても人数は増えません。
 
-#### レスポンス
+ハートとスタンプのどちらも、操作後の `AnswerReactions` を返します。`hearted` は質問者によるハートの有無、`count` はそのスタンプを付けた人数、`stamped` は閲覧者自身が付けたかどうかを表します。
 
-成功時は `200 OK` で保存した回答を返します。含まれる項目は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt` です。
-
-#### 補足
-
-- 同じ項目を続けて更新した場合は、サーバーが後から保存した値を採用します。
-- 本文が実際に変わったときに `updatedAt` を更新します。
-- 他人の回答を編集しようとした場合は `403 Forbidden` を返します。回答が存在しない場合は `404 Not Found` を返します。
+```json
+{"hearted":true,"stamps":[{"stampId":"thanks","count":2,"stamped":true}]}
+```
 
 ### `GET /api/me`
 
@@ -316,15 +245,16 @@
 
 - リクエストボディがある操作では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。
 - レスポンスは JSON で、各 API に示すオブジェクトが最上位に入ります。
-- 空のオブジェクト、`null`、仕様にない項目を含む書き込み要求は `400 Bad Request` になります。
+- JSON ボディが必要な操作で空オブジェクト、`null`、仕様にない項目を送ると `400 Bad Request` になります。
 - 書き込み時は、質問詳細の `permissions` とは別にサーバーでも権限を確認します。
+- 同じ項目への編集が重なった場合は後から保存した値を採用します。タグは配列全体を 1 項目として扱います。
 
 ### データ形式
 
 | 項目 | 仕様 |
 | --- | --- |
-| ID | 質問と回答の ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
-| 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じで、本文、タイトル、状態が実際に変わったときに `updatedAt` を更新します。 |
+| ID | 質問・回答・カテゴリの ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
+| 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じで、本文、タイトル、カテゴリ、タグ、開閉状態が実際に変わったときに `updatedAt` を更新します。 |
 | 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字です。文字数は Unicode コードポイントで数えます。空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
 | 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の合計人数を表します。 |
@@ -336,9 +266,9 @@
 
 | ステータス | 条件 |
 | --- | --- |
-| `400 Bad Request` | ID、ページ指定、JSON、または入力値が不正 |
+| `400 Bad Request` | ID、検索条件、ページ指定、JSON、または入力値が不正 |
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
-| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者・管理者以外による状態変更が該当する。 |
+| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者以外によるクローズやハートの付与が該当する。 |
 | `404 Not Found` | 指定された質問または回答が存在しない |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 
@@ -357,7 +287,7 @@ Vite の開発用プロキシは `/api` をバックエンドに転送し、次�
 
 ### 直接呼び出す場合
 
-ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。開発環境では `mock-admin` が管理者です。
+ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。現行サーバーでは開発用の `mock-admin` に管理者権限があります。以下は移行前のサーバー用の例で、移行後の質問作成には `categoryId` の指定も必要です。
 
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' \

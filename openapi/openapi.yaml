@@ -1,10 +1,16 @@
 openapi: 3.1.0
 info:
   title: traP 知恵袋 API
-  version: 0.1.0
+  version: 0.2.0
   description: |
+    Phase 1 で定義した移行先の仕様。現行サーバーとの差分は docs/backend-api.md を参照。
     知恵袋のすべての操作は、サーバーが特定した traP 部員として実行する。
     ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
+    質問と回答の編集履歴は保持しない。作成日時と最終更新日時を返す。
+    タイトル・本文・カテゴリ・タグ・開閉状態が実際に変わったときにその投稿の更新日時を更新する。
+    編集が重なった項目は後から保存した値を採用する。タグは配列全体を 1 項目として扱う。
+    クローズ後の投稿や編集の可否は、質問詳細の各 permissions で確認する。
+    サーバーは各操作の実行時に権限を確認する。
 servers:
   - url: http://localhost:8080
 paths:
@@ -43,15 +49,63 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/categories:
+    get:
+      operationId: listCategories
+      summary: 質問に指定できるカテゴリを取得する
+      description: 表示順に返す。名前や件数は固定せず、質問の作成・編集や検索には ID を使う。
+      responses:
+        '200':
+          description: 選択可能なカテゴリの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/tags:
+    get:
+      operationId: listTags
+      summary: 入力補完や検索に使うタグを取得する
+      description: 質問に付いているタグを重複なく返す。一覧にないタグも質問に追加できる。
+      responses:
+        '200':
+          description: 使用中のタグの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/questions:
     get:
       operationId: listQuestions
       summary: 質問一覧を取得する
       description: |
-        開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
+        開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
+        各パラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
+        絞り込み、並べ替え、ページ分割の順に処理する。気になる順では人数の降順に並べる。
         気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
         最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
       parameters:
+        - name: categoryId
+          in: query
+          description: 指定したカテゴリの質問だけを返す。
+          schema:
+            $ref: '#/components/schemas/CategoryId'
+        - name: tag
+          in: query
+          description: 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。
+          schema:
+            $ref: '#/components/schemas/Tag'
         - name: page
           in: query
           schema:
@@ -85,7 +139,7 @@ paths:
     post:
       operationId: createQuestion
       summary: 質問を投稿する
-      description: 成功したリクエストごとに状態が open の新しい質問を作成する。
+      description: 成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
       requestBody:
         required: true
         content:
@@ -134,7 +188,7 @@ paths:
     patch:
       operationId: updateQuestion
       summary: 自分の質問を編集する
-      description: 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+      description: 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
       requestBody:
         required: true
         content:
@@ -154,13 +208,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /api/questions/{questionId}/status:
-    patch:
-      operationId: updateQuestionStatus
-      summary: 質問を閉じる、または再開する
+  /api/questions/{questionId}/tags:
+    put:
+      operationId: replaceQuestionTags
+      summary: 質問のタグを置き換える
       description: |
-        質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
-        現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+        質問者以外の部員も編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
+        同じ配列を再送した場合は更新日時を維持する。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -168,7 +222,30 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateQuestionStatusRequest'
+              $ref: '#/components/schemas/ReplaceQuestionTagsRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/close:
+    post:
+      operationId: closeQuestion
+      summary: 自分の質問を閉じる
+      description: |
+        手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
+        本人が閉じた状態の質問に再度要求した場合も 200 を返し、更新日時は維持する。
+        手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
+      parameters:
+        - $ref: '#/components/parameters/QuestionId'
       responses:
         '200':
           $ref: '#/components/responses/UpdatedQuestion'
@@ -219,35 +296,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /api/questions/{questionId}/interested-members:
-    get:
-      operationId: listInterestedMembers
-      summary: 質問に「気になる」を付けている部員を取得する
-      description: 認証済みの部員なら誰でも取得できる。traQ ID の昇順で全員を返す。付けている部員がいない場合、items は空の配列になる。
-      parameters:
-        - $ref: '#/components/parameters/QuestionId'
-      responses:
-        '200':
-          description: 「気になる」を付けている部員の一覧
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InterestedMembers'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/answers:
     post:
       operationId: createAnswer
       summary: 質問に回答を投稿する
-      description: 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+      description: |
+        質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+        回答の可否は質問詳細の permissions.canAnswer で確認できる。質問者は回答の通知を受け取る。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -303,6 +358,51 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/answers/{answerId}/heart:
+    post:
+      operationId: addAnswerHeart
+      summary: 回答にハートを付ける
+      description: 対象の質問の質問者本人だけが付けられる。再送してもハートは回答ごとに 1 つまで。
+      parameters:
+        - $ref: '#/components/parameters/AnswerId'
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/answers/{answerId}/stamps/{stampId}:
+    post:
+      operationId: addAnswerStamp
+      summary: 回答にスタンプを付ける
+      description: 部員がスタンプを付ける。同じ部員が同じ回答に同じスタンプを再送しても人数は増えない。
+      parameters:
+        - $ref: '#/components/parameters/AnswerId'
+        - name: stampId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StampId'
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
   parameters:
     QuestionId:
@@ -336,8 +436,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/QuestionInterest'
+    UpdatedAnswerReactions:
+      description: 操作後の回答のリアクション
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AnswerReactions'
     BadRequest:
-      description: ID、ページ指定、JSON、または入力値が不正
+      description: ID、検索条件、ページ指定、JSON、または入力値が不正
       content:
         application/json:
           schema:
@@ -422,18 +528,67 @@ components:
       properties:
         displayName:
           $ref: '#/components/schemas/DisplayName'
+    CategoryId:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+      description: 名前が変わっても同じカテゴリを指す ID。書き込み時はカテゴリ一覧にある ID を指定する。
+    Category:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/CategoryId'
+        name:
+          type: string
+          minLength: 1
+          not:
+            const: 役員会
+          description: カテゴリの表示名。班名に限定しない。「役員会」は設けない。
+    CategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    Tag:
+      type: string
+      minLength: 1
+      pattern: '^[^#\s](?:.*\S)?$'
+      not:
+        pattern: '[\r\n\u2028\u2029]'
+      description: '表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。'
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/Tag'
+    TagList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          $ref: '#/components/schemas/Tags'
     QuestionStatus:
       type: string
       enum: [open, closed]
+      description: 初期状態は open。手動または自動で closed に移行し、再開できない。
     CreateQuestionRequest:
       type: object
       additionalProperties: false
-      required: [title, body]
+      required: [title, body, categoryId]
       properties:
         title:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
+        categoryId:
+          $ref: '#/components/schemas/CategoryId'
+        tags:
+          $ref: '#/components/schemas/Tags'
     UpdateQuestionRequest:
       type: object
       additionalProperties: false
@@ -443,13 +598,15 @@ components:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
-    UpdateQuestionStatusRequest:
+        categoryId:
+          $ref: '#/components/schemas/CategoryId'
+    ReplaceQuestionTagsRequest:
       type: object
       additionalProperties: false
-      required: [status]
+      required: [tags]
       properties:
-        status:
-          $ref: '#/components/schemas/QuestionStatus'
+        tags:
+          $ref: '#/components/schemas/Tags'
     WriteAnswerRequest:
       type: object
       additionalProperties: false
@@ -459,7 +616,7 @@ components:
           $ref: '#/components/schemas/PostBody'
     QuestionListItem:
       type: object
-      required: [id, title, status, author, createdAt, updatedAt, interested, interestCount]
+      required: [id, title, status, category, tags, answerCount, author, createdAt, updatedAt, interested, interestCount]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
@@ -467,6 +624,18 @@ components:
           $ref: '#/components/schemas/QuestionTitle'
         status:
           $ref: '#/components/schemas/QuestionStatus'
+        category:
+          description: カテゴリ導入前の未分類の質問では null。
+          oneOf:
+            - $ref: '#/components/schemas/Category'
+            - type: 'null'
+        tags:
+          $ref: '#/components/schemas/Tags'
+        answerCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この質問への回答の総数。0 件なら未回答。
         author:
           $ref: '#/components/schemas/MemberProfile'
         createdAt:
@@ -499,17 +668,23 @@ components:
               $ref: '#/components/schemas/QuestionPermissions'
     QuestionPermissions:
       type: object
-      required: [canEdit, canChangeStatus]
+      required: [canEdit, canEditTags, canClose, canAnswer]
       properties:
         canEdit:
           type: boolean
-          description: 閲覧者が質問者本人かどうか。
-        canChangeStatus:
+          description: 質問者本人が現在タイトル、本文、カテゴリを編集できるか。
+        canEditTags:
           type: boolean
-          description: 閲覧者が質問者本人または管理者かどうか。
+          description: 閲覧者が現在タグを編集できるか。質問者以外の部員も対象。
+        canClose:
+          type: boolean
+          description: 閲覧者が質問者本人で、質問が open のときだけ true。
+        canAnswer:
+          type: boolean
+          description: 閲覧者が現在回答を投稿できるか。
     QuestionPage:
       type: object
-      required: [items, page, pageSize, totalCount]
+      required: [items, page, pageSize, totalCount, unansweredCount]
       properties:
         items:
           type: array
@@ -523,6 +698,12 @@ components:
           type: integer
           format: int32
           minimum: 0
+          description: 検索条件に一致する質問の総件数。ページ分割前に集計する。
+        unansweredCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 検索条件やページにかかわらず、全質問のうち回答が 0 件の質問の数。
     Interested:
       type: boolean
       description: 閲覧者自身がこの質問に「気になる」を付けているかどうか。
@@ -541,18 +722,42 @@ components:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
-    InterestedMembers:
+    StampId:
+      type: string
+      minLength: 1
+      description: スタンプの識別子。クライアントは値の形式に依存しない。
+    AnswerStamp:
       type: object
-      required: [items]
+      required: [stampId, count, stamped]
       properties:
-        items:
+        stampId:
+          $ref: '#/components/schemas/StampId'
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: このスタンプを付けた部員の人数。
+        stamped:
+          type: boolean
+          description: 閲覧者自身がこのスタンプを付けているか。
+    AnswerReactions:
+      type: object
+      required: [hearted, stamps]
+      properties:
+        hearted:
+          type: boolean
+          description: 質問者がハートを付けたか。
+        stamps:
           type: array
+          description: スタンプ ID ごとに集計した結果。まだ付いていない場合は空配列。
           items:
-            $ref: '#/components/schemas/MemberProfile'
+            $ref: '#/components/schemas/AnswerStamp'
     Answer:
       type: object
-      required: [id, questionId, body, author, createdAt, updatedAt]
+      required: [id, questionId, body, author, createdAt, updatedAt, reactions]
       properties:
+        reactions:
+          $ref: '#/components/schemas/AnswerReactions'
         id:
           $ref: '#/components/schemas/PostId'
         questionId:
@@ -575,11 +780,17 @@ components:
               $ref: '#/components/schemas/AnswerPermissions'
     AnswerPermissions:
       type: object
-      required: [canEdit]
+      required: [canEdit, canHeart, canStamp]
       properties:
         canEdit:
           type: boolean
-          description: 閲覧者が回答者本人かどうか。
+          description: 回答者本人が現在本文を編集できるか。
+        canHeart:
+          type: boolean
+          description: 閲覧者がハートを付けられるか。質問者本人に限る。
+        canStamp:
+          type: boolean
+          description: 閲覧者がスタンプを付けられるか。
     ApiError:
       type: object
       required: [message]

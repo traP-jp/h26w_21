@@ -8,7 +8,7 @@ Go + Echo + MySQL のバックエンドです。
 - `X-Forwarded-User` の traQ ID で部員を識別（ヘッダーがなければ 401）
 - testcontainers を使った MySQL の結合テストを実行可能
 
-API の仕様は [知恵袋 API の説明](../docs/backend-api.md) と [OpenAPI 定義](../openapi/openapi.yaml) を参照してください。
+[OpenAPI 定義](../openapi/openapi.yaml) は移行先の仕様です。以下は現行サーバーの手順です。新旧の違いは [現行実装からの移行](../docs/backend-api.md#現行実装からの移行) を参照してください。
 
 ## 開発起動
 
