@@ -76,11 +76,11 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * 質問一覧を取得する
+     * 質問を検索して一覧を取得する
      * @description 開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
      *     各パラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
-     *     絞り込み、並べ替え、ページ分割の順に処理する。気になる順では人数の降順に並べる。
-     *     気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
+     *     絞り込み、並べ替え、ページ分割の順に処理する。
+     *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
     get: operations["listQuestions"];
@@ -362,6 +362,12 @@ export interface components {
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description 質問とその全回答の updatedAt のうち最も新しい日時。質問作成時は createdAt と同じ。
+       *     回答の投稿・編集は質問自体の updatedAt を変更しない。
+       *     「気になる」や回答へのリアクション、内容が変わらない再送は最終活動日時に影響しない。
+       */
+      lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
     };
@@ -393,7 +399,7 @@ export interface components {
       totalCount: number;
       /**
        * Format: int32
-       * @description 検索条件やページにかかわらず、全質問のうち回答が 0 件の質問の数。
+       * @description 検索条件やページにかかわらず、受付中（open）で回答が 0 件の質問の総数。
        */
       unansweredCount: number;
     };
@@ -628,14 +634,31 @@ export interface operations {
   listQuestions: {
     parameters: {
       query?: {
+        /**
+         * @description 前後の空白を除いた文字列が、タイトル・カテゴリ名・質問者の traQ ID のいずれかに
+         *     大文字と小文字を区別せず部分一致する質問を返す。traQ ID は先頭に @ を付けた表記で照合する。
+         *     空文字と空白のみの指定は 400 になる。
+         * @example @alice
+         */
+        keyword?: string;
         /** @description 指定したカテゴリの質問だけを返す。 */
         categoryId?: components["schemas"]["CategoryId"];
         /** @description 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。 */
         tag?: components["schemas"]["Tag"];
+        /** @description open は受付中、closed はクローズ済みの質問を返す。省略時は両方を含む。 */
+        status?: components["schemas"]["QuestionStatus"];
+        /**
+         * @description true は回答が 0 件、false は 1 件以上の質問を返す。省略時は回答数を問わない。
+         *     開閉状態とは独立した条件。未回答タブでは status=open と unanswered=true を併用する。
+         */
+        unanswered?: boolean;
         page?: components["schemas"]["PageNumber"];
         pageSize?: components["schemas"]["PageSize"];
-        /** @description newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。 */
-        sort?: "newest" | "interest";
+        /**
+         * @description newest は作成日時、updated は最終活動日時（lastActivityAt）、
+         *     interest は「気になる」の人数、answers は回答数の降順。省略時は newest。
+         */
+        sort?: "newest" | "updated" | "interest" | "answers";
       };
       header?: never;
       path?: never;
