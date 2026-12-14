@@ -65,10 +65,12 @@ paths:
                 enum: [all]
         - name: page
           in: query
+          description: 1 以上の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageNumber'
         - name: pageSize
           in: query
+          description: 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageSize'
         - name: sort
