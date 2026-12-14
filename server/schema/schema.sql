@@ -12,10 +12,12 @@ CREATE TABLE qa_questions (
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   title VARCHAR(120) NOT NULL,
   body MEDIUMTEXT NOT NULL,
+  category ENUM('algorithm', 'SysAd', 'graphics', 'sound', 'CTF', 'game', 'kaggle', 'Univ', '日常') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   status ENUM('open', 'closed') NOT NULL DEFAULT 'open',
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
-  INDEX qa_questions_created (created_at, id)
+  INDEX qa_questions_created (created_at, id),
+  INDEX qa_questions_category_created (category, created_at, id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE qa_answers (

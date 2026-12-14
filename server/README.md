@@ -1,14 +1,6 @@
 # server
 
-Go + Echo + MySQL のバックエンドです。
-
-## できること
-
-- 知恵袋 API：質問・回答の投稿、閲覧、本人による編集、質問の状態変更、プロフィールの取得・更新
-- `X-Forwarded-User` の traQ ID で部員を識別（ヘッダーがなければ 401）
-- testcontainers を使った MySQL の結合テストを実行可能
-
-API の仕様は [知恵袋 API の説明](../docs/backend-api.md) と [OpenAPI 定義](../openapi/openapi.yaml) を参照してください。
+Go + Echo + MySQL のバックエンドです。API の仕様は [知恵袋 API の説明](../docs/backend-api.md) と [OpenAPI 定義](../openapi/openapi.yaml) を参照してください。
 
 ## 開発起動
 
@@ -23,7 +15,7 @@ API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' http://127.0.0.1:8080/api/me
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"日常"}' \
   http://127.0.0.1:8080/api/questions
 ```
 

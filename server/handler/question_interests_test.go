@@ -18,7 +18,7 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 		for _, method := range []string{http.MethodPost, http.MethodDelete} {
 			apiRequest(t, e, method, "/api/questions/2147483647/interest", alice, "", http.StatusNotFound)
 		}
-		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文"}`)
+		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"日常"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 		closed := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK))
 		counts := make(chan int32, 2)
@@ -61,7 +61,7 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 		apiRequest(t, e, http.MethodGet, "/api/questions/2147483647/interested-members", alice, "", http.StatusNotFound)
-		question := postQuestion(t, e, alice, `{"title":"部員一覧の質問","body":"本文"}`)
+		question := postQuestion(t, e, alice, `{"title":"部員一覧の質問","body":"本文","category":"日常"}`)
 		path := fmt.Sprintf("/api/questions/%d/interested-members", question.ID)
 		const viewer = "mock-carol"
 		empty := decodeResponse[handler.InterestedMembers](t, apiRequest(t, e, http.MethodGet, path, viewer, "", http.StatusOK))
@@ -90,8 +90,8 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 func TestQuestionInterestSortWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
-	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文"}`)
-	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文"}`)
+	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"日常"}`)
+	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"日常"}`)
 	assertInterest(t, e, http.MethodPost, older.ID, alice, 1)
 	assertInterest(t, e, http.MethodPost, older.ID, bob, 2)
 	assertInterest(t, e, http.MethodPost, latest.ID, bob, 1)

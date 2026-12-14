@@ -29,8 +29,9 @@
 
 | 項目 | 必須 | 既定値 | 制約 |
 | --- | --- | --- | --- |
-| `page` | 任意 | `1` | 1 以上の整数 |
-| `pageSize` | 任意 | `20` | 1 以上 100 以下の整数 |
+| `category` | 任意 | `all` | [カテゴリ名](#データ形式)を 1 つ指定して絞り込む。`all` はすべての質問を対象にする。空文字、未対応の値、複数指定は `400 Bad Request`。 |
+| `page` | 任意 | `1` | 1 以上の整数。空文字、未対応の値、複数指定は `400 Bad Request`。 |
+| `pageSize` | 任意 | `20` | 1 以上 100 以下の整数。空文字、未対応の値、複数指定は `400 Bad Request`。 |
 | `sort` | 任意 | `newest` | `newest` は新着順、`interest` は気になる順。空文字、未対応の値、複数指定は `400 Bad Request`。 |
 
 #### レスポンス
@@ -39,10 +40,10 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| `items` | 質問の配列。各要素は `id`、`title`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含み、`body` は含まない。 |
+| `items` | 質問の配列。各要素は `id`、`title`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` を含む。 |
 | `page` | ページ番号 |
 | `pageSize` | 1 ページの件数 |
-| `totalCount` | 質問の総件数 |
+| `total` | 絞り込み後、ページ分割前の質問の総件数 |
 
 #### 補足
 
@@ -60,10 +61,11 @@
 | --- | --- | --- |
 | `title` | 必須 | タイトル。1 文字以上 120 文字以下で、空白のみ不可。 |
 | `body` | 必須 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
+| `category` | 必須 | [カテゴリ名](#データ形式)を 1 つ指定 |
 
 #### レスポンス
 
-成功時は `201 Created` で作成した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
+成功時は `201 Created` で作成した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
 
 #### 補足
 
@@ -87,7 +89,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` | 質問本体の各項目 |
+| `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` | 質問本体の各項目 |
 | `permissions` | 閲覧者の操作権限。`canEdit` は質問者本人かどうか、`canChangeStatus` は質問者本人または管理者かどうかを表す。 |
 | `answers` | 回答の全件配列。各要素は `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt`、`permissions` を含む。各回答の `permissions` は回答者本人かどうかを表す `canEdit` を持つ。 |
 
@@ -98,7 +100,7 @@
 
 ### `PATCH /api/questions/{questionId}`
 
-自分の質問のタイトルまたは本文を編集します。閉じた質問も本人が編集できます。実行できるのは投稿者本人のみです。
+自分の質問のタイトル、本文、カテゴリを編集します。閉じた質問も本人が編集できます。実行できるのは投稿者本人のみです。
 
 #### パスパラメータ
 
@@ -114,15 +116,16 @@
 | --- | --- | --- |
 | `title` | 任意 | タイトル。1 文字以上 120 文字以下で、空白のみ不可。 |
 | `body` | 任意 | 本文。1 文字以上 20,000 文字以下の Markdown 文字列で、空白のみ不可。 |
+| `category` | 任意 | [カテゴリ名](#データ形式)を 1 つ指定 |
 
 #### レスポンス
 
-成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
+成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
 
 #### 補足
 
 - 指定した項目だけを更新します。同じ項目を続けて更新した場合は、サーバーが後から保存した値を採用します。
-- タイトルまたは本文が実際に変わったときに `updatedAt` を更新します。
+- タイトル、本文、カテゴリのいずれかが実際に変わったときに `updatedAt` を更新します。
 - 他人の質問を編集しようとした場合は `403 Forbidden` を返します。質問が存在しない場合は `404 Not Found` を返します。
 
 ### `PATCH /api/questions/{questionId}/status`
@@ -143,7 +146,7 @@
 
 #### レスポンス
 
-成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
+成功時は `200 OK` で保存した質問を返します。含まれる項目は `id`、`title`、`body`、`status`、`category`、`author`、`createdAt`、`updatedAt`、`interested`、`interestCount` です。
 
 #### 補足
 
@@ -324,9 +327,10 @@
 | 項目 | 仕様 |
 | --- | --- |
 | ID | 質問と回答の ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
-| 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じで、本文、タイトル、状態が実際に変わったときに `updatedAt` を更新します。 |
+| 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じで、本文、タイトル、カテゴリ、状態が実際に変わったときに `updatedAt` を更新します。 |
 | 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字です。文字数は Unicode コードポイントで数えます。空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
+| カテゴリ | `algorithm`、`SysAd`、`graphics`、`sound`、`CTF`、`game`、`kaggle`、`Univ`、`日常` のいずれかです。大文字小文字を区別します。 |
 | 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の合計人数を表します。 |
 | プロフィールと投稿者 | `displayName` と `traqId` を含みます。表示名の初期値は traQ ID です。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
 
@@ -340,6 +344,7 @@
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
 | `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者・管理者以外による状態変更が該当する。 |
 | `404 Not Found` | 指定された質問または回答が存在しない |
+| `413 Request Entity Too Large` | リクエストボディが 1 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 
 ## ローカル開発での利用
@@ -364,6 +369,6 @@ curl -H 'X-Forwarded-User: mock-alice' \
   http://127.0.0.1:8080/api/questions
 
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"日常"}' \
   http://127.0.0.1:8080/api/questions
 ```
