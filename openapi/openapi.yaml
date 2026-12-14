@@ -41,6 +41,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions:
@@ -63,10 +65,12 @@ paths:
                 enum: [all]
         - name: page
           in: query
+          description: 1 以上の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageNumber'
         - name: pageSize
           in: query
+          description: 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageSize'
         - name: sort
@@ -114,6 +118,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}:
@@ -161,6 +167,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/status:
@@ -189,6 +197,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/interest:
@@ -280,6 +290,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}:
@@ -310,6 +322,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
 components:
@@ -365,6 +379,12 @@ components:
             $ref: '#/components/schemas/ApiError'
     NotFound:
       description: 指定された質問または回答が存在しない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    PayloadTooLarge:
+      description: リクエストボディが 1 MiB を超えている
       content:
         application/json:
           schema:
