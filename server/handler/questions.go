@@ -85,7 +85,16 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
+		questionIDs := make([]int32, 0, len(rows))
 		for _, row := range rows {
+			questionIDs = append(questionIDs, row.ID)
+		}
+		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			row.Tags = tagsByQuestion[row.ID]
 			result.Items = append(result.Items, row.listItem())
 		}
 		return nil
@@ -97,9 +106,10 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 }
 
 type createQuestionRequest struct {
-	Title    *string `json:"title"`
-	Body     *string `json:"body"`
-	Category *string `json:"category"`
+	Title    *string    `json:"title"`
+	Body     *string    `json:"body"`
+	Category *string    `json:"category"`
+	Tags     *[]*string `json:"tags"`
 }
 
 // CreateQuestion は POST /api/questions。状態が open の質問を作る。
@@ -120,6 +130,14 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	if err := checkText("body", *req.Body, maxBodyLength); err != nil {
 		return err
 	}
+	tags := []string{}
+	if req.Tags != nil {
+		var err error
+		tags, err = validateTags(*req.Tags)
+		if err != nil {
+			return err
+		}
+	}
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
@@ -137,6 +155,9 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 		}
 		id, err := result.LastInsertId()
 		if err != nil {
+			return err
+		}
+		if err := insertQuestionTags(ctx, tx, int32(id), tags); err != nil {
 			return err
 		}
 		created, err = readQuestion(ctx, tx, int32(id), me.traqID)

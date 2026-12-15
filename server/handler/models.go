@@ -128,15 +128,20 @@ type questionRow struct {
 	AnswerCount    int32     `db:"answer_count"`
 	Interested     bool      `db:"interested"`
 	InterestCount  int32     `db:"interest_count"`
+	Tags           []string  `db:"-"`
 }
 
 func (q questionRow) listItem() QuestionListItem {
+	tags := q.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return QuestionListItem{
 		ID:             q.ID,
 		Title:          q.Title,
 		Status:         q.Status,
 		Category:       q.Category,
-		Tags:           []string{},
+		Tags:           tags,
 		AnswerCount:    q.AnswerCount,
 		Author:         MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
 		CreatedAt:      formatTimestamp(q.CreatedAt),
@@ -197,7 +202,15 @@ func dbNow(ctx context.Context, tx *sqlx.Tx) (time.Time, error) {
 func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32, viewerID string) (questionRow, error) {
 	var row questionRow
 	err := tx.GetContext(ctx, &row, `SELECT `+questionColumns+`, q.body`+questionsWithProfile+` WHERE q.id = ?`, viewerID, id)
-	return row, notFoundIfNoRows(err, "Question not found")
+	if err != nil {
+		return row, notFoundIfNoRows(err, "Question not found")
+	}
+	tagsByQuestion, err := loadQuestionTags(ctx, tx, []int32{id})
+	if err != nil {
+		return row, err
+	}
+	row.Tags = tagsByQuestion[id]
+	return row, nil
 }
 
 func readAnswer(ctx context.Context, tx *sqlx.Tx, id int32) (answerRow, error) {
