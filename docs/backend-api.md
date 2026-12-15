@@ -4,20 +4,20 @@
 
 ## 現行実装からの移行
 
-**現在の Go サーバーと MSW はまだこの仕様に対応していません。** 生成型だけを切り替えても、新しい操作や権限は有効になりません。
+Go サーバーと DB はこの仕様に対応済みです。MSW とフロントエンドの一部はまだ旧仕様のままのため、生成型だけを切り替えても画面側の新しい操作や権限は有効になりません。
 
-| 対象 | 現行実装 | 移行先 |
+| 対象 | 旧実装 / MSW | 現行 Go サーバー / API 仕様 |
 | --- | --- | --- |
-| 質問の作成・編集 | Go サーバーと MSW はどちらもタイトル・本文・カテゴリ名（`category`）を受け付ける。MSW は作成・編集時に `tags` も指定できる | カテゴリは引き続き `category` に名前を指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
-| 質問一覧 | Go サーバーはカテゴリ名での絞り込み、新着順・気になる順に対応。MSW はタイトル・カテゴリ名・質問者の traQ ID を検索 | 全文検索と質問者・カテゴリ・タグ・開閉状態・回答の有無での絞り込み、最終更新順・回答数順に対応 |
-| クローズ | Go サーバーの `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できる | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。クローズ後も回答・編集可能 |
-| 操作権限 | 質問詳細の `permissions.canChangeStatus` で開閉操作の可否を返す | 質問と各回答の `permissions.isAuthor` でそれぞれ投稿者本人かを示す。質問は `permissions.canClose` も返す |
-| 「気になる」の公開範囲 | 現行サーバーの `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能 | 公開方針が決まるまで部員一覧を仕様から除外。移行時にサーバー側のルートも見直す |
-| 回答 | サーバーにリアクション、通知は未実装 | ハートとスタンプを追加。質問者に回答を通知する |
+| 質問の作成・編集 | MSW はタイトル・本文・カテゴリ名（`category`）と編集時の `tags` を受け付ける | カテゴリは `category` に名前を指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
+| 質問一覧 | MSW はタイトル・カテゴリ名・質問者の traQ ID を検索 | 全文検索と質問者・カテゴリ・タグ・開閉状態・回答の有無での絞り込み、最終更新順・回答数順に対応 |
+| クローズ | 旧実装の `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できた | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。クローズ後も回答・編集可能 |
+| 操作権限 | 旧実装は質問詳細の `permissions.canChangeStatus` で開閉操作の可否を返していた | 質問と各回答の `permissions.isAuthor` でそれぞれ投稿者本人かを示す。質問は `permissions.canClose` も返す |
+| 「気になる」の公開範囲 | 旧実装の `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能だった | 公開方針が決まるまで部員一覧を仕様から除外し、Go サーバーからもルートを削除 |
+| 回答 | リアクション・通知は未実装だった | ハートとスタンプを実装済み。質問者への回答通知送信は通知方法の決定後に追加 |
 
-移行先の `Category` は `algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others` の 10 種類です。大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
+移行後の `Category` は `algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others` の 10 種類です。大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
 
-現行のフロントエンド、MSW、Go サーバー、DB は旧 9 種類のままです。移行時には `game`、`kaggle`、`Univ` をそれぞれ `Game`、`Kaggle`、`univ` に変更し、`traP` と `others` を追加します。`日常` は廃止するため、該当する既存の質問があれば移行先を決めてください。
+Go サーバーと DB は新 10 種類に移行済みです。現行のフロントエンドと MSW は旧 9 種類のままのため、フロントエンド移行時には `game`、`kaggle`、`Univ` をそれぞれ `Game`、`Kaggle`、`univ` に変更し、`日常` を廃止して `traP` と `others` を追加します。
 
 ## 合意事項と設計上の選択
 
@@ -392,9 +392,9 @@ Vite の開発用プロキシは `/api` をバックエンドに転送し、次�
 
 ### 直接呼び出す場合
 
-ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。現行サーバーでは開発用の `mock-admin` に管理者権限があります。
+ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。
 
-以下は現行の Go サーバーと移行先で共通の例です。
+以下は API を直接呼び出す例です。
 
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' \
