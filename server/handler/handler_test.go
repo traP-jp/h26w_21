@@ -22,7 +22,7 @@ import (
 const (
 	alice = "mock-alice"
 	bob   = "mock-bob"
-	admin = "mock-admin"
+	carol = "mock-carol"
 )
 
 var sharedMySQLDSN func() (string, error)
@@ -72,7 +72,7 @@ func connectTestDatabase(t *testing.T, dsn string) *sqlx.DB {
 
 func testRouter(db *sqlx.DB) *echo.Echo {
 	e := echo.New()
-	h := handler.New(db, map[string]bool{admin: true})
+	h := handler.New(db)
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
 	// 本番と同じく、画面配信用のフォールバックも登録する。

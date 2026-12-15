@@ -17,7 +17,7 @@ const (
 
 func validQuestionCategory(category string) bool {
 	switch category {
-	case "algorithm", "SysAd", "graphics", "sound", "CTF", "game", "kaggle", "Univ", "日常":
+	case "algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others":
 		return true
 	default:
 		return false
@@ -72,6 +72,11 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
 		}
+		if err := tx.GetContext(ctx, &result.UnansweredCount, `
+			SELECT COUNT(*) FROM qa_questions q
+			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+			return err
+		}
 		var rows []questionRow
 		offset := (int64(page) - 1) * int64(pageSize)
 		queryArgs := append([]any{me.traqID}, filterArgs...)
@@ -120,9 +125,13 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	me := currentMember(c)
 	var created questionRow
 	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		now, err := dbNow(ctx, tx)
+		if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, `
-			INSERT INTO qa_questions (author_id, title, body, category, created_at, updated_at)
-			VALUES (?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`, me.traqID, *req.Title, *req.Body, *req.Category)
+			INSERT INTO qa_questions (author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, me.traqID, *req.Title, *req.Body, *req.Category, now, now, now)
 		if err != nil {
 			return err
 		}
@@ -170,25 +179,18 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	for _, answer := range answers {
 		detail.Answers = append(detail.Answers, AnswerDetail{
 			Answer:      answer.answer(),
-			Permissions: AnswerPermissions{CanEdit: me.traqID == answer.AuthorID},
+			Permissions: AnswerPermissions{IsAuthor: me.traqID == answer.AuthorID},
 		})
 	}
 	return c.JSON(http.StatusOK, detail)
 }
 
 func (q questionRow) permissions(me member) QuestionPermissions {
-	nextStatus := statusOpen
-	if q.Status == statusOpen {
-		nextStatus = statusClosed
-	}
+	isAuthor := q.AuthorID == me.traqID
 	return QuestionPermissions{
-		CanEdit:         q.AuthorID == me.traqID,
-		CanChangeStatus: q.canSetStatus(me, nextStatus),
+		IsAuthor: isAuthor,
+		CanClose: isAuthor && q.Status == statusOpen,
 	}
-}
-
-func (q questionRow) canSetStatus(me member, status string) bool {
-	return me.isAdmin || (status == statusClosed && q.AuthorID == me.traqID)
 }
 
 type updateQuestionRequest struct {
@@ -224,21 +226,51 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		}
 	}
 
+	ctx := c.Request().Context()
 	me := currentMember(c)
-	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
-		if q.AuthorID != me.traqID {
-			return false
+	var saved questionRow
+	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		var current questionRow
+		err := tx.GetContext(ctx, &current, `
+			SELECT id, author_id, title, body, category, status, updated_at, last_activity_at
+			FROM qa_questions WHERE id = ? FOR UPDATE`, id)
+		if err != nil {
+			return notFoundIfNoRows(err, "Question not found")
 		}
+		if current.AuthorID != me.traqID {
+			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
+		}
+		next := current
 		if req.Title != nil {
-			q.Title = *req.Title
+			next.Title = *req.Title
 		}
 		if req.Body != nil {
-			q.Body = *req.Body
+			next.Body = *req.Body
 		}
 		if req.Category != nil {
-			q.Category = *req.Category
+			next.Category = *req.Category
 		}
-		return true
+		contentChanged := next.Title != current.Title || next.Body != current.Body
+		categoryChanged := next.Category != current.Category
+		if contentChanged || categoryChanged {
+			now, err := dbNow(ctx, tx)
+			if err != nil {
+				return err
+			}
+			next.UpdatedAt = now
+			if contentChanged {
+				next.LastActivityAt = now
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_questions
+				SET title = ?, body = ?, category = ?, updated_at = ?, last_activity_at = ?
+				WHERE id = ?`,
+				next.Title, next.Body, next.Category, next.UpdatedAt, next.LastActivityAt, id); err != nil {
+				return err
+			}
+		}
+		saved, err = readQuestion(ctx, tx, id, me.traqID)
+		return err
 	})
 	if err != nil {
 		return err
@@ -246,70 +278,41 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	return c.JSON(http.StatusOK, saved.question())
 }
 
-type updateQuestionStatusRequest struct {
-	Status *string `json:"status"`
-}
-
-// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者と管理者が質問を閉じられ、管理者が再開できる。
-func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
+// CloseQuestion は POST /api/questions/:questionId/close。質問者本人が質問を閉じる。
+func (h *Handler) CloseQuestion(c echo.Context) error {
 	id, err := pathID(c, "questionId")
 	if err != nil {
 		return err
 	}
-	var req updateQuestionStatusRequest
-	if err := bindJSON(c, &req); err != nil {
-		return err
-	}
-	if req.Status == nil || (*req.Status != statusOpen && *req.Status != statusClosed) {
-		return badRequest("status must be open or closed")
-	}
 
-	me := currentMember(c)
-	status := *req.Status
-	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
-		if !q.canSetStatus(me, status) {
-			return false
-		}
-		q.Status = status
-		return true
-	})
-	if err != nil {
-		return err
-	}
-	return c.JSON(http.StatusOK, QuestionStatusUpdate{
-		Question:    saved.question(),
-		Permissions: saved.permissions(me),
-	})
-}
-
-// changeQuestion は質問を行ロックして読み、change が許可した変更を保存する。
-// change が false を返した場合は 403 を返す。
-// 値が変わらなかったときは updated_at を更新しない。
-func (h *Handler) changeQuestion(c echo.Context, id int32, change func(q *questionRow) bool) (questionRow, error) {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved questionRow
-	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var current questionRow
 		err := tx.GetContext(ctx, &current, `
-			SELECT id, author_id, title, body, category, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
+			SELECT id, author_id, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
 		if err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
-		next := current
-		if !change(&next) {
-			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
+		if current.AuthorID != me.traqID {
+			return echo.NewHTTPError(http.StatusForbidden, "You cannot close this question")
 		}
-		if next != current {
-			_, err := tx.ExecContext(ctx, `
-				UPDATE qa_questions SET title = ?, body = ?, category = ?, status = ?, updated_at = UTC_TIMESTAMP(6)
-				WHERE id = ?`, next.Title, next.Body, next.Category, next.Status, id)
-			if err != nil {
+		if current.Status == statusOpen {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_questions SET status = ?, updated_at = UTC_TIMESTAMP(6)
+				WHERE id = ?`, statusClosed, id); err != nil {
 				return err
 			}
 		}
 		saved, err = readQuestion(ctx, tx, id, me.traqID)
 		return err
 	})
-	return saved, err
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, ClosedQuestion{
+		Question:    saved.question(),
+		Permissions: saved.permissions(me),
+	})
 }

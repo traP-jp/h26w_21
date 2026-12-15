@@ -12,12 +12,26 @@ CREATE TABLE qa_questions (
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   title VARCHAR(120) NOT NULL,
   body MEDIUMTEXT NOT NULL,
-  category ENUM('algorithm', 'SysAd', 'graphics', 'sound', 'CTF', 'game', 'kaggle', 'Univ', '日常') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  category ENUM('algorithm', 'CTF', 'Game', 'graphics', 'Kaggle', 'sound', 'SysAd', 'traP', 'univ', 'others') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   status ENUM('open', 'closed') NOT NULL DEFAULT 'open',
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
+  last_activity_at DATETIME(6) NOT NULL,
   INDEX qa_questions_created (created_at, id),
-  INDEX qa_questions_category_created (category, created_at, id)
+  INDEX qa_questions_last_activity (last_activity_at, created_at, id),
+  INDEX qa_questions_category_created (category, created_at, id),
+  INDEX qa_questions_author_created (author_id, created_at, id),
+  INDEX qa_questions_status_created (status, created_at, id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_question_tags (
+  question_id INT NOT NULL,
+  position SMALLINT UNSIGNED NOT NULL,
+  tag VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  PRIMARY KEY (question_id, position),
+  UNIQUE KEY qa_question_tags_question_tag (question_id, tag),
+  INDEX qa_question_tags_tag_question (tag, question_id),
+  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE qa_answers (
@@ -25,9 +39,10 @@ CREATE TABLE qa_answers (
   question_id INT NOT NULL,
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   body MEDIUMTEXT NOT NULL,
+  hearted TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
-  FOREIGN KEY (question_id) REFERENCES qa_questions (id),
+  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT,
   INDEX qa_answers_question_created (question_id, created_at, id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
@@ -36,4 +51,21 @@ CREATE TABLE qa_question_interests (
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   PRIMARY KEY (question_id, traq_id),
   FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_answer_stamps (
+  answer_id INT NOT NULL,
+  stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  PRIMARY KEY (answer_id, stamp_id),
+  INDEX qa_answer_stamps_answer_created (answer_id, created_at, stamp_id),
+  FOREIGN KEY (answer_id) REFERENCES qa_answers (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_answer_stamp_members (
+  answer_id INT NOT NULL,
+  stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (answer_id, stamp_id, traq_id),
+  FOREIGN KEY (answer_id, stamp_id) REFERENCES qa_answer_stamps (answer_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

@@ -15,5 +15,5 @@ func TestAPIRequiresMember(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodDelete} {
 		apiRequest(t, e, method, "/api/questions/1/interest", "", "", http.StatusUnauthorized)
 	}
-	apiRequest(t, e, http.MethodGet, "/api/questions/1/interested-members", "", "", http.StatusUnauthorized)
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/close", "", "", http.StatusUnauthorized)
 }

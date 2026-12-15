@@ -15,17 +15,17 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 	e := testRouter(db)
 	emptyResponse := apiRequest(t, e, http.MethodGet, "/api/questions", alice, "", http.StatusOK)
 	empty := decodeResponse[handler.QuestionPage](t, emptyResponse)
-	if empty.Page != 1 || empty.PageSize != 20 || empty.Total != 0 || empty.Items == nil || len(empty.Items) != 0 {
+	if empty.Page != 1 || empty.PageSize != 20 || empty.Total != 0 || empty.UnansweredCount != 0 || empty.Items == nil || len(empty.Items) != 0 {
 		t.Fatalf("initial page = %+v", empty)
 	}
 	fields := decodeResponse[map[string]json.RawMessage](t, emptyResponse)
-	if string(fields["total"]) != "0" || fields["totalCount"] != nil {
-		t.Fatalf("expected only total as the count field, got %s", emptyResponse.Body)
+	if string(fields["total"]) != "0" || fields["totalCount"] != nil || string(fields["unansweredCount"]) != "0" {
+		t.Fatalf("expected total and unansweredCount, got %s", emptyResponse.Body)
 	}
 
-	postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"日常"}`)
+	first := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"SysAd"}`)
 	largeBody := strings.Repeat("😀", 20000)
-	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "日常"})
+	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "SysAd"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,13 +33,17 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 	if latest.Body != largeBody {
 		t.Fatal("maximum-length body was not preserved")
 	}
-	apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d/status", latest.ID), bob, `{"status":"closed"}`, http.StatusOK)
+	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/close", latest.ID), bob, "", http.StatusOK)
+	// open かつ未回答は first のみなので unansweredCount == 1
 	page := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?pageSize=1", bob, "", http.StatusOK))
-	if page.Page != 1 || page.PageSize != 1 || page.Total != 2 || len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" {
+	if page.Page != 1 || page.PageSize != 1 || page.Total != 2 || page.UnansweredCount != 1 ||
+		len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" || page.Items[0].Tags == nil {
 		t.Fatalf("newest page = %+v", page)
 	}
+	// first に回答を付けると open な未回答が 0 件になる
+	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", first.ID), bob, `{"body":"回答"}`, http.StatusCreated)
 	page = decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?page=3&pageSize=1", bob, "", http.StatusOK))
-	if page.Page != 3 || page.Total != 2 || page.Items == nil || len(page.Items) != 0 {
+	if page.Page != 3 || page.Total != 2 || page.UnansweredCount != 0 || page.Items == nil || len(page.Items) != 0 {
 		t.Fatalf("out-of-range page = %+v", page)
 	}
 }
@@ -49,13 +53,18 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	e := testRouter(db)
 	apiRequest(t, e, http.MethodGet, "/api/questions/2147483647", alice, "", http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"日常"}`)
-	if question.ID <= 0 || question.Status != "open" || question.CreatedAt != question.UpdatedAt || question.Body != "# Markdown\n" {
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"SysAd"}`)
+	if question.ID <= 0 || question.Status != "open" || question.CreatedAt != question.UpdatedAt ||
+		question.CreatedAt != question.LastActivityAt || question.AnswerCount != 0 ||
+		question.Tags == nil || len(question.Tags) != 0 || question.Body != "# Markdown\n" {
 		t.Fatalf("created question = %+v", question)
 	}
 	path := fmt.Sprintf("/api/questions/%d", question.ID)
-	apiRequest(t, e, http.MethodPatch, path, admin, `{"title":"他人の編集"}`, http.StatusForbidden)
-	apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK)
+	apiRequest(t, e, http.MethodPatch, path, bob, `{"title":"他人の編集"}`, http.StatusForbidden)
+	closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
+	if closed.UpdatedAt == question.UpdatedAt || closed.LastActivityAt != question.LastActivityAt {
+		t.Fatalf("close timestamps = %+v, created = %+v", closed, question)
+	}
 
 	t.Run("concurrent edits preserve independent fields", func(t *testing.T) {
 		t.Run("title", func(t *testing.T) {
@@ -72,101 +81,67 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	}
 	restarted := testRouter(connectTestDatabase(t, dsn))
 	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, path, alice, "", http.StatusOK))
-	if detail.Title != "訂正" || detail.Body != "  更新\n" || detail.Status != "closed" || !detail.Permissions.CanEdit ||
+	if detail.Title != "訂正" || detail.Body != "  更新\n" || detail.Status != "closed" ||
+		!detail.Permissions.IsAuthor || detail.Permissions.CanClose ||
+		detail.LastActivityAt == question.LastActivityAt || detail.UpdatedAt != detail.LastActivityAt ||
 		detail.Answers == nil || len(detail.Answers) != 0 {
 		t.Fatalf("persisted question = %+v", detail)
 	}
+	// 同じ内容の再送では updatedAt / lastActivityAt を維持する。
+	repeated := decodeResponse[handler.Question](t, apiRequest(t, restarted, http.MethodPatch, path, alice, `{"title":"訂正","body":"  更新\n","category":"SysAd"}`, http.StatusOK))
+	if repeated.UpdatedAt != detail.UpdatedAt || repeated.LastActivityAt != detail.LastActivityAt {
+		t.Fatalf("repeated patch changed timestamps: %+v vs %+v", repeated, detail.Question)
+	}
 }
 
-func TestQuestionStatusWithMySQL(t *testing.T) {
-	t.Run("author can close and cannot reopen", func(t *testing.T) {
+func TestQuestionCloseWithMySQL(t *testing.T) {
+	t.Run("author can close and repeated close keeps timestamps", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"日常"}`)
+		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, alice, "", http.StatusOK))
-		if !detail.Permissions.CanEdit || !detail.Permissions.CanChangeStatus {
+		if !detail.Permissions.IsAuthor || !detail.Permissions.CanClose {
 			t.Fatalf("author permissions before closing = %+v", detail.Permissions)
 		}
-		apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"open"}`, http.StatusForbidden)
 
-		closed := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK))
-		if closed.Status != "closed" || closed.UpdatedAt == question.UpdatedAt || !closed.Permissions.CanEdit || closed.Permissions.CanChangeStatus {
+		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
+		wantPerm := handler.QuestionPermissions{IsAuthor: true, CanClose: false}
+		if closed.Status != "closed" || closed.UpdatedAt == question.UpdatedAt ||
+			closed.LastActivityAt != question.LastActivityAt || closed.Permissions != wantPerm {
 			t.Fatalf("closed question = %+v", closed)
 		}
-		closedAgain := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK))
-		if closedAgain != closed {
+		closedAgain := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
+		if closedAgain.Question.UpdatedAt != closed.Question.UpdatedAt ||
+			closedAgain.Question.LastActivityAt != closed.Question.LastActivityAt ||
+			closedAgain.Permissions != wantPerm {
 			t.Fatalf("repeated close = %+v, want %+v", closedAgain, closed)
 		}
-		apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"open"}`, http.StatusForbidden)
 		detail = decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, alice, "", http.StatusOK))
-		if detail.Question != closed.Question || detail.Permissions != closed.Permissions {
-			t.Fatalf("question after denied reopen = %+v, want %+v", detail, closed)
+		if detail.Question.Status != "closed" || detail.Permissions != wantPerm {
+			t.Fatalf("question after close = %+v, want %+v", detail, closed)
 		}
 	})
 
-	t.Run("admin can close and reopen another member's question", func(t *testing.T) {
+	t.Run("other members cannot close even after closed", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"日常"}`)
-		path := fmt.Sprintf("/api/questions/%d", question.ID)
-
-		closed := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", admin, `{"status":"closed"}`, http.StatusOK))
-		if closed.Status != "closed" || closed.Permissions.CanEdit || !closed.Permissions.CanChangeStatus {
-			t.Fatalf("question closed by admin = %+v", closed)
-		}
-		adminView := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, admin, "", http.StatusOK))
-		if adminView.Permissions != closed.Permissions {
-			t.Fatalf("admin permissions = %+v, want %+v", adminView.Permissions, closed.Permissions)
-		}
-		apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"open"}`, http.StatusForbidden)
-		reopened := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", admin, `{"status":"open"}`, http.StatusOK))
-		if reopened.Status != "open" || reopened.UpdatedAt == closed.UpdatedAt || reopened.Permissions != closed.Permissions {
-			t.Fatalf("question reopened by admin = %+v", reopened)
-		}
-		reopenedAgain := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", admin, `{"status":"open"}`, http.StatusOK))
-		if reopenedAgain != reopened {
-			t.Fatalf("repeated reopen = %+v, want %+v", reopenedAgain, reopened)
-		}
-	})
-
-	t.Run("admin retains permissions when closing and reopening own question", func(t *testing.T) {
-		db, _ := startTestDatabase(t)
-		e := testRouter(db)
-		question := postQuestion(t, e, admin, `{"title":"質問","body":"本文","category":"SysAd"}`)
-		path := fmt.Sprintf("/api/questions/%d", question.ID)
-		want := handler.QuestionPermissions{CanEdit: true, CanChangeStatus: true}
-
-		closed := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", admin, `{"status":"closed"}`, http.StatusOK))
-		if closed.Status != "closed" || closed.Category != "SysAd" || closed.Permissions != want {
-			t.Fatalf("closed question = %+v, want status closed, category SysAd, and permissions %+v", closed, want)
-		}
-		reopened := decodeResponse[handler.QuestionStatusUpdate](t, apiRequest(t, e, http.MethodPatch, path+"/status", admin, `{"status":"open"}`, http.StatusOK))
-		if reopened.Status != "open" || reopened.Category != "SysAd" || reopened.Permissions != want {
-			t.Fatalf("reopened question = %+v, want status open, category SysAd, and permissions %+v", reopened, want)
-		}
-	})
-
-	t.Run("other members have no permission to change status", func(t *testing.T) {
-		db, _ := startTestDatabase(t)
-		e := testRouter(db)
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"日常"}`)
+		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, bob, "", http.StatusOK))
-		if detail.Permissions.CanEdit || detail.Permissions.CanChangeStatus {
+		if detail.Permissions.IsAuthor || detail.Permissions.CanClose {
 			t.Fatalf("other member permissions = %+v", detail.Permissions)
 		}
-		apiRequest(t, e, http.MethodPatch, path+"/status", bob, `{"status":"closed"}`, http.StatusForbidden)
-		apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK)
-		apiRequest(t, e, http.MethodPatch, path+"/status", bob, `{"status":"open"}`, http.StatusForbidden)
+		apiRequest(t, e, http.MethodPost, path+"/close", bob, "", http.StatusForbidden)
+		apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK)
+		apiRequest(t, e, http.MethodPost, path+"/close", bob, "", http.StatusForbidden)
 	})
 
 	t.Run("question does not exist", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		apiRequest(t, e, http.MethodPatch, "/api/questions/2147483647/status", admin, `{"status":"closed"}`, http.StatusNotFound)
-		apiRequest(t, e, http.MethodPatch, "/api/questions/2147483647/status", admin, `{"status":"open"}`, http.StatusNotFound)
+		apiRequest(t, e, http.MethodPost, "/api/questions/2147483647/close", alice, "", http.StatusNotFound)
 	})
 }

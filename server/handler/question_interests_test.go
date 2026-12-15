@@ -3,7 +3,6 @@ package handler_test
 import (
 	"fmt"
 	"net/http"
-	"slices"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -18,9 +17,9 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 		for _, method := range []string{http.MethodPost, http.MethodDelete} {
 			apiRequest(t, e, method, "/api/questions/2147483647/interest", alice, "", http.StatusNotFound)
 		}
-		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"日常"}`)
+		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"SysAd"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
-		closed := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPatch, path+"/status", alice, `{"status":"closed"}`, http.StatusOK))
+		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 		counts := make(chan int32, 2)
 		t.Run("concurrent adds", func(t *testing.T) {
 			for _, member := range []string{alice, bob} {
@@ -48,41 +47,12 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 
 		restarted := testRouter(connectTestDatabase(t, dsn))
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, path, bob, "", http.StatusOK))
-		if !detail.Interested || detail.InterestCount != 1 || detail.UpdatedAt != closed.UpdatedAt {
+		if !detail.Interested || detail.InterestCount != 1 || detail.UpdatedAt != closed.UpdatedAt || detail.LastActivityAt != closed.LastActivityAt {
 			t.Fatalf("persisted question interest = %+v", detail)
 		}
-		otherView := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, path, admin, "", http.StatusOK))
+		otherView := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, path, carol, "", http.StatusOK))
 		if otherView.Interested || otherView.InterestCount != 1 {
 			t.Fatalf("question interest as another viewer = %+v", otherView)
-		}
-	})
-
-	t.Run("member list visibility and display names", func(t *testing.T) {
-		db, _ := startTestDatabase(t)
-		e := testRouter(db)
-		apiRequest(t, e, http.MethodGet, "/api/questions/2147483647/interested-members", alice, "", http.StatusNotFound)
-		question := postQuestion(t, e, alice, `{"title":"部員一覧の質問","body":"本文","category":"日常"}`)
-		path := fmt.Sprintf("/api/questions/%d/interested-members", question.ID)
-		const viewer = "mock-carol"
-		empty := decodeResponse[handler.InterestedMembers](t, apiRequest(t, e, http.MethodGet, path, viewer, "", http.StatusOK))
-		if empty.Items == nil || len(empty.Items) != 0 {
-			t.Fatalf("initial interested members = %+v", empty.Items)
-		}
-
-		assertInterest(t, e, http.MethodPost, question.ID, bob, 1)
-		assertInterest(t, e, http.MethodPost, question.ID, alice, 2)
-		want := []handler.MemberProfile{{TraqID: alice, DisplayName: alice}, {TraqID: bob, DisplayName: bob}}
-		for _, member := range []string{alice, bob, viewer, admin} {
-			members := decodeResponse[handler.InterestedMembers](t, apiRequest(t, e, http.MethodGet, path, member, "", http.StatusOK))
-			if !slices.Equal(members.Items, want) {
-				t.Fatalf("interested members as %s = %+v, want %+v", member, members.Items, want)
-			}
-		}
-		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"新しい表示名"}`, http.StatusOK)
-		want[1].DisplayName = "新しい表示名"
-		members := decodeResponse[handler.InterestedMembers](t, apiRequest(t, e, http.MethodGet, path, viewer, "", http.StatusOK))
-		if !slices.Equal(members.Items, want) {
-			t.Fatalf("interested members after renaming = %+v, want %+v", members.Items, want)
 		}
 	})
 }
@@ -90,8 +60,8 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 func TestQuestionInterestSortWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
-	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"日常"}`)
-	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"日常"}`)
+	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"SysAd"}`)
+	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"SysAd"}`)
 	assertInterest(t, e, http.MethodPost, older.ID, alice, 1)
 	assertInterest(t, e, http.MethodPost, older.ID, bob, 2)
 	assertInterest(t, e, http.MethodPost, latest.ID, bob, 1)

@@ -46,7 +46,7 @@ func bindJSON(c echo.Context, dst any) error {
 		return badRequest("Request body must be a JSON object")
 	}
 	for name, value := range fields {
-		if string(value) == "null" {
+		if string(bytes.TrimSpace(value)) == "null" {
 			return badRequest(name + " must not be null")
 		}
 	}
@@ -95,4 +95,10 @@ func queryInt(c echo.Context, name string, fallback, min, max int32) (int32, err
 		return 0, badRequest(name + " must be an integer from " + strconv.Itoa(int(min)) + " to " + strconv.Itoa(int(max)))
 	}
 	return int32(value), nil
+}
+
+// escapeLike は SQL の LIKE 句で '!' をエスケープ文字として使うために、'!', '%', '_' をエスケープする。
+func escapeLike(s string) string {
+	r := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+	return r.Replace(s)
 }
