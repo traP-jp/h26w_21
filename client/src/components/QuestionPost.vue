@@ -3,35 +3,35 @@
     <QuestionHeading v-if="question" :question="question" />
     <header>
       <PostAuthor :post="post" />
-      <div v-if="post.permissions.canEdit || question?.permissions.canChangeStatus" class="actions">
+      <div v-if="post.permissions.isAuthor || question?.permissions.canClose" class="actions">
         <v-btn
-          v-if="post.permissions.canEdit"
+          v-if="post.permissions.isAuthor"
           min-width="0"
           variant="flat"
           border
           :aria-label="editLabel"
-          :disabled="disabled || changing"
+          :disabled="disabled"
           @click="startEditing"
         >
           編集
         </v-btn>
         <v-btn
-          v-if="question?.permissions.canChangeStatus"
+          v-if="question?.permissions.canClose"
           variant="flat"
           border
-          :loading="changing"
-          :aria-disabled="changing || undefined"
-          :disabled="disabled"
-          @click="emit('changeStatus')"
+          :loading="closing"
+          :aria-disabled="closing || undefined"
+          :disabled="disabled && !closing"
+          @click="emit('close')"
         >
-          {{ question.status === "open" ? "質問を閉じる" : "質問を再開する" }}
+          質問を閉じる
         </v-btn>
       </div>
     </header>
-    <p v-if="statusError" role="alert" class="text-error">{{ statusError }}</p>
+    <p v-if="closeError" role="alert" class="text-error">{{ closeError }}</p>
     <MarkdownBody :body="post.body" />
     <PostEditDialog
-      v-if="post.permissions.canEdit"
+      v-if="post.permissions.isAuthor"
       v-model="editing"
       :title="editLabel"
       :post="post"
@@ -53,12 +53,12 @@ import QuestionHeading from "./QuestionHeading.vue";
 const props = defineProps<{
   post: QuestionDetail | AnswerDetail;
   disabled: boolean;
-  changing?: boolean;
-  statusError?: string;
+  closing?: boolean;
+  closeError?: string;
 }>();
 const emit = defineEmits<{
   saved: [post: SavedPost];
-  changeStatus: [];
+  close: [];
   edit: [];
 }>();
 const question = computed(() => ("title" in props.post ? props.post : undefined));

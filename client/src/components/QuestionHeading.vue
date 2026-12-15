@@ -6,22 +6,13 @@
       <span>引き続き回答の投稿や、ご自身の投稿の編集ができます</span>
     </p>
   </div>
-  <div class="badge-row">
-    <QuestionBadge type="status">
-      {{ QUESTION_STATUS_LABELS[getDisplayStatus(question)] }}
-    </QuestionBadge>
-    <QuestionBadge v-if="question.category" type="category">
-      {{ question.category }}
-    </QuestionBadge>
-    <span v-for="tag in question.tags" :key="tag" class="tag">#{{ tag }}</span>
-  </div>
+  <QuestionBadges :question="question" />
   <h1>{{ question.title }}</h1>
 </template>
 
 <script setup lang="ts">
-import { getDisplayStatus, QUESTION_STATUS_LABELS } from "../lib/question";
 import type { QuestionDetail } from "../types/question";
-import QuestionBadge from "./QuestionBadge.vue";
+import QuestionBadges from "./QuestionBadges.vue";
 
 defineProps<{ question: QuestionDetail }>();
 </script>
@@ -59,19 +50,6 @@ defineProps<{ question: QuestionDetail }>();
 .closed-notice-text strong {
   font-size: 13px;
   color: var(--text);
-}
-
-.badge-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.tag {
-  color: var(--text-secondary);
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 h1 {

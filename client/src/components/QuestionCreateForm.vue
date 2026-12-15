@@ -7,7 +7,14 @@
     @cancel="emit('cancel')"
     @submit="submit"
   >
-    <QuestionFields v-model="draft" creating :disabled="saving" :title-error="titleError" />
+    <QuestionFields
+      v-model="draft"
+      v-model:tag-input-error="tagInputError"
+      creating
+      :disabled="saving"
+      :title-error="titleError"
+      :tags-error="tagsError"
+    />
   </PostForm>
 </template>
 
@@ -17,18 +24,26 @@ import { computed, ref } from "vue";
 import { usePostEditor } from "../composables/usePostEditor";
 import { createQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
+import { questionTagsError } from "../lib/question";
 import type { QuestionDraft, SavedQuestion } from "../types/question";
 import PostForm from "./PostForm.vue";
 import QuestionFields from "./QuestionFields.vue";
 
 const draft = ref<QuestionDraft>({ title: "", tags: [] });
+const tagInputError = ref("");
 const emit = defineEmits<{
   cancel: [];
   saved: [question: SavedQuestion];
 }>();
 const titleError = computed(() => draft.value.title && questionTitleError(draft.value.title));
+const tagsError = computed(() => questionTagsError(draft.value.tags));
 const { body, saving, formProps, save } = usePostEditor(
-  () => !!draft.value.title && !titleError.value && !!draft.value.category,
+  () =>
+    !!draft.value.title &&
+    !titleError.value &&
+    !tagsError.value &&
+    !tagInputError.value &&
+    !!draft.value.category,
 );
 
 async function submit() {

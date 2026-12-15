@@ -41,13 +41,13 @@
         :prepend-gap="10"
         bg-color="transparent"
         aria-labelledby="sidebar-category-heading"
-        class="pa-0"
+        class="categories pa-0"
       >
         <v-list-item
-          v-for="item in QUESTION_CATEGORY_FILTERS"
-          :key="item.value"
-          :active="category === item.value"
-          :aria-current="category === item.value ? 'true' : undefined"
+          v-for="item in categoryItems"
+          :key="item.value ?? 'all'"
+          :active="route.name === 'home' && category === item.value"
+          :aria-current="route.name === 'home' && category === item.value ? 'true' : undefined"
           class="category-item"
           :to="questionCategoryLocation(item.value, homeQuery)"
           :replace="route.name === 'home'"
@@ -63,48 +63,52 @@
 </template>
 
 <script setup lang="ts">
-import { mdiAt, mdiHelpCircleOutline, mdiHomeOutline, mdiTrophyOutline } from "@mdi/js";
+import { mdiHelpCircleOutline, mdiHomeOutline, mdiTrophyOutline } from "@mdi/js";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
-import {
-  QUESTION_CATEGORY_FILTERS,
-  type QuestionCategoryFilter,
-  type QuestionTab,
-} from "../lib/question";
-import { questionCategoryLocation, questionTabLocation } from "../lib/questionRoutes";
+import { QUESTION_CATEGORIES } from "../lib/question";
+import { questionCategoryLocation } from "../lib/questionRoutes";
+import type { Category } from "../types/question";
 
 const props = defineProps<{
-  tab?: QuestionTab;
-  category?: QuestionCategoryFilter;
+  category?: Category;
+  tag?: string;
   unansweredCount: number | null;
 }>();
+
+const categoryItems = [
+  { value: undefined, label: "すべて" },
+  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
+];
 
 const route = useRoute();
 const homeQuery = computed(() => (route.name === "home" ? route.query : undefined));
 
+const unansweredActive = computed(
+  () =>
+    route.name === "home" &&
+    route.query.tab === "unresolved" &&
+    route.query.status === "unanswered" &&
+    !props.tag &&
+    !props.category &&
+    !route.query.fullText,
+);
 const navItems = computed(() => [
   {
     key: "home",
-    to: questionTabLocation("timeline", homeQuery.value),
+    to: { name: "home" },
     icon: mdiHomeOutline,
-    label: "ホーム（タイムライン）",
-    active: props.tab === "timeline" || props.tab === "unresolved",
+    label: "ホーム",
+    active: route.name === "home" && !unansweredActive.value && !props.tag && !props.category,
   },
   {
     key: "unanswered",
-    to: questionTabLocation("unanswered", homeQuery.value),
+    to: { name: "home", query: { tab: "unresolved", status: "unanswered" } },
     icon: mdiHelpCircleOutline,
-    label: "未回答の質問",
-    active: props.tab === "unanswered",
+    label: "未回答の質問（全体）",
+    active: unansweredActive.value,
     badge: props.unansweredCount ?? undefined,
-  },
-  {
-    key: "assigned",
-    to: questionTabLocation("assigned", homeQuery.value),
-    icon: mdiAt,
-    label: "あなたへの質問",
-    active: props.tab === "assigned",
   },
   {
     key: "ranking",
@@ -187,5 +191,22 @@ const navItems = computed(() => [
 
 .category-item.v-list-item--active .category-dot {
   background-color: var(--primary);
+}
+
+@media (max-width: 959.98px) {
+  .sidebar {
+    padding: 0;
+  }
+
+  .categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .category-item {
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+  }
 }
 </style>

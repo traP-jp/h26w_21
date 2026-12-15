@@ -11,12 +11,7 @@
     />
   </PostField>
 
-  <PostField
-    v-if="creating || draft.category !== undefined"
-    v-slot="{ id }"
-    label="カテゴリ"
-    :required="creating"
-  >
+  <PostField v-slot="{ id }" label="カテゴリ" :required="creating">
     <v-select
       :id="id"
       :model-value="draft.category"
@@ -32,9 +27,11 @@
 
   <PostField v-slot="{ id }" label="タグ">
     <QuestionTagInput
+      v-model:input-error="tagInputError"
       :input-id="id"
       :model-value="draft.tags"
       :disabled="disabled"
+      :error-message="tagsError"
       @update:model-value="draft = { ...draft, tags: $event }"
     />
   </PostField>
@@ -49,7 +46,8 @@ import PostField from "./PostField.vue";
 import QuestionTagInput from "./QuestionTagInput.vue";
 
 const draft = defineModel<QuestionDraft>({ required: true });
-defineProps<{ creating?: boolean; disabled: boolean; titleError: string }>();
+const tagInputError = defineModel<string>("tagInputError", { default: "" });
+defineProps<{ creating?: boolean; disabled: boolean; titleError: string; tagsError?: string }>();
 </script>
 
 <style scoped>

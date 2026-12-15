@@ -1,9 +1,6 @@
 <template>
   <v-card tag="article" variant="flat" border class="card">
-    <div class="badge-row">
-      <QuestionBadge type="status">{{ statusLabel }}</QuestionBadge>
-      <QuestionBadge type="category">{{ question.category }}</QuestionBadge>
-    </div>
+    <QuestionBadges :question="question" />
 
     <h2 class="card-title">
       <RouterLink
@@ -58,14 +55,13 @@
 
 <script setup lang="ts">
 import { mdiCommentOutline, mdiStar, mdiStarOutline } from "@mdi/js";
-import { computed, useId } from "vue";
+import { useId } from "vue";
 import { RouterLink } from "vue-router";
 
-import { getDisplayStatus, QUESTION_STATUS_LABELS } from "../lib/question";
 import type { QuestionSummary } from "../types/question";
-import QuestionBadge from "./QuestionBadge.vue";
+import QuestionBadges from "./QuestionBadges.vue";
 
-const props = defineProps<{
+defineProps<{
   question: QuestionSummary;
 }>();
 
@@ -74,7 +70,6 @@ const emit = defineEmits<{
 }>();
 
 const interestCountId = useId();
-const statusLabel = computed(() => QUESTION_STATUS_LABELS[getDisplayStatus(props.question)]);
 </script>
 
 <style scoped>
@@ -86,13 +81,6 @@ const statusLabel = computed(() => QUESTION_STATUS_LABELS[getDisplayStatus(props
   min-height: 142px;
   padding: 18px;
   border-color: var(--border-card);
-}
-
-.badge-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .card-title {

@@ -8,7 +8,14 @@
     @submit="submit"
   >
     <h2 v-if="!post">回答を投稿する</h2>
-    <QuestionFields v-if="question" v-model="draft" :disabled="saving" :title-error="titleError" />
+    <QuestionFields
+      v-if="question"
+      v-model="draft"
+      v-model:tag-input-error="tagInputError"
+      :disabled="saving"
+      :title-error="titleError"
+      :tags-error="tagsError"
+    />
   </PostForm>
 </template>
 
@@ -16,15 +23,16 @@
 import { computed, ref } from "vue";
 
 import { usePostEditor } from "../composables/usePostEditor";
-import { createAnswer, updateAnswer, updateQuestion } from "../lib/api";
+import { createAnswer, replaceQuestionTags, updateAnswer, updateQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
-import { sameTags } from "../lib/question";
+import { questionTagsError, sameTags } from "../lib/question";
 import type {
   AnswerDetail,
   QuestionChanges,
   QuestionDetail,
   QuestionDraft,
   SavedPost,
+  SavedQuestion,
 } from "../types/question";
 import PostForm from "./PostForm.vue";
 import QuestionFields from "./QuestionFields.vue";
@@ -35,40 +43,70 @@ const props = defineProps<
     | { post?: never; questionId: number }
   )
 >();
-const emit = defineEmits<{ cancel: []; saved: [post: SavedPost] }>();
+const emit = defineEmits<{
+  cancel: [];
+  saved: [post: SavedPost];
+  partialSaved: [post: SavedQuestion];
+}>();
 
 // 詳細の再取得があっても、変更の比較には編集開始時の値を使う。
 const { post, questionId } = props;
 const question = post && "title" in post ? post : undefined;
-const initial = {
+const initial = ref({
   title: question?.title ?? "",
   category: question?.category,
-  tags: question?.tags ?? [],
-};
-const initialBody = post?.body;
-const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody);
+  tags: [...(question?.tags ?? [])],
+});
+const initialBody = ref(post?.body);
+const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody.value);
 
-const draft = ref<QuestionDraft>({ ...initial });
+const draft = ref<QuestionDraft>({ ...initial.value, tags: [...initial.value.tags] });
+const tagInputError = ref("");
 const titleError = computed(() => (question ? questionTitleError(draft.value.title) : ""));
+const tagsError = computed(() => (question ? questionTagsError(draft.value.tags) : ""));
 const changes = computed(() => {
   const fields: QuestionChanges = {};
-  const { title, category, tags } = draft.value;
+  const { title, category } = draft.value;
   if (question) {
-    if (title !== initial.title) fields.title = title;
-    if (category !== undefined && category !== initial.category) fields.category = category;
-    if (!sameTags(tags, initial.tags)) fields.tags = tags;
+    if (title !== initial.value.title) fields.title = title;
+    if (category !== undefined && category !== initial.value.category) fields.category = category;
   }
-  if (body.value !== initialBody) fields.body = body.value;
+  if (body.value !== initialBody.value) fields.body = body.value;
   return fields;
 });
 
+const tagsChanged = computed(() => !!question && !sameTags(draft.value.tags, initial.value.tags));
+
 function canSubmit() {
-  return !props.disabled && !titleError.value && (!post || Object.keys(changes.value).length > 0);
+  return (
+    !props.disabled &&
+    !titleError.value &&
+    !tagsError.value &&
+    !tagInputError.value &&
+    (!post || tagsChanged.value || Object.keys(changes.value).length > 0)
+  );
 }
 
 async function submit() {
-  const saved = await save<SavedPost>(() => {
-    if (question) return updateQuestion(question.id, changes.value);
+  const saved = await save<SavedPost>(async () => {
+    if (question) {
+      let savedQuestion: SavedQuestion | undefined;
+      if (Object.keys(changes.value).length) {
+        savedQuestion = await updateQuestion(question.id, changes.value);
+        if (!tagsChanged.value) return savedQuestion;
+        // タグ更新が失敗しても、保存済みの質問本体と差分基準を同期しておく。
+        initial.value = {
+          ...initial.value,
+          title: savedQuestion.title,
+          category: savedQuestion.category,
+        };
+        initialBody.value = savedQuestion.body;
+        emit("partialSaved", savedQuestion);
+      }
+      return tagsChanged.value
+        ? replaceQuestionTags(question.id, draft.value.tags)
+        : (savedQuestion ?? question);
+    }
     if (post) return updateAnswer(post.id, body.value);
     return createAnswer(questionId, body.value);
   });

@@ -1,6 +1,12 @@
 <template>
   <PostDialog v-model="open" :title="title" max-width="640">
-    <PostEditor :post="post" :disabled="disabled" @cancel="open = false" @saved="onSaved" />
+    <PostEditor
+      :post="post"
+      :disabled="disabled"
+      @cancel="open = false"
+      @partial-saved="emit('saved', $event)"
+      @saved="onSaved"
+    />
   </PostDialog>
 </template>
 

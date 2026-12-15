@@ -1,10 +1,10 @@
 <template>
   <AppHeader>
-    <template v-if="$slots.search" #search><slot name="search" /></template>
+    <template #search><SearchField /></template>
   </AppHeader>
   <v-main tag="div">
     <div class="layout" :class="{ detail }">
-      <slot name="sidebar" />
+      <HomeSidebar :category="category" :tag="tag" :unanswered-count="unansweredCount" />
       <main class="main">
         <slot />
       </main>
@@ -13,9 +13,17 @@
 </template>
 
 <script setup lang="ts">
+import type { Category } from "../types/question";
 import AppHeader from "./AppHeader.vue";
+import HomeSidebar from "./HomeSidebar.vue";
+import SearchField from "./SearchField.vue";
 
-defineProps<{ detail?: boolean }>();
+defineProps<{
+  detail?: boolean;
+  tag?: string;
+  category?: Category;
+  unansweredCount: number | null;
+}>();
 </script>
 
 <style scoped>
@@ -55,7 +63,7 @@ defineProps<{ detail?: boolean }>();
   }
 
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
   }
 }

@@ -23,18 +23,11 @@
 
     <div class="filter-row">
       <div class="filter-group">
-        <v-select
-          v-model="level"
-          v-bind="selectProps"
-          :items="QUESTION_LEVEL_FILTERS"
-          label="レベルで絞り込み"
-          class="filter-select is-level"
-        />
-
+        <SearchField tag-search class="tag-search" />
         <v-select
           v-model="status"
           v-bind="selectProps"
-          :items="QUESTION_STATUS_FILTERS"
+          :items="statusItems"
           label="ステータスで絞り込み"
           class="filter-select is-status"
         />
@@ -53,20 +46,19 @@
 
 <script setup lang="ts">
 import { mdiChevronDown } from "@mdi/js";
+import { computed } from "vue";
 
 import {
-  QUESTION_LEVEL_FILTERS,
   QUESTION_SORTS,
   QUESTION_STATUS_FILTERS,
   QUESTION_TABS,
-  isQuestionTab,
-  type QuestionLevelFilter,
-  type QuestionSort,
   type QuestionStatusFilter,
   type QuestionTab,
 } from "../lib/question";
+import type { QuestionSort } from "../types/question";
+import SearchField from "./SearchField.vue";
 
-defineProps<{
+const props = defineProps<{
   tab: QuestionTab;
 }>();
 
@@ -74,7 +66,11 @@ const emit = defineEmits<{
   "update:tab": [value: QuestionTab];
 }>();
 
-const level = defineModel<QuestionLevelFilter>("level", { required: true });
+const statusItems = computed(() =>
+  QUESTION_STATUS_FILTERS.filter(
+    ({ value }) => props.tab === "timeline" || (value !== "open" && value !== "closed"),
+  ),
+);
 const status = defineModel<QuestionStatusFilter>("status", { required: true });
 const sort = defineModel<QuestionSort>("sort", { required: true });
 
@@ -86,7 +82,7 @@ const selectProps = {
 } as const;
 
 function onTabUpdate(value: unknown) {
-  if (isQuestionTab(value)) {
+  if (value === "timeline" || value === "unresolved") {
     emit("update:tab", value);
   }
 }
@@ -134,12 +130,13 @@ function onTabUpdate(value: unknown) {
   flex: 0 0 auto;
 }
 
-.filter-select.is-level {
-  width: 168px;
+.tag-search {
+  width: 220px;
+  max-width: 100%;
 }
 
 .filter-select.is-status {
-  width: 228px;
+  width: 190px;
 }
 
 .filter-select.is-sort {

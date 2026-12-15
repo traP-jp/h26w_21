@@ -1,7 +1,6 @@
 import { computed, ref, watch } from "vue";
 
-import { getQuestionDetail, getUnansweredCount, updateQuestionStatus } from "../lib/api";
-import { getDisplayStatus } from "../lib/question";
+import { closeQuestion, getQuestionDetail, getUnansweredCount } from "../lib/api";
 import type { QuestionDetail, SavedPost } from "../types/question";
 import { useRequestSignal } from "./useRequestSignal";
 
@@ -9,9 +8,9 @@ export function useQuestionDetail(questionId: () => number) {
   const question = ref<QuestionDetail>();
   const isLoading = ref(false);
   const errorMessage = ref("");
-  const writesDisabled = computed(() => isLoading.value || !!errorMessage.value);
-  const changingStatus = ref(false);
-  const statusError = ref("");
+  const closing = ref(false);
+  const writesDisabled = computed(() => closing.value || isLoading.value || !!errorMessage.value);
+  const closeError = ref("");
   const reloadRequest = ref({ afterSave: false });
 
   function reload() {
@@ -23,8 +22,8 @@ export function useQuestionDetail(questionId: () => number) {
     async ([id, request], [previousId]) => {
       if (id !== previousId) {
         question.value = undefined;
-        statusError.value = "";
-        changingStatus.value = false;
+        closeError.value = "";
+        closing.value = false;
       }
       const signal = useRequestSignal();
       isLoading.value = true;
@@ -63,49 +62,51 @@ export function useQuestionDetail(questionId: () => number) {
     { immediate: true },
   );
 
-  const unanswered = computed(
-    () => question.value && getDisplayStatus(question.value) === "unanswered",
-  );
-
   function onSaved(saved: SavedPost) {
     const current = question.value;
     const id = "questionId" in saved ? saved.questionId : saved.id;
     if (!current || current.id !== id) return;
 
-    const wasUnanswered = unanswered.value;
     // 先に開始した再取得の結果が、今回の保存内容を上書きするのを防ぐ。
     let needsReload = isLoading.value;
     if ("questionId" in saved) {
       const answer = current.answers.find((item) => item.id === saved.id);
       if (answer) Object.assign(answer, saved);
       else {
-        // 新規回答の権限と表示順は詳細 API で確定する。再取得に失敗しても保存結果は残す。
-        current.answers.push({ ...saved, permissions: { canEdit: false } });
+        // 新規回答の表示順は詳細 API で確定する。再取得に失敗しても保存結果は残す。
+        current.answers.push({
+          ...saved,
+          permissions: { isAuthor: true },
+        });
+        current.answerCount = current.answers.length;
+        if (current.status === "open" && current.answerCount === 1) countReloadKey.value++;
         needsReload = true;
       }
     } else {
+      if (current.status !== saved.status && current.answerCount === 0) countReloadKey.value++;
       Object.assign(current, saved);
+      if (saved.status === "closed" && !("permissions" in saved)) {
+        current.permissions = { ...current.permissions, canClose: false };
+      }
     }
-    if (wasUnanswered !== unanswered.value) countReloadKey.value++;
     if (needsReload) reloadRequest.value = { afterSave: true };
   }
 
-  async function changeStatus() {
+  async function close() {
     const current = question.value;
-    if (!current?.permissions.canChangeStatus || writesDisabled.value || changingStatus.value)
-      return;
-    const { id, status } = current;
-    changingStatus.value = true;
-    statusError.value = "";
+    if (!current?.permissions.canClose || writesDisabled.value) return;
+    const { id } = current;
+    closing.value = true;
+    closeError.value = "";
     try {
-      const saved = await updateQuestionStatus(id, status === "open" ? "closed" : "open");
+      const saved = await closeQuestion(id);
       onSaved(saved);
     } catch (cause) {
       if (questionId() === id) {
-        statusError.value = cause instanceof Error ? cause.message : "状態の変更に失敗しました。";
+        closeError.value = cause instanceof Error ? cause.message : "質問を閉じられませんでした。";
       }
     } finally {
-      if (questionId() === id) changingStatus.value = false;
+      if (questionId() === id) closing.value = false;
     }
   }
 
@@ -117,8 +118,8 @@ export function useQuestionDetail(questionId: () => number) {
     writesDisabled,
     reload,
     onSaved,
-    changeStatus,
-    changingStatus,
-    statusError,
+    close,
+    closing,
+    closeError,
   };
 }
