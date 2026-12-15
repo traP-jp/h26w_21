@@ -3,6 +3,8 @@ package handler
 import (
 	"math"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -12,7 +14,10 @@ type questionSort string
 
 const (
 	questionSortNewest   questionSort = "newest"
+	questionSortUpdated  questionSort = "updated"
 	questionSortInterest questionSort = "interest"
+	questionSortAnswers  questionSort = "answers"
+	maxFullTextLength                 = 120
 )
 
 func validQuestionCategory(category string) bool {
@@ -24,7 +29,18 @@ func validQuestionCategory(category string) bool {
 	}
 }
 
-// ListQuestions は GET /api/questions。カテゴリで絞り込み、新着順または「気になる」の人数が多い順に返す。
+func querySingleParam(c echo.Context, name string) (string, bool, error) {
+	values, ok := c.QueryParams()[name]
+	if !ok {
+		return "", false, nil
+	}
+	if len(values) != 1 || values[0] == "" {
+		return "", false, badRequest(name + " must be specified once and not be empty")
+	}
+	return values[0], true, nil
+}
+
+// ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
 // 最終ページを超えたページを指定しても 200 で、items は空の配列になる。
 func (h *Handler) ListQuestions(c echo.Context) error {
 	page, err := queryInt(c, "page", 1, 1, math.MaxInt32)
@@ -37,32 +53,109 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	}
 
 	sort := questionSortNewest
-	if values := c.QueryParams()["sort"]; len(values) > 0 {
-		if len(values) != 1 {
-			return badRequest("sort must be specified at most once")
-		}
-		sort = questionSort(values[0])
+	if rawSort, ok, err := querySingleParam(c, "sort"); err != nil {
+		return err
+	} else if ok {
+		sort = questionSort(rawSort)
 	}
 	const newestOrder = `q.created_at DESC, q.id DESC`
 	var orderBy string
 	switch sort {
 	case questionSortNewest:
 		orderBy = newestOrder
+	case questionSortUpdated:
+		orderBy = `q.last_activity_at DESC, ` + newestOrder
 	case questionSortInterest:
 		orderBy = `interest_count DESC, ` + newestOrder
+	case questionSortAnswers:
+		orderBy = `answer_count DESC, ` + newestOrder
 	default:
-		return badRequest("sort must be newest or interest")
+		return badRequest("sort must be newest, updated, interest or answers")
 	}
-	var filter string
+
+	var conditions []string
 	var filterArgs []any
-	if values, ok := c.QueryParams()["category"]; ok {
-		if len(values) != 1 || (values[0] != "all" && !validQuestionCategory(values[0])) {
-			return badRequest("category must be a question category or all, specified once")
+
+	if rawFullText, ok, err := querySingleParam(c, "fullText"); err != nil {
+		return err
+	} else if ok {
+		if err := checkText("fullText", rawFullText, maxFullTextLength); err != nil {
+			return err
 		}
-		if values[0] != "all" {
-			filter = ` WHERE q.category = ?`
-			filterArgs = append(filterArgs, values[0])
+		terms := strings.FieldsFunc(strings.TrimSpace(rawFullText), unicode.IsSpace)
+		for _, term := range terms {
+			pattern := "%" + escapeLike(term) + "%"
+			conditions = append(conditions, `(
+				q.title COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				OR q.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				OR EXISTS (
+					SELECT 1 FROM qa_answers a
+					WHERE a.question_id = q.id
+					  AND a.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				)
+			)`)
+			filterArgs = append(filterArgs, pattern, pattern, pattern)
 		}
+	}
+
+	if author, ok, err := querySingleParam(c, "author"); err != nil {
+		return err
+	} else if ok {
+		if !traqIDPattern.MatchString(author) {
+			return badRequest("author must be a valid traQ ID without leading @")
+		}
+		conditions = append(conditions, `q.author_id = ?`)
+		filterArgs = append(filterArgs, author)
+	}
+
+	if category, ok, err := querySingleParam(c, "category"); err != nil {
+		return err
+	} else if ok {
+		if category != "all" && !validQuestionCategory(category) {
+			return badRequest("category must be a question category or all")
+		}
+		if category != "all" {
+			conditions = append(conditions, `q.category = ?`)
+			filterArgs = append(filterArgs, category)
+		}
+	}
+
+	if tag, ok, err := querySingleParam(c, "tag"); err != nil {
+		return err
+	} else if ok {
+		if err := validateTag(tag); err != nil {
+			return err
+		}
+		conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_question_tags t WHERE t.question_id = q.id AND t.tag = ?)`)
+		filterArgs = append(filterArgs, tag)
+	}
+
+	if status, ok, err := querySingleParam(c, "status"); err != nil {
+		return err
+	} else if ok {
+		if status != statusOpen && status != statusClosed {
+			return badRequest("status must be open or closed")
+		}
+		conditions = append(conditions, `q.status = ?`)
+		filterArgs = append(filterArgs, status)
+	}
+
+	if unanswered, ok, err := querySingleParam(c, "unanswered"); err != nil {
+		return err
+	} else if ok {
+		switch unanswered {
+		case "true":
+			conditions = append(conditions, `NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`)
+		case "false":
+			conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`)
+		default:
+			return badRequest("unanswered must be true or false")
+		}
+	}
+
+	var filter string
+	if len(conditions) > 0 {
+		filter = ` WHERE ` + strings.Join(conditions, ` AND `)
 	}
 
 	ctx := c.Request().Context()
