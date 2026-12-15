@@ -10,7 +10,8 @@ func TestQuestionRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
 	for _, query := range []string{
-		"page=", "page=0", "page=abc", "page=1&page=2",
+		"page=", "page=0", "page=abc", "page=1&page=2", "page=%ZZ", "author=%ZZ",
+		"fullText=%FF", "tag=%FF",
 		"pageSize=", "pageSize=0", "pageSize=101", "pageSize=10&pageSize=20",
 		"sort=", "sort=newset", "sort=newest&sort=interest",
 	} {
@@ -22,12 +23,13 @@ func TestQuestionRequestValidation(t *testing.T) {
 	for _, body := range []string{
 		`{"title":"\u3000","body":"text","category":"SysAd"}`, `{"title":"質問","category":"SysAd"}`,
 		`{"title":"質問","body":"text","category":"SysAd","extra":1}`,
+		`{"TITLE":"質問","body":"text","category":"SysAd"}`,
 		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text","category":"SysAd"}`,
 	} {
 		apiRequest(t, e, http.MethodPost, "/api/questions", alice, body, http.StatusBadRequest)
 	}
 	for _, body := range []string{
-		``, `{}`, `null`, `[]`, `{"body":null}`, `{"title":"訂正","body":null}`, `{"status":"closed"}`, `{"title":123}`, `{"title":"a"} {}`,
+		``, `{}`, `null`, `[]`, `{"body":null}`, `{"title":"訂正","body":null}`, `{"status":"closed"}`, `{"title":123}`, `{"Title":"a"}`, `{"title":"a","TITLE":"b"}`, `{"title":"a"} {}`,
 	} {
 		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
 	}
@@ -48,12 +50,15 @@ func TestAnswerRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
 	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"body":" "}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"BODY":"回答"}`, http.StatusBadRequest)
 	apiRequest(t, e, http.MethodPatch, "/api/answers/0", alice, `{"body":"回答"}`, http.StatusBadRequest)
 }
 
 func TestProfileRequestValidation(t *testing.T) {
 	t.Parallel()
-	apiRequest(t, testRouter(nil), http.MethodPatch, "/api/me", alice, `{"displayName":" \t"}`, http.StatusBadRequest)
+	e := testRouter(nil)
+	apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":" \t"}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"DISPLAYNAME":"Alice"}`, http.StatusBadRequest)
 }
 
 func TestQuestionInterestRequestValidation(t *testing.T) {

@@ -3,6 +3,7 @@ package handler
 import (
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 
@@ -29,8 +30,8 @@ func validQuestionCategory(category string) bool {
 	}
 }
 
-func querySingleParam(c echo.Context, name string) (string, bool, error) {
-	values, ok := c.QueryParams()[name]
+func querySingleParam(params url.Values, name string) (string, bool, error) {
+	values, ok := params[name]
 	if !ok {
 		return "", false, nil
 	}
@@ -43,17 +44,21 @@ func querySingleParam(c echo.Context, name string) (string, bool, error) {
 // ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
 // 最終ページを超えたページを指定しても 200 で、items は空の配列になる。
 func (h *Handler) ListQuestions(c echo.Context) error {
-	page, err := queryInt(c, "page", 1, 1, math.MaxInt32)
+	params, err := parseQueryParams(c)
 	if err != nil {
 		return err
 	}
-	pageSize, err := queryInt(c, "pageSize", defaultPageSize, 1, maxPageSize)
+	page, err := queryInt(params, "page", 1, 1, math.MaxInt32)
+	if err != nil {
+		return err
+	}
+	pageSize, err := queryInt(params, "pageSize", defaultPageSize, 1, maxPageSize)
 	if err != nil {
 		return err
 	}
 
 	sort := questionSortNewest
-	if rawSort, ok, err := querySingleParam(c, "sort"); err != nil {
+	if rawSort, ok, err := querySingleParam(params, "sort"); err != nil {
 		return err
 	} else if ok {
 		sort = questionSort(rawSort)
@@ -76,7 +81,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	var conditions []string
 	var filterArgs []any
 
-	if rawFullText, ok, err := querySingleParam(c, "fullText"); err != nil {
+	if rawFullText, ok, err := querySingleParam(params, "fullText"); err != nil {
 		return err
 	} else if ok {
 		if err := checkText("fullText", rawFullText, maxFullTextLength); err != nil {
@@ -98,7 +103,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 	}
 
-	if author, ok, err := querySingleParam(c, "author"); err != nil {
+	if author, ok, err := querySingleParam(params, "author"); err != nil {
 		return err
 	} else if ok {
 		if !traqIDPattern.MatchString(author) {
@@ -108,7 +113,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		filterArgs = append(filterArgs, author)
 	}
 
-	if category, ok, err := querySingleParam(c, "category"); err != nil {
+	if category, ok, err := querySingleParam(params, "category"); err != nil {
 		return err
 	} else if ok {
 		if category != "all" && !validQuestionCategory(category) {
@@ -120,7 +125,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 	}
 
-	if tag, ok, err := querySingleParam(c, "tag"); err != nil {
+	if tag, ok, err := querySingleParam(params, "tag"); err != nil {
 		return err
 	} else if ok {
 		if err := validateTag(tag); err != nil {
@@ -130,7 +135,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		filterArgs = append(filterArgs, tag)
 	}
 
-	if status, ok, err := querySingleParam(c, "status"); err != nil {
+	if status, ok, err := querySingleParam(params, "status"); err != nil {
 		return err
 	} else if ok {
 		if status != statusOpen && status != statusClosed {
@@ -140,7 +145,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		filterArgs = append(filterArgs, status)
 	}
 
-	if unanswered, ok, err := querySingleParam(c, "unanswered"); err != nil {
+	if unanswered, ok, err := querySingleParam(params, "unanswered"); err != nil {
 		return err
 	} else if ok {
 		switch unanswered {
@@ -170,8 +175,11 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
 			return err
 		}
-		var rows []questionRow
 		offset := (int64(page) - 1) * int64(pageSize)
+		if offset >= int64(result.Total) {
+			return nil
+		}
+		var rows []questionRow
 		queryArgs := append([]any{me.traqID}, filterArgs...)
 		queryArgs = append(queryArgs, pageSize, offset)
 		if err := tx.SelectContext(ctx, &rows, `SELECT `+questionColumns+questionsWithProfile+filter+`
@@ -359,7 +367,7 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var current questionRow
 		err := tx.GetContext(ctx, &current, `
-			SELECT id, author_id, title, body, category, status, updated_at, last_activity_at
+			SELECT id, author_id, title, body, category, updated_at, last_activity_at
 			FROM qa_questions WHERE id = ? FOR UPDATE`, id)
 		if err != nil {
 			return notFoundIfNoRows(err, "Question not found")

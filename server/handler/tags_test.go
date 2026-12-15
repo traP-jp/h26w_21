@@ -20,14 +20,14 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 		apiRequest(t, e, http.MethodPut, "/api/questions/0/tags", alice, `{"tags":[]}`, http.StatusBadRequest)
 
 		for _, query := range []string{
-			"query=", "query=%20%E3%80%80", "query=" + strings.Repeat("a", 33), "query=a&query=b",
-			"limit=", "limit=0", "limit=51", "limit=abc", "limit=1&limit=2",
+			"query=", "query=%20%E3%80%80", "query=" + strings.Repeat("a", 33), "query=a&query=b", "query=%FF",
+			"limit=", "limit=0", "limit=51", "limit=abc", "limit=1&limit=2", "limit=%ZZ",
 		} {
 			apiRequest(t, e, http.MethodGet, "/api/tags?"+query, alice, "", http.StatusBadRequest)
 		}
 
 		for _, body := range []string{
-			``, `{}`, `null`, `{"tags":null}`, `{"tags":[null]}`, `{"tags":"Vue"}`, `{"tags":[],"extra":1}`,
+			``, `{}`, `null`, `{"tags":null}`, `{"tags":[null]}`, `{"tags":"Vue"}`, `{"tags":[],"extra":1}`, `{"TAGS":[]}`,
 			`{"tags":[""]}`, `{"tags":[" "]}`, `{"tags":["#Vue"]}`, `{"tags":[" Vue"]}`, `{"tags":["Vue "]}`,
 			`{"tags":["\u3000Vue"]}`, `{"tags":["Vue\n3"]}`, `{"tags":["Vue\r3"]}`,
 			`{"tags":["Vue\u00853"]}`, `{"tags":["Vue\u20283"]}`, `{"tags":["Vue\u20293"]}`,
@@ -74,12 +74,12 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 
 		reordered := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPut, path+"/tags", bob, `{"tags":["vue","Vue"]}`, http.StatusOK))
-		if !slices.Equal(reordered.Tags, []string{"vue", "Vue"}) || reordered.UpdatedAt == closed.UpdatedAt || reordered.LastActivityAt != closed.LastActivityAt {
+		if !slices.Equal(reordered.Tags, []string{"vue", "Vue"}) || reordered.UpdatedAt <= closed.UpdatedAt || reordered.LastActivityAt != closed.LastActivityAt {
 			t.Fatalf("reordered = %+v, closed = %+v", reordered, closed)
 		}
 		// 順序のみ入れ替え
 		swapped := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPut, path+"/tags", carol, `{"tags":["Vue","vue"]}`, http.StatusOK))
-		if !slices.Equal(swapped.Tags, []string{"Vue", "vue"}) || swapped.UpdatedAt == reordered.UpdatedAt || swapped.LastActivityAt != closed.LastActivityAt {
+		if !slices.Equal(swapped.Tags, []string{"Vue", "vue"}) || swapped.UpdatedAt <= reordered.UpdatedAt || swapped.LastActivityAt != closed.LastActivityAt {
 			t.Fatalf("swapped = %+v, reordered = %+v", swapped, reordered)
 		}
 		// 同一配列の再送では updatedAt も lastActivityAt も変わらない
@@ -89,8 +89,13 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 		}
 		// 空配列で全解除
 		cleared := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPut, path+"/tags", bob, `{"tags":[]}`, http.StatusOK))
-		if cleared.Tags == nil || len(cleared.Tags) != 0 || cleared.UpdatedAt == repeated.UpdatedAt || cleared.LastActivityAt != closed.LastActivityAt {
+		if cleared.Tags == nil || len(cleared.Tags) != 0 || cleared.UpdatedAt <= repeated.UpdatedAt || cleared.LastActivityAt != closed.LastActivityAt {
 			t.Fatalf("cleared = %+v", cleared)
+		}
+		// 空配列をさらに再送しても updatedAt は変わらない
+		clearedAgain := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPut, path+"/tags", bob, `{"tags":[]}`, http.StatusOK))
+		if clearedAgain.UpdatedAt != cleared.UpdatedAt || clearedAgain.LastActivityAt != closed.LastActivityAt {
+			t.Fatalf("cleared again = %+v, cleared = %+v", clearedAgain, cleared)
 		}
 	})
 }
@@ -104,15 +109,15 @@ func TestListTagsWithMySQL(t *testing.T) {
 		t.Fatalf("initial tags = %+v", empty)
 	}
 
-	q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b","category":"SysAd","tags":["vue","Vue","Vuetify","Z","a","パス","バス","Vue 3","100%_!tag","一時タグ"]}`)
+	q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b","category":"SysAd","tags":["vue","Vue","Vuetify","Z","a","a\tb","パス","バス","Vue 3","100%_!tag","一時タグ"]}`)
 	postQuestion(t, e, bob, `{"title":"q2","body":"b","category":"SysAd","tags":["Vue","Go","Ｖｕｅ"]}`)
 
 	// 外されたタグは一覧から消える
-	apiRequest(t, e, http.MethodPut, fmt.Sprintf("/api/questions/%d/tags", q1.ID), bob, `{"tags":["vue","Vue","Vuetify","Z","a","パス","バス","Vue 3","100%_!tag"]}`, http.StatusOK)
+	apiRequest(t, e, http.MethodPut, fmt.Sprintf("/api/questions/%d/tags", q1.ID), bob, `{"tags":["vue","Vue","Vuetify","Z","a","a\tb","パス","バス","Vue 3","100%_!tag"]}`, http.StatusOK)
 
-	// 引数なしでは Unicode コードポイント昇順（大文字小文字区別: "100%_!tag" < "Go" < "Vue" < "Vue 3" < "Vuetify" < "Z" < "a" < "vue" < "バス" < "パス" < "Ｖｕｅ"）
+	// 引数なしでは厳密な Unicode コードポイント昇順（"a" < "a\tb" を含む）
 	all := decodeResponse[handler.TagList](t, apiRequest(t, e, http.MethodGet, "/api/tags", alice, "", http.StatusOK))
-	wantAll := []string{"100%_!tag", "Go", "Vue", "Vue 3", "Vuetify", "Z", "a", "vue", "バス", "パス", "Ｖｕｅ"}
+	wantAll := []string{"100%_!tag", "Go", "Vue", "Vue 3", "Vuetify", "Z", "a", "a\tb", "vue", "バス", "パス", "Ｖｕｅ"}
 	if !slices.Equal(all.Items, wantAll) {
 		t.Fatalf("all tags = %v, want %v", all.Items, wantAll)
 	}

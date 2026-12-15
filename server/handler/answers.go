@@ -84,13 +84,16 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
+	// トランザクション内でロック前に非ロック SELECT を行うと MVCC Read View が固定されるため、
+	// 不変の question_id はトランザクション開始前に取得し、ロック取得後に最新の行とリアクションを読む。
+	var questionID int32
+	if err := h.db.GetContext(ctx, &questionID, `SELECT question_id FROM qa_answers WHERE id = ?`, id); err != nil {
+		return notFoundIfNoRows(err, "Answer not found")
+	}
+
 	var saved answerRow
-	var reactions AnswerReactions
+	var stampsByAnswer map[int32][]AnswerStamp
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
-		var questionID int32
-		if err := tx.GetContext(ctx, &questionID, `SELECT question_id FROM qa_answers WHERE id = ?`, id); err != nil {
-			return notFoundIfNoRows(err, "Answer not found")
-		}
 		if err := tx.GetContext(ctx, &questionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
@@ -119,13 +122,15 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 		if err != nil {
 			return err
 		}
-		reactions, err = readAnswerReactions(ctx, tx, id, me.traqID)
+		stampsByAnswer, err = loadAnswerStamps(ctx, tx, []int32{id}, me.traqID)
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	res := saved.answer()
-	res.Reactions = reactions
+	if stamps := stampsByAnswer[id]; stamps != nil {
+		res.Reactions.Stamps = stamps
+	}
 	return c.JSON(http.StatusOK, res)
 }

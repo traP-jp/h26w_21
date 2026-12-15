@@ -61,6 +61,7 @@ func TestAnswerHeartWithMySQL(t *testing.T) {
 
 	// スタンプが付いていてもハート付与・取消はスタンプに影響しない
 	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/answers/%d/stamps/%s", bobAns.ID, stampALower), carol, "", http.StatusOK)
+	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/answers/%d/stamps/%s", selfAns.ID, stampBLower), bob, "", http.StatusOK)
 
 	// 未付与時の DELETE も 200
 	removedBefore := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, bobHeartPath, alice, "", http.StatusOK))
@@ -82,16 +83,21 @@ func TestAnswerHeartWithMySQL(t *testing.T) {
 		t.Fatalf("self answer heart = %+v", selfHearted)
 	}
 
-	// GET /api/questions/:id と PATCH /api/answers/:id に反映され、リアクションだけでは日時が変わらない
+	// GET /api/questions/:id（複数回答＋複数スタンプのグルーピング含む）と PATCH /api/answers/:id（同値・実更新双方）に反映される
 	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, bob, "", http.StatusOK))
 	if detail.UpdatedAt != closed.UpdatedAt || detail.LastActivityAt != bobAns.CreatedAt ||
 		!detail.Answers[0].Reactions.Hearted || !detail.Answers[1].Reactions.Hearted ||
-		len(detail.Answers[1].Reactions.Stamps) != 1 {
+		len(detail.Answers[0].Reactions.Stamps) != 1 || detail.Answers[0].Reactions.Stamps[0].StampID != stampBLower || !detail.Answers[0].Reactions.Stamps[0].Stamped ||
+		len(detail.Answers[1].Reactions.Stamps) != 1 || detail.Answers[1].Reactions.Stamps[0].StampID != stampALower || detail.Answers[1].Reactions.Stamps[0].Stamped {
 		t.Fatalf("detail after heart = %+v", detail)
 	}
-	editedBobAns := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/answers/%d", bobAns.ID), bob, `{"body":"他者回答"}`, http.StatusOK))
-	if !editedBobAns.Reactions.Hearted || len(editedBobAns.Reactions.Stamps) != 1 || editedBobAns.UpdatedAt != bobAns.UpdatedAt {
-		t.Fatalf("patch unchanged answer with reactions = %+v", editedBobAns)
+	editedUnchanged := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/answers/%d", bobAns.ID), bob, `{"body":"他者回答"}`, http.StatusOK))
+	if !editedUnchanged.Reactions.Hearted || len(editedUnchanged.Reactions.Stamps) != 1 || editedUnchanged.UpdatedAt != bobAns.UpdatedAt {
+		t.Fatalf("patch unchanged answer with reactions = %+v", editedUnchanged)
+	}
+	editedChanged := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/answers/%d", bobAns.ID), bob, `{"body":"他者回答・改"}`, http.StatusOK))
+	if !editedChanged.Reactions.Hearted || len(editedChanged.Reactions.Stamps) != 1 || editedChanged.Reactions.Stamps[0].StampID != stampALower || editedChanged.UpdatedAt <= bobAns.UpdatedAt {
+		t.Fatalf("patch changed answer with reactions = %+v", editedChanged)
 	}
 
 	// ハート取り消し後もスタンプは残る
@@ -173,7 +179,7 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 		}
 		rReadd := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, carol, "", http.StatusOK))
 		if len(rReadd.Stamps) != 2 || rReadd.Stamps[0].StampID != stampBLower || rReadd.Stamps[1].StampID != stampALower ||
-			rReadd.Stamps[1].CreatedAt == firstCreatedAt {
+			rReadd.Stamps[1].CreatedAt <= firstCreatedAt {
 			t.Fatalf("after re-add stampA = %+v (old createdAt=%s)", rReadd, firstCreatedAt)
 		}
 

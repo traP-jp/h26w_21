@@ -97,13 +97,15 @@ func (h *Handler) setAnswerStamp(c echo.Context, stamped bool) error {
 		}
 		if stamped {
 			if _, err := tx.ExecContext(ctx, `
-				INSERT IGNORE INTO qa_answer_stamps (answer_id, stamp_id, created_at)
-				VALUES (?, ?, UTC_TIMESTAMP(6))`, answerID, stampID); err != nil {
+				INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
+				VALUES (?, ?, UTC_TIMESTAMP(6))
+				ON DUPLICATE KEY UPDATE answer_id = answer_id`, answerID, stampID); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `
-				INSERT IGNORE INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id)
-				VALUES (?, ?, ?)`, answerID, stampID, me.traqID); err != nil {
+				INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id)
+				VALUES (?, ?, ?)
+				ON DUPLICATE KEY UPDATE traq_id = traq_id`, answerID, stampID, me.traqID); err != nil {
 				return err
 			}
 		} else {

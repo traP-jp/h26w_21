@@ -6,6 +6,8 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -23,15 +25,44 @@ const (
 	maxRequestBytes = 1 << 20
 )
 
+var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
 func badRequest(message string) error {
 	return echo.NewHTTPError(http.StatusBadRequest, message)
+}
+
+func allowedJSONFields(t reflect.Type, allowed map[string]bool) {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return
+	}
+	for field := range t.Fields() {
+		if field.PkgPath != "" && !field.Anonymous {
+			continue
+		}
+		tag := field.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, _, _ := strings.Cut(tag, ",")
+		if name == "" && field.Anonymous {
+			allowedJSONFields(field.Type, allowed)
+			continue
+		}
+		if name == "" {
+			name = field.Name
+		}
+		allowed[name] = true
+	}
 }
 
 // bindJSON はリクエストボディの JSON オブジェクトを dst に読み込む。
 // 次の場合は 400 を返す。
 //   - JSON として読めない、またはオブジェクトでない（null を含む）
 //   - いずれかの項目の値が null
-//   - dst にない項目を含む
+//   - dst にない項目を含む（フィールド名は大文字・小文字を区別する）
 func bindJSON(c echo.Context, dst any) error {
 	raw, err := io.ReadAll(io.LimitReader(c.Request().Body, maxRequestBytes+1))
 	if err != nil {
@@ -45,7 +76,12 @@ func bindJSON(c echo.Context, dst any) error {
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return badRequest("Request body must be a JSON object")
 	}
+	allowed := make(map[string]bool)
+	allowedJSONFields(reflect.TypeOf(dst), allowed)
 	for name, value := range fields {
+		if !allowed[name] {
+			return badRequest("Request body has an unknown field: " + name)
+		}
 		if string(bytes.TrimSpace(value)) == "null" {
 			return badRequest(name + " must not be null")
 		}
@@ -59,9 +95,12 @@ func bindJSON(c echo.Context, dst any) error {
 	return nil
 }
 
-// checkText は、文字列が 1 文字以上 maxLength 文字以下で、空白以外の文字を含むか確認する。
+// checkText は、文字列が有効な UTF-8 かつ 1 文字以上 maxLength 文字以下で、空白以外の文字を含むか確認する。
 // 文字数は Unicode のコードポイントで数える。
 func checkText(name, value string, maxLength int) error {
+	if !utf8.ValidString(value) {
+		return badRequest(name + " must be valid UTF-8")
+	}
 	if utf8.RuneCountInString(value) > maxLength {
 		return badRequest(name + " must be at most " + strconv.Itoa(maxLength) + " characters")
 	}
@@ -80,10 +119,19 @@ func pathID(c echo.Context, name string) (int32, error) {
 	return int32(id), nil
 }
 
+// parseQueryParams は RawQuery をパースし、不正なパーセントエンコーディング等があれば 400 を返す。
+func parseQueryParams(c echo.Context) (url.Values, error) {
+	values, err := url.ParseQuery(c.Request().URL.RawQuery)
+	if err != nil {
+		return nil, badRequest("Invalid query string")
+	}
+	return values, nil
+}
+
 // queryInt はクエリパラメーター name を min 以上 max 以下の整数として読み取る。
 // 指定がなければ fallback を返す。空文字や複数指定は 400 を返す。
-func queryInt(c echo.Context, name string, fallback, min, max int32) (int32, error) {
-	values, ok := c.QueryParams()[name]
+func queryInt(params url.Values, name string, fallback, min, max int32) (int32, error) {
+	values, ok := params[name]
 	if !ok {
 		return fallback, nil
 	}
@@ -99,6 +147,5 @@ func queryInt(c echo.Context, name string, fallback, min, max int32) (int32, err
 
 // escapeLike は SQL の LIKE 句で '!' をエスケープ文字として使うために、'!', '%', '_' をエスケープする。
 func escapeLike(s string) string {
-	r := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
-	return r.Replace(s)
+	return likeEscaper.Replace(s)
 }

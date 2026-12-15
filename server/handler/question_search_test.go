@@ -128,10 +128,13 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			t.Fatalf("unanswered=false = %+v", answeredOnly)
 		}
 
-		// 複合条件
-		combined := listQuestionIDs(t, e, "/api/questions?fullText=vue&author=alice&category=SysAd&tag=TypeScript&status=open&unanswered=false&sort=updated")
-		if !slices.Equal(combined.ids, []int32{q1.ID}) || combined.total != 1 || combined.unansweredCount != 1 {
-			t.Fatalf("combined = %+v", combined)
+		// 複合条件 + 一覧項目内の tags（順序保持）および answerCount の検証
+		combinedPage := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?fullText=vue&author=alice&category=SysAd&tag=TypeScript&status=open&unanswered=false&sort=updated", alice, "", http.StatusOK))
+		if len(combinedPage.Items) != 1 || combinedPage.Total != 1 || combinedPage.UnansweredCount != 1 ||
+			combinedPage.Items[0].ID != q1.ID ||
+			!slices.Equal(combinedPage.Items[0].Tags, []string{"Vue", "TypeScript"}) ||
+			combinedPage.Items[0].AnswerCount != 2 {
+			t.Fatalf("combined = %+v", combinedPage)
 		}
 	})
 

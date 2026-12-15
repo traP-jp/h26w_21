@@ -62,7 +62,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	path := fmt.Sprintf("/api/questions/%d", question.ID)
 	apiRequest(t, e, http.MethodPatch, path, bob, `{"title":"他人の編集"}`, http.StatusForbidden)
 	closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
-	if closed.UpdatedAt == question.UpdatedAt || closed.LastActivityAt != question.LastActivityAt {
+	if closed.UpdatedAt <= question.UpdatedAt || closed.LastActivityAt != question.LastActivityAt {
 		t.Fatalf("close timestamps = %+v, created = %+v", closed, question)
 	}
 
@@ -83,7 +83,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, path, alice, "", http.StatusOK))
 	if detail.Title != "訂正" || detail.Body != "  更新\n" || detail.Status != "closed" ||
 		!detail.Permissions.IsAuthor || detail.Permissions.CanClose ||
-		detail.LastActivityAt == question.LastActivityAt || detail.UpdatedAt != detail.LastActivityAt ||
+		detail.LastActivityAt <= question.LastActivityAt || detail.UpdatedAt != detail.LastActivityAt ||
 		detail.Answers == nil || len(detail.Answers) != 0 {
 		t.Fatalf("persisted question = %+v", detail)
 	}
@@ -108,7 +108,7 @@ func TestQuestionCloseWithMySQL(t *testing.T) {
 
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 		wantPerm := handler.QuestionPermissions{IsAuthor: true, CanClose: false}
-		if closed.Status != "closed" || closed.UpdatedAt == question.UpdatedAt ||
+		if closed.Status != "closed" || closed.UpdatedAt <= question.UpdatedAt ||
 			closed.LastActivityAt != question.LastActivityAt || closed.Permissions != wantPerm {
 			t.Fatalf("closed question = %+v", closed)
 		}

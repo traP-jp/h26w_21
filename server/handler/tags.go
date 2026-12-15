@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -28,6 +29,9 @@ type AuthorList struct {
 }
 
 func validateTag(tag string) error {
+	if !utf8.ValidString(tag) {
+		return badRequest("tag must be valid UTF-8")
+	}
 	runeLen := utf8.RuneCountInString(tag)
 	if runeLen < 1 || runeLen > maxTagLength {
 		return badRequest("tag must be between 1 and 32 characters")
@@ -66,8 +70,8 @@ func validateTags(raw []*string) ([]string, error) {
 	return tags, nil
 }
 
-func querySuggestionText(c echo.Context, required bool) (string, bool, error) {
-	values, ok := c.QueryParams()["query"]
+func querySuggestionText(params url.Values, required bool) (string, bool, error) {
+	values, ok := params["query"]
 	if !ok {
 		if required {
 			return "", false, badRequest("query is required")
@@ -83,11 +87,11 @@ func querySuggestionText(c echo.Context, required bool) (string, bool, error) {
 	return strings.TrimSpace(values[0]), true, nil
 }
 
-func querySuggestionLimit(c echo.Context, fallback int32, hasFallback bool) (int32, bool, error) {
-	if _, ok := c.QueryParams()["limit"]; !ok {
+func querySuggestionLimit(params url.Values, fallback int32, hasFallback bool) (int32, bool, error) {
+	if _, ok := params["limit"]; !ok {
 		return fallback, hasFallback, nil
 	}
-	limit, err := queryInt(c, "limit", fallback, 1, maxSuggestionLimit)
+	limit, err := queryInt(params, "limit", fallback, 1, maxSuggestionLimit)
 	if err != nil {
 		return 0, false, err
 	}
@@ -96,11 +100,15 @@ func querySuggestionLimit(c echo.Context, fallback int32, hasFallback bool) (int
 
 // ListTags は GET /api/tags。使用中のタグ一覧または入力補完候補を返す。
 func (h *Handler) ListTags(c echo.Context) error {
-	queryText, hasQuery, err := querySuggestionText(c, false)
+	params, err := parseQueryParams(c)
 	if err != nil {
 		return err
 	}
-	limit, hasLimit, err := querySuggestionLimit(c, defaultSuggestionLimit, hasQuery)
+	queryText, hasQuery, err := querySuggestionText(params, false)
+	if err != nil {
+		return err
+	}
+	limit, hasLimit, err := querySuggestionLimit(params, defaultSuggestionLimit, hasQuery)
 	if err != nil {
 		return err
 	}
@@ -137,11 +145,15 @@ func (h *Handler) ListTags(c echo.Context) error {
 
 // ListAuthors は GET /api/authors。質問を投稿した部員から入力補完候補を返す。
 func (h *Handler) ListAuthors(c echo.Context) error {
-	queryText, _, err := querySuggestionText(c, true)
+	params, err := parseQueryParams(c)
 	if err != nil {
 		return err
 	}
-	limit, _, err := querySuggestionLimit(c, defaultSuggestionLimit, true)
+	queryText, _, err := querySuggestionText(params, true)
+	if err != nil {
+		return err
+	}
+	limit, _, err := querySuggestionLimit(params, defaultSuggestionLimit, true)
 	if err != nil {
 		return err
 	}
@@ -157,7 +169,7 @@ func (h *Handler) ListAuthors(c echo.Context) error {
 		FROM (SELECT DISTINCT author_id AS traq_id FROM qa_questions) authors
 		LEFT JOIN qa_profiles p ON p.traq_id = authors.traq_id
 		WHERE CONVERT(authors.traq_id USING utf8mb4) COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-		   OR COALESCE(p.display_name, CONVERT(authors.traq_id USING utf8mb4)) COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+		   OR p.display_name COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
 		ORDER BY authors.traq_id ASC
 		LIMIT ?`, pattern, pattern, limit)
 	if err != nil {
@@ -226,14 +238,18 @@ func (h *Handler) ReplaceQuestionTags(c echo.Context) error {
 }
 
 func insertQuestionTags(ctx context.Context, tx *sqlx.Tx, questionID int32, tags []string) error {
-	for i, tag := range tags {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO qa_question_tags (question_id, position, tag) VALUES (?, ?, ?)`,
-			questionID, i, tag); err != nil {
-			return err
-		}
+	if len(tags) == 0 {
+		return nil
 	}
-	return nil
+	placeholders := make([]string, 0, len(tags))
+	args := make([]any, 0, len(tags)*3)
+	for i, tag := range tags {
+		placeholders = append(placeholders, `(?, ?, ?)`)
+		args = append(args, questionID, i, tag)
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO qa_question_tags (question_id, position, tag) VALUES `+strings.Join(placeholders, `, `), args...)
+	return err
 }
 
 func loadQuestionTags(ctx context.Context, tx *sqlx.Tx, questionIDs []int32) (map[int32][]string, error) {

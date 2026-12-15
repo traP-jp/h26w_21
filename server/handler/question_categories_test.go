@@ -91,7 +91,7 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, bob, "", http.StatusOK))
 		if closed.Category != "Game" || updated.Category != "graphics" || updated.Status != "closed" ||
 			updated.Title != created.Title || updated.Body != created.Body ||
-			updated.UpdatedAt == closed.UpdatedAt || updated.LastActivityAt != created.LastActivityAt ||
+			updated.UpdatedAt <= closed.UpdatedAt || updated.LastActivityAt != created.LastActivityAt ||
 			repeated.UpdatedAt != updated.UpdatedAt || repeated.LastActivityAt != updated.LastActivityAt ||
 			detail.Category != "graphics" {
 			t.Fatalf("close = %+v, update = %+v, repeated = %+v, detail = %+v", closed, updated, repeated, detail)

@@ -27,7 +27,7 @@ CREATE TABLE qa_questions (
 CREATE TABLE qa_question_tags (
   question_id INT NOT NULL,
   position SMALLINT UNSIGNED NOT NULL,
-  tag VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  tag VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
   PRIMARY KEY (question_id, position),
   UNIQUE KEY qa_question_tags_question_tag (question_id, tag),
   INDEX qa_question_tags_tag_question (tag, question_id),

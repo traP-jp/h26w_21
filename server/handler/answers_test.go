@@ -41,9 +41,29 @@ func TestAnswersWithMySQL(t *testing.T) {
 	}
 
 	answer := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, alice, `{"body":"訂正済み"}`, http.StatusOK))
-	if answer.QuestionID != question.ID || answer.Body != "訂正済み" || answer.UpdatedAt == first.UpdatedAt {
+	if answer.QuestionID != question.ID || answer.Body != "訂正済み" || answer.UpdatedAt <= first.UpdatedAt {
 		t.Fatalf("updated answer = %+v", answer)
 	}
+
+	// 同じ新本文への並行 PATCH でも最新の本文が返ること（MVCC Read View 固定による古い値返却が起きないこと）
+	t.Run("concurrent patches with same new body return updated body", func(t *testing.T) {
+		bodies := make(chan string, 2)
+		t.Run("parallel", func(t *testing.T) {
+			for i := 0; i < 2; i++ {
+				t.Run(fmt.Sprintf("worker-%d", i), func(t *testing.T) {
+					t.Parallel()
+					res := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, alice, `{"body":"並行更新済み"}`, http.StatusOK))
+					bodies <- res.Body
+				})
+			}
+		})
+		close(bodies)
+		for b := range bodies {
+			if b != "並行更新済み" {
+				t.Fatalf("concurrent patch returned stale body %q, want 並行更新済み", b)
+			}
+		}
+	})
 
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -51,8 +71,8 @@ func TestAnswersWithMySQL(t *testing.T) {
 	restarted := testRouter(connectTestDatabase(t, dsn))
 	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, questionPath, alice, "", http.StatusOK))
 	if len(detail.Answers) != 2 || detail.Answers[0].ID != first.ID || detail.Answers[1].ID != second.ID ||
-		detail.Answers[0].Body != answer.Body || !detail.Answers[0].Permissions.IsAuthor || detail.Answers[1].Permissions.IsAuthor ||
-		detail.UpdatedAt != closed.UpdatedAt || detail.LastActivityAt != answer.UpdatedAt {
+		detail.Answers[0].Body != "並行更新済み" || !detail.Answers[0].Permissions.IsAuthor || detail.Answers[1].Permissions.IsAuthor ||
+		detail.UpdatedAt != closed.UpdatedAt || detail.LastActivityAt != detail.Answers[0].UpdatedAt {
 		t.Fatalf("persisted answers = %+v", detail)
 	}
 }

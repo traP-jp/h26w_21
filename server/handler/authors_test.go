@@ -16,9 +16,9 @@ func TestListAuthorsValidation(t *testing.T) {
 	e := testRouter(nil)
 	apiRequest(t, e, http.MethodGet, "/api/authors?query=a", "", "", http.StatusUnauthorized)
 	for _, query := range []string{
-		"", "limit=5", "query=", "query=%20%E3%80%80", "query=" + strings.Repeat("a", 33),
+		"", "limit=5", "query=", "query=%20%E3%80%80", "query=" + strings.Repeat("a", 33), "query=%FF",
 		"query=a&query=b", "query=a&limit=", "query=a&limit=0", "query=a&limit=51",
-		"query=a&limit=abc", "query=a&limit=1&limit=2",
+		"query=a&limit=abc", "query=a&limit=1&limit=2", "query=a&limit=%ZZ",
 	} {
 		path := "/api/authors"
 		if query != "" {
