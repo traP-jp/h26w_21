@@ -40,9 +40,12 @@ import QuestionList from "../components/QuestionList.vue";
 import QuestionToolbar from "../components/QuestionToolbar.vue";
 import { useQuestions } from "../composables/useQuestions";
 import { useScrollRestoration } from "../composables/useScrollRestoration";
+import { validPostText } from "../lib/post";
 import {
   DEFAULT_QUESTION_PAGE_SIZE,
   isCategory,
+  isValidTag,
+  MAX_SEARCH_LENGTH,
   normalizeTag,
   QUESTION_SORTS,
   QUESTION_STATUS_FILTERS,
@@ -55,9 +58,16 @@ const route = useRoute();
 const category = computed(() =>
   isCategory(route.query.category) ? route.query.category : undefined,
 );
-const tag = computed(() =>
-  typeof route.query.tag === "string" ? normalizeTag(route.query.tag) || undefined : undefined,
-);
+const tag = computed(() => {
+  if (typeof route.query.tag !== "string") return undefined;
+  const normalized = normalizeTag(route.query.tag);
+  return isValidTag(normalized) ? normalized : undefined;
+});
+const fullText = computed(() => {
+  if (typeof route.query.fullText !== "string") return undefined;
+  const trimmed = route.query.fullText.trim();
+  return validPostText(trimmed, MAX_SEARCH_LENGTH) ? trimmed : undefined;
+});
 const router = useRouter();
 const tab = computed<QuestionTab>(() =>
   route.query.tab === "unresolved" ? "unresolved" : "timeline",
@@ -88,8 +98,7 @@ const sortBy = computed<QuestionSort>({
   },
 });
 const filters = computed(() => ({
-  fullText:
-    typeof route.query.fullText === "string" ? route.query.fullText.trim() || undefined : undefined,
+  fullText: fullText.value,
   status:
     tab.value === "unresolved"
       ? ("open" as const)
