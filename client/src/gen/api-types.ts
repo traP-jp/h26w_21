@@ -28,26 +28,6 @@ export interface paths {
     patch: operations["updateMe"];
     trace?: never;
   };
-  "/api/categories": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * 質問に指定できるカテゴリを取得する
-     * @description 表示順に返す。名前や件数は固定せず、質問の作成・編集や検索には ID を使う。
-     */
-    get: operations["listCategories"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/tags": {
     parameters: {
       query?: never;
@@ -82,7 +62,7 @@ export interface paths {
      *     keyword と fullText の同時指定は 400 になる。どちらも省略した場合は文字列で絞り込まない。
      *     検索文字列は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割する。
      *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
-     *     カテゴリ名とタグ名は照合対象外。絞り込みには categoryId と tag を使う。
+     *     カテゴリ名とタグ名は照合対象外。絞り込みには category と tag を使う。
      *     絞り込み、並べ替え、ページ分割の順に処理する。
      *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
@@ -91,8 +71,8 @@ export interface paths {
     put?: never;
     /**
      * 質問を投稿する
-     * @description タイトル、本文、GET /api/categories で取得したカテゴリ ID の 3 項目が必須。
-     *     カテゴリ一覧にない ID は 400 になる。タグを省略した場合は空配列として扱う。
+     * @description タイトル、本文、カテゴリ名の 3 項目が必須。
+     *     検索専用の all や未定義のカテゴリ名は 400 になる。タグを省略した場合は空配列として扱う。
      *     成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
      */
     post: operations["createQuestion"];
@@ -126,7 +106,7 @@ export interface paths {
     /**
      * 自分の質問を編集する
      * @description 質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
-     *     カテゴリ一覧にない ID は 400 になる。
+     *     検索専用の all や未定義のカテゴリ名は 400 になる。
      *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
      *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
@@ -343,18 +323,20 @@ export interface components {
       displayName: components["schemas"]["DisplayName"];
     };
     /**
-     * Format: int32
-     * @description 名前が変わっても同じカテゴリを指す ID。書き込み時はカテゴリ一覧にある ID を指定する。
+     * @description 質問に指定するカテゴリ名。大文字と小文字を区別する。班名に限定せず、「役員会」は設けない。
+     * @enum {string}
      */
-    CategoryId: number;
-    Category: {
-      id: components["schemas"]["CategoryId"];
-      /** @description カテゴリの表示名。班名に限定しない。「役員会」は設けない。 */
-      name: string;
-    };
-    CategoryList: {
-      items: components["schemas"]["Category"][];
-    };
+    Category:
+      | "algorithm"
+      | "CTF"
+      | "Game"
+      | "graphics"
+      | "Kaggle"
+      | "sound"
+      | "SysAd"
+      | "traP"
+      | "univ"
+      | "others";
     /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
     Tag: string;
     /** @description 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。 */
@@ -370,13 +352,13 @@ export interface components {
     CreateQuestionRequest: {
       title: components["schemas"]["QuestionTitle"];
       body: components["schemas"]["PostBody"];
-      categoryId: components["schemas"]["CategoryId"];
+      category: components["schemas"]["Category"];
       tags?: components["schemas"]["Tags"];
     };
     UpdateQuestionRequest: {
       title?: components["schemas"]["QuestionTitle"];
       body?: components["schemas"]["PostBody"];
-      categoryId?: components["schemas"]["CategoryId"];
+      category?: components["schemas"]["Category"];
     };
     ReplaceQuestionTagsRequest: {
       tags: components["schemas"]["Tags"];
@@ -657,29 +639,6 @@ export interface operations {
       500: components["responses"]["InternalServerError"];
     };
   };
-  listCategories: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description 選択可能なカテゴリの一覧 */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CategoryList"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      500: components["responses"]["InternalServerError"];
-    };
-  };
   listTags: {
     parameters: {
       query?: never;
@@ -721,8 +680,11 @@ export interface operations {
          * @example Vue TypeScript
          */
         fullText?: components["schemas"]["SearchText"];
-        /** @description 指定したカテゴリの質問だけを返す。範囲内で存在しない ID は 200 で items を空配列、total を 0 として返す。 */
-        categoryId?: components["schemas"]["CategoryId"];
+        /**
+         * @description カテゴリ名の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+         * @example SysAd
+         */
+        category?: components["schemas"]["Category"] | "all";
         /** @description 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。 */
         tag?: components["schemas"]["Tag"];
         /** @description open は受付中、closed はクローズ済みの質問を返す。省略時は両方を含む。 */
@@ -777,7 +739,7 @@ export interface operations {
          * @example {
          *       "title": "Vue の型定義について",
          *       "body": "型を共有する方法を教えてください。",
-         *       "categoryId": 1,
+         *       "category": "SysAd",
          *       "tags": [
          *         "Vue",
          *         "TypeScript"
@@ -799,10 +761,7 @@ export interface operations {
            *       "id": 42,
            *       "title": "Vue の型定義について",
            *       "body": "型を共有する方法を教えてください。",
-           *       "category": {
-           *         "id": 1,
-           *         "name": "ゲーム制作"
-           *       },
+           *       "category": "SysAd",
            *       "tags": [
            *         "Vue",
            *         "TypeScript"

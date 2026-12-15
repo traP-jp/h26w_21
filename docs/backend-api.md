@@ -8,14 +8,16 @@
 
 | 対象 | 現行実装 | 移行先 |
 | --- | --- | --- |
-| 質問の作成・編集 | Go サーバーと MSW はどちらもタイトル・本文・カテゴリ名（`category`）を受け付ける。MSW は作成・編集時に `tags` も指定できる | カテゴリは `categoryId` で指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
+| 質問の作成・編集 | Go サーバーと MSW はどちらもタイトル・本文・カテゴリ名（`category`）を受け付ける。MSW は作成・編集時に `tags` も指定できる | カテゴリは引き続き `category` に名前を指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
 | 質問一覧 | Go サーバーはカテゴリ名での絞り込み、新着順・気になる順に対応。MSW はタイトル・カテゴリ名・質問者の traQ ID を検索 | キーワード検索と全文検索を分離。カテゴリ・タグ・開閉状態・回答の有無での絞り込み、最終更新順・回答数順に対応 |
 | クローズ | Go サーバーの `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できる | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。クローズ後も回答・編集可能 |
 | 操作権限 | 質問詳細の `permissions.canChangeStatus` で開閉操作の可否を返す | 質問と各回答の `permissions.isAuthor` でそれぞれ投稿者本人かを示す。質問は `permissions.canClose` も返す |
 | 「気になる」の公開範囲 | 現行サーバーの `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能 | 公開方針が決まるまで部員一覧を仕様から除外。移行時にサーバー側のルートも見直す |
 | 回答 | サーバーにリアクション、通知は未実装 | ハートとスタンプを追加。質問者に回答を通知する |
 
-現行の Go サーバーで指定できる `category` は `algorithm`、`SysAd`、`graphics`、`sound`、`CTF`、`game`、`kaggle`、`Univ`、`日常` です。大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
+移行先の `Category` は `algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others` の 10 種類です。大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
+
+現行のフロントエンド、MSW、Go サーバー、DB は旧 9 種類のままです。移行時には `game`、`kaggle`、`Univ` をそれぞれ `Game`、`Kaggle`、`univ` に変更し、`traP` と `others` を追加します。`日常` は廃止するため、該当する既存の質問があれば移行先を決めてください。
 
 ## 合意事項と設計上の選択
 
@@ -26,7 +28,7 @@
 
 ### 保留事項
 
-- カテゴリ名・件数、サービスの正式名称。
+- サービスの正式名称。
 - 自動クローズの期間と起点、お礼コメントとクローズ通知。
 - 質問へのスタンプ、回答へのグッド、リアクションした人の公開範囲。
 - UUID 形式が正しくても traQ に存在しないスタンプ ID の確認方法とエラー応答。
@@ -36,7 +38,6 @@
 
 | メソッド | パス | 概要 | 成功時 |
 | --- | --- | --- | --- |
-| `GET` | [`/api/categories`](#get-apicategories) | カテゴリ一覧を取得する | `200` |
 | `GET` | [`/api/tags`](#get-apitags) | 使用中のタグを取得する | `200` |
 | `GET` | [`/api/questions`](#get-apiquestions) | 質問を検索する | `200` |
 | `POST` | [`/api/questions`](#post-apiquestions) | 質問を投稿する | `201` |
@@ -57,14 +58,6 @@
 
 ## API リファレンス
 
-### `GET /api/categories`
-
-選択可能なカテゴリを表示順に返します。名称をコードに固定せず、取得した `id` を作成・編集・検索に使用します。以下の名称と ID は例です。
-
-```json
-{"items":[{"id":1,"name":"ゲーム制作"}]}
-```
-
 ### `GET /api/tags`
 
 質問に付いているタグを重複なく、タグ名の昇順（Unicode コードポイント順、大文字と小文字を区別）で返します。入力補完用の一覧で、未登録の名前も投稿時や編集時に指定できます。
@@ -83,7 +76,7 @@
 | --- | --- | --- |
 | `keyword` | 指定なし | タイトル・質問者の traQ ID・表示名を AND 検索 |
 | `fullText` | 指定なし | タイトル・質問本文・回答本文を AND 検索 |
-| `categoryId` | 指定なし | カテゴリ ID が一致する質問。範囲内で存在しない ID には `200` で `items: []`、`total: 0` を返す |
+| `category` | 指定なし | カテゴリ名の完全一致で絞り込み。`all` または省略で全カテゴリ。未定義の値は `400` |
 | `tag` | 指定なし | 指定したタグが付いた質問。大文字と小文字を区別して完全一致 |
 | `status` | 指定なし | `open` は受付中、`closed` はクローズ済み。省略時は両方 |
 | `unanswered` | 指定なし | `true` は回答が 0 件、`false` は 1 件以上。省略時は回答数を問わない。小文字の `true` と `false` のみ受け付け、`1`、`0`、`TRUE` などは `400` |
@@ -97,7 +90,7 @@
 
 全文検索では、同じ質問の本文と回答、または別々の回答に語が分かれていても一致します。複数の回答に一致しても、質問を 1 件として `total` を集計し、ページを分けます。
 
-`keyword` と `fullText` はどちらか一方だけ指定できます。両方を省略すると文字列では絞り込みません。カテゴリ名・タグ名はどちらの検索にも含めず、`categoryId`・`tag` で絞り込みます。
+`keyword` と `fullText` はどちらか一方だけ指定できます。両方を省略すると文字列では絞り込みません。カテゴリ名・タグ名はどちらの検索にも含めず、`category`・`tag` で絞り込みます。
 
 #### 検索例
 
@@ -105,7 +98,7 @@
 - `GET /api/questions?keyword=Vue%20%40alice` は、タイトルに「Vue」を含み、質問者の traQ ID が `alice` の質問にも一致します。ID は先頭に `@` を付けて照合するため、`keyword=@` は他の条件を満たす全件に一致します。
 - `GET /api/questions?fullText=Vue%20TypeScript` は、質問本文に「Vue」、回答本文に「TypeScript」がある質問にも一致します。
 - `GET /api/questions?keyword=%40alice&fullText=Vue` は、2 種類の検索を同時に指定しているため `400 Bad Request` を返します。
-- `GET /api/questions?keyword=vue&categoryId=1&tag=TypeScript&sort=updated` は、キーワード・カテゴリ・タグの全条件を満たす質問を最終更新順に返します。
+- `GET /api/questions?keyword=vue&category=SysAd&tag=TypeScript&sort=updated` は、キーワード・カテゴリ・タグの全条件を満たす質問を最終更新順に返します。
 - `GET /api/questions?status=open&unanswered=true` は未回答タブの条件です。`unanswered=true` だけなら、回答がないまま閉じた質問も含みます。
 - `GET /api/questions?status=open&sort=answers` は受付中の質問を回答数が多い順に返します。
 
@@ -139,17 +132,17 @@
 
 ### `POST /api/questions`
 
-現行の質問作成モーダルはカテゴリ名を `category` に入れて送信します。移行後はカテゴリ一覧から選んだ ID を `categoryId` に入れ、次の形式で送信します。
+移行後は `Category` に定義されたカテゴリ名を `category` に指定します。
 
 | 項目 | 必須 | 入力と送信値 |
 | --- | --- | --- |
 | `title` | 必須 | 空白以外を含む 120 文字以内のタイトル |
 | `body` | 必須 | 空白以外を含む 20,000 文字以内の Markdown 本文 |
-| `categoryId` | 必須 | `GET /api/categories` で取得した 1 件の `id`。一覧にない ID は `400` |
+| `category` | 必須 | `Category` に定義された名前を 1 つ指定。`all` は指定不可 |
 | `tags` | 任意 | 表示用の先頭の `#` と前後の空白を除き、重複を取り除いた配列。1 件 32 文字、合計 50 件まで。指定順を保持し、省略時は `[]` として扱う |
 
 ```json
-{"title":"Vue の型定義について","body":"型を共有する方法を教えてください。","categoryId":1,"tags":["Vue","TypeScript"]}
+{"title":"Vue の型定義について","body":"型を共有する方法を教えてください。","category":"SysAd","tags":["Vue","TypeScript"]}
 ```
 
 成功すると `201` で、一覧の項目に `body` を加えた `Question` を返します。初期状態は `open`、`answerCount` と `interestCount` は 0 で、`createdAt`、`updatedAt`、`lastActivityAt` は同じです。
@@ -173,7 +166,7 @@
 
 ### `PATCH /api/questions/{questionId}`
 
-質問者本人が `title`、`body`、`categoryId` のうち 1 つ以上を指定します。選択できないカテゴリ、`tags` や `status` の混入は `400` です。指定された項目だけを更新し、保存した `Question` を返します。カテゴリだけが変わった場合は `updatedAt` のみ、タイトルまたは本文も変わった場合は `lastActivityAt` も更新します。
+質問者本人が `title`、`body`、`category` のうち 1 つ以上を指定します。選択できないカテゴリ、`tags` や `status` の混入は `400` です。指定された項目だけを更新し、保存した `Question` を返します。カテゴリだけが変わった場合は `updatedAt` のみ、タイトルまたは本文も変わった場合は `lastActivityAt` も更新します。
 
 ### `PUT /api/questions/{questionId}/tags`
 
@@ -338,11 +331,11 @@
 
 | 項目 | 仕様 |
 | --- | --- |
-| ID | 質問・回答・カテゴリの ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
+| ID | 質問・回答の ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
 | 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じです。質問の更新規則は [並び順と日時](#並び順と日時) を参照してください。回答は本文が変わったときに `updatedAt` を更新します。 |
 | 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字、タグが 32 文字、`keyword` と `fullText` がそれぞれ 120 文字です。文字数は Unicode コードポイントで数えます。空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
-| カテゴリ | 作成・編集・検索では `GET /api/categories` で取得した ID を `categoryId` に指定します。質問の `category` は常に `id` と `name` を持つオブジェクトです。 |
+| カテゴリ | 質問の `category` は必須の文字列です。作成・編集・検索・レスポンスで同じ `Category` enum を使います。検索専用の `all` を作成・編集で指定すると `400` です。 |
 | 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の合計人数を表します。 |
 | プロフィールと投稿者 | `displayName` と `traqId` を含みます。表示名の初期値は traQ ID です。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
 
@@ -376,13 +369,13 @@ Vite の開発用プロキシは `/api` をバックエンドに転送し、次�
 
 ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。現行サーバーでは開発用の `mock-admin` に管理者権限があります。
 
-以下は現行の Go サーバー用の例です。移行後は質問作成時の `"category":"日常"` を、カテゴリ一覧で取得した ID を使って `"categoryId":1` のように書き換えます。
+以下は現行の Go サーバーと移行先で共通の例です。
 
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' \
   http://127.0.0.1:8080/api/questions
 
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"日常"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"SysAd"}' \
   http://127.0.0.1:8080/api/questions
 ```
