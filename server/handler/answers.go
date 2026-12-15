@@ -85,6 +85,7 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved answerRow
+	var reactions AnswerReactions
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var questionID int32
 		if err := tx.GetContext(ctx, &questionID, `SELECT question_id FROM qa_answers WHERE id = ?`, id); err != nil {
@@ -115,10 +116,16 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 			}
 		}
 		saved, err = readAnswer(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		reactions, err = readAnswerReactions(ctx, tx, id, me.traqID)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, saved.answer())
+	res := saved.answer()
+	res.Reactions = reactions
+	return c.JSON(http.StatusOK, res)
 }

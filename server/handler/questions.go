@@ -273,13 +273,22 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	me := currentMember(c)
 	var question questionRow
 	var answers []answerRow
+	var stampsByAnswer map[int32][]AnswerStamp
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		question, err = readQuestion(ctx, tx, id, me.traqID)
 		if err != nil {
 			return err
 		}
-		return tx.SelectContext(ctx, &answers, selectAnswers+`
-			WHERE a.question_id = ? ORDER BY a.created_at, a.id`, id)
+		if err := tx.SelectContext(ctx, &answers, selectAnswers+`
+			WHERE a.question_id = ? ORDER BY a.created_at, a.id`, id); err != nil {
+			return err
+		}
+		answerIDs := make([]int32, 0, len(answers))
+		for _, a := range answers {
+			answerIDs = append(answerIDs, a.ID)
+		}
+		stampsByAnswer, err = loadAnswerStamps(ctx, tx, answerIDs, me.traqID)
+		return err
 	})
 	if err != nil {
 		return err
@@ -291,8 +300,12 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 		Permissions: question.permissions(me),
 	}
 	for _, answer := range answers {
+		item := answer.answer()
+		if stamps := stampsByAnswer[answer.ID]; stamps != nil {
+			item.Reactions.Stamps = stamps
+		}
 		detail.Answers = append(detail.Answers, AnswerDetail{
-			Answer:      answer.answer(),
+			Answer:      item,
 			Permissions: AnswerPermissions{IsAuthor: me.traqID == answer.AuthorID},
 		})
 	}
