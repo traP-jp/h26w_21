@@ -85,6 +85,9 @@ export function useQuestionDetail(questionId: () => number) {
     } else {
       if (current.status !== saved.status && current.answerCount === 0) countReloadKey.value++;
       Object.assign(current, saved);
+      if (saved.status === "closed" && !("permissions" in saved)) {
+        current.permissions = { ...current.permissions, canClose: false };
+      }
     }
     if (needsReload) reloadRequest.value = { afterSave: true };
   }
