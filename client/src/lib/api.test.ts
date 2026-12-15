@@ -124,3 +124,32 @@ test("タグ補完は query の部分一致（大文字小文字無視）と lim
   await expect(api.getTags({ query: "a".repeat(33) }, signal)).rejects.toThrow("入力内容");
   await expect(api.getTags({ limit: 51 }, signal)).rejects.toThrow("入力内容");
 });
+
+test("全文検索は質問と複数の回答を横断し、タグと併用して質問単位で集計する", async () => {
+  const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: "Go", pageSize: 1 };
+  const result = await api.getQuestions(query, signal);
+  expect(result.total).toBe(1);
+  expect(result.items[0].id).toBe(42);
+  expect((await api.getQuestions({ ...query, tag: "C++" }, signal)).total).toBe(0);
+  expect((await api.getQuestions({ ...query, page: 2 }, signal)).items).toEqual([]);
+});
+
+test("受付中かつ未回答の件数は全体のバッジと一致し、回答ありの条件と独立する", async () => {
+  const open = await api.getQuestions({ status: "open" }, signal);
+  const unanswered = await api.getQuestions({ status: "open", unanswered: true }, signal);
+  const answered = await api.getQuestions({ status: "open", unanswered: false }, signal);
+  expect(unanswered.total).toBe(open.unansweredCount);
+  expect(unanswered.items.every((q) => q.status === "open" && !q.answerCount)).toBe(true);
+  expect(answered.total).toBe(open.total - unanswered.total);
+  expect(answered.items.every((q) => q.status === "open" && q.answerCount > 0)).toBe(true);
+});
+
+test("更新順と回答数順はそれぞれ最終活動日時と回答数の降順になる", async () => {
+  const { mockQuestions } = await import("../mocks/data/questions");
+  mockQuestions[1].lastActivityAt = "2030-01-01T00:00:00Z";
+  const updated = await api.getQuestions({ sort: "updated" }, signal);
+  expect(updated.items[0].id).toBe(mockQuestions[1].id);
+  const answers = await api.getQuestions({ sort: "answers" }, signal);
+  const counts = answers.items.map((q) => q.answerCount);
+  expect(counts).toEqual([...counts].sort((a, b) => b - a));
+});

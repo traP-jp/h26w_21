@@ -1,6 +1,6 @@
 <template>
   <AppHeader>
-    <template #search><SearchField :tag="tag" /></template>
+    <template #search><SearchField /></template>
   </AppHeader>
   <v-main tag="div">
     <div class="layout" :class="{ detail }">

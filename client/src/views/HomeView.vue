@@ -1,6 +1,12 @@
 <template>
   <QuestionLayout :category="category" :tag="tag" :unanswered-count="unansweredCount">
-    <QuestionToolbar v-model:sort="sortBy" />
+    <h1 class="d-sr-only">質問一覧</h1>
+    <QuestionToolbar
+      :tab="tab"
+      v-model:status="status"
+      v-model:sort="sortBy"
+      @update:tab="setTab"
+    />
 
     <QuestionList
       :questions="questions"
@@ -25,8 +31,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { useRoute } from "vue-router";
+import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import PaginationBar from "../components/PaginationBar.vue";
 import QuestionLayout from "../components/QuestionLayout.vue";
@@ -34,7 +40,15 @@ import QuestionList from "../components/QuestionList.vue";
 import QuestionToolbar from "../components/QuestionToolbar.vue";
 import { useQuestions } from "../composables/useQuestions";
 import { useScrollRestoration } from "../composables/useScrollRestoration";
-import { DEFAULT_QUESTION_PAGE_SIZE, isCategory, normalizeTag } from "../lib/question";
+import {
+  DEFAULT_QUESTION_PAGE_SIZE,
+  isCategory,
+  normalizeTag,
+  QUESTION_SORTS,
+  QUESTION_STATUS_FILTERS,
+  type QuestionTab,
+  type QuestionStatusFilter,
+} from "../lib/question";
 import type { QuestionSort } from "../types/question";
 
 const route = useRoute();
@@ -44,8 +58,46 @@ const category = computed(() =>
 const tag = computed(() =>
   typeof route.query.tag === "string" ? normalizeTag(route.query.tag) || undefined : undefined,
 );
-const sortBy = ref<QuestionSort>("newest");
+const router = useRouter();
+const tab = computed<QuestionTab>(() =>
+  route.query.tab === "unresolved" ? "unresolved" : "timeline",
+);
+function setTab(value: QuestionTab) {
+  if (value === tab.value) return;
+  void router.push({
+    name: "home",
+    query: { ...route.query, tab: value === "timeline" ? undefined : value, status: undefined },
+  });
+}
+const status = computed<QuestionStatusFilter>({
+  get() {
+    const value = QUESTION_STATUS_FILTERS.find((item) => item.value === route.query.status)?.value;
+    if (tab.value === "unresolved" && (value === "open" || value === "closed")) return "all";
+    return value ?? "all";
+  },
+  set(value) {
+    void router.replace({ query: { ...route.query, status: value === "all" ? undefined : value } });
+  },
+});
+const sortBy = computed<QuestionSort>({
+  get: () => QUESTION_SORTS.find((item) => item.value === route.query.sort)?.value ?? "updated",
+  set(value) {
+    void router.replace({
+      query: { ...route.query, sort: value === "updated" ? undefined : value },
+    });
+  },
+});
 const filters = computed(() => ({
+  fullText:
+    typeof route.query.fullText === "string" ? route.query.fullText.trim() || undefined : undefined,
+  status:
+    tab.value === "unresolved"
+      ? ("open" as const)
+      : status.value === "closed" || status.value === "open"
+        ? status.value
+        : undefined,
+  unanswered:
+    status.value === "unanswered" ? true : status.value === "answered" ? false : undefined,
   category: category.value,
   tag: tag.value,
   sort: sortBy.value,

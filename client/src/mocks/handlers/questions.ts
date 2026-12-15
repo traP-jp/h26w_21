@@ -7,6 +7,8 @@ import {
   isCategory,
   isValidTag,
   MAX_TAG_LENGTH,
+  MAX_SEARCH_LENGTH,
+  QUESTION_SORTS,
 } from "../../lib/question";
 import type { QuestionSummary, QuestionsQuery } from "../../types/question";
 import { type MockQuestionRecord, mockQuestions } from "../data/questions";
@@ -70,15 +72,26 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
 function parseQuery(params: URLSearchParams) {
   const category = params.get("category") ?? "all";
   const tag = params.get("tag");
-  const sort = params.get("sort") ?? "newest";
+  const sort = QUESTION_SORTS.find(
+    (item) => item.value === (params.get("sort") ?? "newest"),
+  )?.value;
+  const fullText = params.get("fullText") ?? undefined;
+  const status = params.get("status") ?? undefined;
+  const unanswered = params.get("unanswered");
+  if (fullText !== undefined && !validPostText(fullText, MAX_SEARCH_LENGTH)) return;
+  if (status !== undefined && status !== "open" && status !== "closed") return;
+  if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
   const page = positiveInt(params.get("page") ?? "1");
   const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
-  if (!page || !pageSize || (sort !== "newest" && sort !== "interest")) return;
+  if (!page || !pageSize || !sort) return;
   if (category !== "all" && !isCategory(category)) return;
   if (tag !== null && !isValidTag(tag)) return;
 
   const query = {
     category,
+    fullText,
+    status,
+    unanswered: unanswered === null ? undefined : unanswered === "true",
     tag: tag ?? undefined,
     sort,
     page,
@@ -111,10 +124,29 @@ export const questionHandlers = [
     const query = parseQuery(new URL(request.url).searchParams);
     if (!query) return invalid();
     const { category, tag, sort, page, pageSize } = query;
-    const filtered = mockQuestions.filter(
-      (q) => (category === "all" || q.category === category) && (!tag || q.tags.includes(tag)),
-    );
+    const terms = query.fullText
+      ?.toLowerCase()
+      .split(/\p{White_Space}+/u)
+      .filter(Boolean);
+    const filtered = mockQuestions.filter((q) => {
+      if (category !== "all" && q.category !== category) return false;
+      if (tag && !q.tags.includes(tag)) return false;
+      if (query.status && q.status !== query.status) return false;
+      if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
+        return false;
+      if (!terms) return true;
+      const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map((text) =>
+        text.toLowerCase(),
+      );
+      return terms.every((term) => texts.some((text) => text.includes(term)));
+    });
     filtered.sort((a, b) => {
+      if (sort === "updated" && a.lastActivityAt !== b.lastActivityAt) {
+        const diff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
+        if (diff) return diff;
+      }
+      if (sort === "answers" && a.answerCount !== b.answerCount)
+        return b.answerCount - a.answerCount;
       if (sort === "interest" && a.interestCount !== b.interestCount)
         return b.interestCount - a.interestCount;
       return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;

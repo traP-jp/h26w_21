@@ -85,19 +85,29 @@ const categoryItems = [
 const route = useRoute();
 const homeQuery = computed(() => (route.name === "home" ? route.query : undefined));
 
+const unansweredActive = computed(
+  () =>
+    route.name === "home" &&
+    route.query.tab === "unresolved" &&
+    route.query.status === "unanswered" &&
+    !props.tag &&
+    !props.category &&
+    !route.query.fullText,
+);
 const navItems = computed(() => [
   {
     key: "home",
     to: { name: "home" },
     icon: mdiHomeOutline,
     label: "ホーム",
-    active: route.name === "home" && !props.tag && !props.category,
+    active: route.name === "home" && !unansweredActive.value && !props.tag && !props.category,
   },
   {
     key: "unanswered",
+    to: { name: "home", query: { tab: "unresolved", status: "unanswered" } },
     icon: mdiHelpCircleOutline,
     label: "未回答の質問（全体）",
-    active: false,
+    active: unansweredActive.value,
     badge: props.unansweredCount ?? undefined,
   },
   {

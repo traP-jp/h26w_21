@@ -11,6 +11,8 @@ export const QUESTION_STATUS_LABELS = {
 } satisfies Record<QuestionSummary["status"], string>;
 
 export const QUESTION_SORTS = [
+  { value: "updated", label: "更新順" },
+  { value: "answers", label: "回答数順" },
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
 ] satisfies { value: QuestionSort; label: string }[];
@@ -58,3 +60,19 @@ export function updateTags(current: readonly string[], values: readonly string[]
   const retained = current.filter((tag) => next.delete(tag));
   return [...retained, ...next];
 }
+
+export const MAX_SEARCH_LENGTH = 120;
+export const QUESTION_TABS = [
+  { value: "timeline", label: "タイムライン" },
+  { value: "unresolved", label: "未解決" },
+] as const;
+export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
+
+export const QUESTION_STATUS_FILTERS = [
+  { value: "all", label: "すべてのステータス" },
+  { value: "open", label: QUESTION_STATUS_LABELS.open },
+  { value: "closed", label: QUESTION_STATUS_LABELS.closed },
+  { value: "unanswered", label: "未回答" },
+  { value: "answered", label: "回答あり" },
+] as const;
+export type QuestionStatusFilter = (typeof QUESTION_STATUS_FILTERS)[number]["value"];
