@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | 質問の作成・編集 | Go サーバーと MSW はどちらもタイトル・本文・カテゴリ名（`category`）を受け付ける。MSW は作成・編集時に `tags` も指定できる | カテゴリは `categoryId` で指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
 | 質問一覧 | Go サーバーはカテゴリ名での絞り込み、新着順・気になる順に対応。MSW はタイトル・カテゴリ名・質問者の traQ ID を検索 | キーワード検索と全文検索を分離。カテゴリ・タグ・開閉状態・回答の有無での絞り込み、最終更新順・回答数順に対応 |
-| クローズ | Go サーバーの `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できる | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。`canChangeStatus` を `canClose` に変更 |
+| クローズ | Go サーバーの `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できる | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。クローズ後も回答・編集可能 |
+| 操作権限 | 質問詳細の `permissions.canChangeStatus` で開閉操作の可否を返す | 質問と各回答の `permissions.isAuthor` でそれぞれ投稿者本人かを示す。質問は `permissions.canClose` も返す |
 | 「気になる」の公開範囲 | 現行サーバーの `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能 | 公開方針が決まるまで部員一覧を仕様から除外。移行時にサーバー側のルートも見直す |
 | 回答 | サーバーにリアクション、通知は未実装 | ハートとスタンプを追加。質問者に回答を通知する |
 
@@ -19,14 +20,14 @@
 ## 合意事項と設計上の選択
 
 - **分類と検索**　カテゴリは班名に限定せず、「役員会」は設けません。すべての質問にカテゴリが 1 つ必要です。タグは全部員が編集でき、キーワード検索とタグ検索を併用できます。
-- **質問の開閉**　手動で閉じられるのは質問者だけです。自動クローズも行い、どちらの場合も再開できません。今回の設計では状態を `open` と `closed` に限定し、回答の有無は別の条件として指定できます。
+- **質問の開閉**　手動で閉じられるのは質問者だけです。自動クローズも行い、どちらの場合も再開できません。`closed` でも回答の投稿、質問・回答・タグの編集、リアクションができます。回答の有無は開閉状態とは別に絞り込めます。
 - **リアクション**　質問への「気になる」、質問者から回答へのハート、部員から回答へのスタンプを扱います。いずれも付与と取り消しができ、同じ操作を再送しても重複しません。
 - **編集と通知**　質問・回答は後から編集できます。編集履歴は残さず、作成日時と更新日時を保持します。質問者への回答通知はサーバーが担い、通知方法に依存する API は設けません。
 
 ### 保留事項
 
 - カテゴリ名・件数、サービスの正式名称。
-- 自動クローズの期間と起点、クローズ後の追加投稿・編集・補足の扱い、お礼コメントとクローズ通知。
+- 自動クローズの期間と起点、お礼コメントとクローズ通知。
 - 質問へのスタンプ、回答へのグッド、リアクションした人の公開範囲。
 - UUID 形式が正しくても traQ に存在しないスタンプ ID の確認方法とエラー応答。
 - 通知方法・設定・購読、カテゴリマスター、レベル、個人指定、類似質問、「解決済み」などの追加ステータス。
@@ -123,7 +124,7 @@
 | 手動・自動クローズ（`open` → `closed`） | 更新 | 維持 |
 | 「気になる」・ハート・スタンプの付与と取り消し、内容が変わらない再送 | 維持 | 維持 |
 
-クローズ後も権限が許す範囲で同じ規則を適用します。例えば、クローズ後に回答を投稿できる場合は、その投稿で質問の `lastActivityAt` を更新します。
+クローズ後も同じ規則を適用します。例えば、閉じた質問に回答すると `answerCount` が 1 増え、質問の `lastActivityAt` が更新されます。`status` は `closed` のままで、質問の `updatedAt` も変わりません。
 
 #### レスポンス
 
@@ -157,19 +158,18 @@
 
 ### `GET /api/questions/{questionId}`
 
-`Question` に `permissions` と `answers` を加えた詳細を返します。閉じた質問も閲覧できます。回答は作成日時、回答 ID の順に昇順で全件を返し、回答がない場合は空配列です。
+`Question` に `permissions` と `answers`（`AnswerDetail` の配列）を加えた詳細を返します。各回答は `Answer` にその回答の `permissions` を加えたものです。クローズ後の回答も含め、作成日時、回答 ID の順に昇順で全件を返します。回答がない場合は空配列です。
 
-| 権限 | 意味 |
-| --- | --- |
-| `permissions.canEdit` | 質問者本人が現在タイトル・本文・カテゴリを編集できる |
-| `permissions.canEditTags` | 現在タグを編集できる。質問者以外の部員も対象 |
-| `permissions.canClose` | 質問者本人かつ `open` |
-| `permissions.canAnswer` | 現在回答を投稿できる |
-| `answers[].permissions.canEdit` | 回答者本人が現在その回答を編集できる |
-| `answers[].permissions.canHeart` | ハートの付与・取り消しができる。質問者本人なら自己回答を含め、付与後も `true` |
-| `answers[].permissions.canStamp` | その回答にスタンプを付けたり、自分の分を取り消したりできる |
+画面では次の 4 区分で操作を表示します。全部員が行える操作には個別のフラグを設けません。サーバーは各操作の実行時に権限を検査します。
 
-クローズ後の投稿や編集の可否は未決です。画面は各操作に対応する権限を参照し、サーバーは書き込み時にも権限を検査します。
+| 操作できる部員 | 判定に使う項目 | 操作 |
+| --- | --- | --- |
+| 質問者本人 | `permissions.isAuthor` | 質問のタイトル・本文・カテゴリの編集、自己回答を含む各回答へのハートの付与・取り消し |
+| その回答の投稿者本人 | `answers[].permissions.isAuthor` | その回答の本文の編集 |
+| 質問者本人かつ質問が `open` | `permissions.canClose` | 質問のクローズ |
+| 全部員 | 判定不要 | 回答の投稿、タグの編集、「気になる」・スタンプの付与と取り消し |
+
+例えば、質問者が他の部員の回答を見る場合、質問の `isAuthor` は `true`、その回答の `isAuthor` は `false` です。ハートを付けられますが、回答本文は編集できません。クローズすると質問者の `canClose` だけが `false` に変わります。
 
 ### `PATCH /api/questions/{questionId}`
 
@@ -183,7 +183,7 @@
 
 質問者本人がボディなしで実行します。本人以外は管理者でも `403` です。自動クローズとの競合や再送で既に閉じている場合も、本人には `updatedAt` と `lastActivityAt` を維持したまま `200` で `ClosedQuestion` を返します。
 
-`ClosedQuestion` は `Question` に操作後の `permissions` を加えたものです。`status` は `closed`、`permissions.canClose` は `false` です。`open` から `closed` に変わったときは、手動・自動とも `updatedAt` のみを更新し、`lastActivityAt` は維持します。
+`ClosedQuestion` は `Question` に操作後の `permissions` を加えたものです。質問者本人だけが実行できるため、`status` は `closed`、`permissions` は `{"isAuthor":true,"canClose":false}` です。画面は取得済みの `answers` を保持したまま質問本体と権限を更新し、詳細を再取得せずに「質問を閉じる」を非表示にできます。`open` から `closed` に変わったときは、手動・自動とも `updatedAt` のみを更新し、`lastActivityAt` は維持します。
 
 サーバーは別途、期限に達した質問を自動で閉じます。手動・自動とも `open` から `closed` への一方向です。再質問するときは元の質問を本文で引用し、新しい質問を投稿します。
 
@@ -241,13 +241,13 @@
 
 ### `POST /api/questions/{questionId}/answers`
 
-`body` を指定して投稿します。質問者も回答でき、同じ部員でも成功したリクエストごとに別の回答を作成します。質問者は回答の通知を受け取ります。
+`body` を指定して投稿します。クローズ後も質問者を含む全部員が回答でき、同じ部員でも成功したリクエストごとに別の回答を作成します。質問者は回答の通知を受け取ります。
 
 `201` で `id`、`questionId`、`body`、`author`、`createdAt`、`updatedAt`、`reactions` を含む `Answer` を返します。最初の `reactions` は `{"hearted":false,"stamps":[]}` です。
 
 ### `PATCH /api/answers/{answerId}`
 
-回答者本人が `body` を更新し、保存した `Answer` を返します。
+クローズ後も回答者本人が `body` を更新でき、保存した `Answer` を返します。本文が変わった場合は回答の `updatedAt` と質問の `lastActivityAt` を更新します。
 
 ### `POST /api/answers/{answerId}/heart`
 
@@ -257,11 +257,11 @@
 
 質問者だけが回答のハートを取り消せます。ボディは不要です。ハートが付いていない場合も `200` で `hearted: false` の `AnswerReactions` を返します。スタンプはそのまま残ります。
 
-画面では `permissions.canHeart` で操作できるかを判断し、`reactions.hearted` が `true` なら取り消し、`false` なら付与を表示します。
+質問の `permissions.isAuthor` が `true` のとき、各回答の `reactions.hearted` が `true` なら取り消し、`false` なら付与を表示します。
 
 ### `POST /api/answers/{answerId}/stamps/{stampId}`
 
-部員が回答に traQ のスタンプを付けます。付与済みの場合も人数を増やさず、`200` で対象の `stamped` が `true` の状態を返します。
+同じ部員が同じ回答に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。同じ `stampId` を再送しても人数は増えず、`200` で対象の `stamped` が `true` の状態を返します。他のスタンプやハートは変わりません。
 
 ### `DELETE /api/answers/{answerId}/stamps/{stampId}`
 
@@ -279,8 +279,16 @@
 
 ハートとスタンプの付与・取り消しでは、操作後の `AnswerReactions` を返します。`hearted` は質問者によるハートの有無、`count` はそのスタンプを付けている人数、`stamped` は閲覧者自身が付けているかどうかを表します。
 
+次の例では閲覧者が 2 種類のスタンプを付けています。1 つ目を取り消すと、その `count` は 1、`stamped` は `false` になります。2 つ目は変わりません。
+
 ```json
-{"hearted":true,"stamps":[{"stampId":"56bc4c03-1650-4c1a-8db3-879cf11c14be","count":2,"stamped":true,"createdAt":"2026-12-15T01:05:00.000000Z"}]}
+{
+  "hearted": true,
+  "stamps": [
+    {"stampId":"56bc4c03-1650-4c1a-8db3-879cf11c14be","count":2,"stamped":true,"createdAt":"2026-12-15T01:05:00.000000Z"},
+    {"stampId":"c502c794-b5d3-4816-a5a1-1584a32c2102","count":1,"stamped":true,"createdAt":"2026-12-15T01:06:00.000000Z"}
+  ]
+}
 ```
 
 `stamps` はスタンプ ID ごとに集計し、`createdAt` の昇順、同時刻なら `stampId` の昇順で返します。最初に付けた人が取り消しても、1 人以上残っている間は `createdAt` と表示順を維持します。全員が取り消した後に付け直すと、その時点が新しい `createdAt` になります。
@@ -323,7 +331,7 @@
 - リクエストボディがある操作では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。
 - レスポンスは JSON で、各 API に示すオブジェクトが最上位に入ります。
 - JSON ボディが必要な操作で空オブジェクト、`null`、仕様にない項目を送ると `400 Bad Request` になります。
-- 書き込み時は、質問詳細の `permissions` とは別にサーバーでも権限を確認します。
+- サーバーは書き込み時に部員資格を確認し、本人に限る操作では認証済みの traQ ID を対象の投稿者と照合します。
 - 同じ項目への編集が重なった場合は後から保存した値を採用します。タグは配列全体を 1 項目として扱います。
 
 ### データ形式

@@ -10,8 +10,10 @@ info:
     タイトル・本文・カテゴリ・タグ（順序を含む）・開閉状態が実際に変わったときにその投稿の updatedAt を更新する。
     カテゴリ・タグの変更と手動・自動クローズでは lastActivityAt を更新しない。
     編集が重なった項目は後から保存した値を採用する。タグは配列全体を 1 項目として扱う。
-    クローズ後の投稿や編集の可否は、質問詳細の各 permissions で確認する。
-    サーバーは各操作の実行時に権限を確認する。
+    クローズ後も回答の投稿、質問・回答・タグの編集、リアクションができる。いずれの操作でも質問は再開しない。
+    質問詳細では質問と各回答の permissions で投稿者本人かどうかと質問を閉じられるかを示す。
+    全部員が行える回答の投稿、タグの編集、「気になる」とスタンプの付与・取り消しには個別の権限フラグを設けない。
+    サーバーは各操作の実行時に部員資格を確認し、本人に限る操作では投稿者と照合する。
 servers:
   - url: http://localhost:8080
 paths:
@@ -234,10 +236,13 @@ paths:
     get:
       operationId: getQuestion
       summary: 質問詳細と回答を取得する
-      description: 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+      description: |
+        クローズ後に投稿された回答も含め、作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+        質問の編集と各回答へのハートは質問の permissions.isAuthor、回答の編集はその回答の permissions.isAuthor で判定する。
+        クローズ後も本人の判定は変わらず、質問の permissions.canClose は false になる。
       responses:
         '200':
-          description: 質問詳細と閲覧者の操作権限
+          description: 質問本体と回答一覧、それぞれに対する閲覧者の操作権限
           content:
             application/json:
               schema:
@@ -256,7 +261,7 @@ paths:
       operationId: updateQuestion
       summary: 自分の質問を編集する
       description: |
-        質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+        質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
         カテゴリ一覧にない ID は 400 になる。
         タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
         指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
@@ -286,7 +291,7 @@ paths:
       operationId: replaceQuestionTags
       summary: 質問のタグを置き換える
       description: |
-        質問者以外の部員も編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
+        質問の開閉を問わず、全部員が編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
         指定順を保存し、順序だけの変更を含め配列が変わった場合は updatedAt のみ更新する。
         同じ配列の再送では updatedAt を維持する。タグの変更では lastActivityAt は変わらない。
       parameters:
@@ -320,12 +325,13 @@ paths:
         手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
         open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
         既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+        クローズ後も回答や編集ができ、日時の更新条件は変わらない。
         手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       responses:
         '200':
-          description: 閉じた質問と操作後の質問者の権限
+          description: 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。
           content:
             application/json:
               schema:
@@ -382,8 +388,9 @@ paths:
       operationId: createAnswer
       summary: 質問に回答を投稿する
       description: |
-        質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
-        回答の可否は質問詳細の permissions.canAnswer で確認できる。質問者は回答の通知を受け取る。
+        質問の開閉を問わず、質問者を含む全部員が回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+        質問の answerCount を 1 増やし、lastActivityAt を更新する。status と質問の updatedAt は変わらない。
+        質問者は回答の通知を受け取る。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -415,7 +422,9 @@ paths:
     patch:
       operationId: updateAnswer
       summary: 自分の回答を編集する
-      description: 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+      description: |
+        質問の開閉を問わず、回答者本人が本文を更新できる。後から保存した本文を採用する。
+        本文が変わった場合は回答の updatedAt と質問の lastActivityAt を更新する。質問の status と updatedAt は変わらない。
       parameters:
         - $ref: '#/components/parameters/AnswerId'
       requestBody:
@@ -493,8 +502,9 @@ paths:
       operationId: addAnswerStamp
       summary: 回答にスタンプを付ける
       description: |
-        部員が回答に traQ のスタンプを付ける。付与済みでも 200 を返し、人数は増えない。
-        操作後は対象のスタンプの stamped が true になる。
+        同じ部員が同じ回答に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+        同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
+        対象の stamped は true になり、他のスタンプやハートには影響しない。
       responses:
         '200':
           $ref: '#/components/responses/UpdatedAnswerReactions'
@@ -716,7 +726,7 @@ components:
     QuestionStatus:
       type: string
       enum: [open, closed]
-      description: 初期状態は open。手動または自動で closed に移行し、再開できない。
+      description: 初期状態は open。手動または自動で closed に移行し、再開できない。closed でも回答や編集は可能。
     CreateQuestionRequest:
       type: object
       additionalProperties: false
@@ -811,8 +821,11 @@ components:
               allOf:
                 - $ref: '#/components/schemas/QuestionPermissions'
                 - type: object
-                  required: [canClose]
+                  required: [isAuthor, canClose]
                   properties:
+                    isAuthor:
+                      type: boolean
+                      const: true
                     canClose:
                       type: boolean
                       const: false
@@ -828,22 +841,32 @@ components:
                 $ref: '#/components/schemas/AnswerDetail'
             permissions:
               $ref: '#/components/schemas/QuestionPermissions'
+          if:
+            properties:
+              status: { const: open }
+              permissions:
+                properties:
+                  isAuthor: { const: true }
+          then:
+            properties:
+              permissions:
+                properties:
+                  canClose: { const: true }
+          else:
+            properties:
+              permissions:
+                properties:
+                  canClose: { const: false }
     QuestionPermissions:
       type: object
-      required: [canEdit, canEditTags, canClose, canAnswer]
+      required: [isAuthor, canClose]
       properties:
-        canEdit:
+        isAuthor:
           type: boolean
-          description: 質問者本人が現在タイトル、本文、カテゴリを編集できるか。
-        canEditTags:
-          type: boolean
-          description: 閲覧者が現在タグを編集できるか。質問者以外の部員も対象。
+          description: 閲覧者が質問者本人なら true。質問の編集と、自己回答を含む各回答へのハートの付与・取り消しができる。
         canClose:
           type: boolean
-          description: 閲覧者が質問者本人で、質問が open のときだけ true。
-        canAnswer:
-          type: boolean
-          description: 閲覧者が現在回答を投稿できるか。
+          description: 質問の isAuthor が true かつ status が open のときだけ true。
     QuestionPage:
       type: object
       required: [items, page, pageSize, total, unansweredCount]
@@ -902,20 +925,31 @@ components:
           description: このスタンプを付けた部員の人数。
         stamped:
           type: boolean
-          description: 閲覧者自身がこのスタンプを付けているか。
+          description: 閲覧者自身がこのスタンプを付けているか。同じ回答で複数のスタンプが true になり得る。
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
           description: この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
     AnswerReactions:
       type: object
       required: [hearted, stamps]
+      examples:
+        - hearted: true
+          stamps:
+            - stampId: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+              count: 2
+              stamped: true
+              createdAt: '2026-12-15T01:05:00.000000Z'
+            - stampId: 'c502c794-b5d3-4816-a5a1-1584a32c2102'
+              count: 1
+              stamped: true
+              createdAt: '2026-12-15T01:06:00.000000Z'
       properties:
         hearted:
           type: boolean
           description: 現在、質問者のハートが付いているか。取り消した後は false。
         stamps:
           type: array
-          description: 1 人以上が付けているスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          description: 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
             $ref: '#/components/schemas/AnswerStamp'
     Answer:
@@ -946,17 +980,11 @@ components:
               $ref: '#/components/schemas/AnswerPermissions'
     AnswerPermissions:
       type: object
-      required: [canEdit, canHeart, canStamp]
+      required: [isAuthor]
       properties:
-        canEdit:
+        isAuthor:
           type: boolean
-          description: 回答者本人が現在本文を編集できるか。
-        canHeart:
-          type: boolean
-          description: ハートを付与・取り消しできるか。質問者本人のみ、自己回答を含め付与状態にかかわらず true。
-        canStamp:
-          type: boolean
-          description: 閲覧者がスタンプを付けたり、自分の分を取り消したりできるか。付与状態は各スタンプの stamped で判断する。
+          description: 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。
     ApiError:
       type: object
       required: [message]

@@ -113,7 +113,9 @@ export interface paths {
     };
     /**
      * 質問詳細と回答を取得する
-     * @description 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+     * @description クローズ後に投稿された回答も含め、作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+     *     質問の編集と各回答へのハートは質問の permissions.isAuthor、回答の編集はその回答の permissions.isAuthor で判定する。
+     *     クローズ後も本人の判定は変わらず、質問の permissions.canClose は false になる。
      */
     get: operations["getQuestion"];
     put?: never;
@@ -123,7 +125,7 @@ export interface paths {
     head?: never;
     /**
      * 自分の質問を編集する
-     * @description 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+     * @description 質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
      *     カテゴリ一覧にない ID は 400 になる。
      *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
      *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
@@ -141,7 +143,7 @@ export interface paths {
     get?: never;
     /**
      * 質問のタグを置き換える
-     * @description 質問者以外の部員も編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
+     * @description 質問の開閉を問わず、全部員が編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
      *     指定順を保存し、順序だけの変更を含め配列が変わった場合は updatedAt のみ更新する。
      *     同じ配列の再送では updatedAt を維持する。タグの変更では lastActivityAt は変わらない。
      */
@@ -167,6 +169,7 @@ export interface paths {
      * @description 手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
      *     open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
      *     既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+     *     クローズ後も回答や編集ができ、日時の更新条件は変わらない。
      *     手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
      */
     post: operations["closeQuestion"];
@@ -213,8 +216,9 @@ export interface paths {
     put?: never;
     /**
      * 質問に回答を投稿する
-     * @description 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
-     *     回答の可否は質問詳細の permissions.canAnswer で確認できる。質問者は回答の通知を受け取る。
+     * @description 質問の開閉を問わず、質問者を含む全部員が回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+     *     質問の answerCount を 1 増やし、lastActivityAt を更新する。status と質問の updatedAt は変わらない。
+     *     質問者は回答の通知を受け取る。
      */
     post: operations["createAnswer"];
     delete?: never;
@@ -238,7 +242,8 @@ export interface paths {
     head?: never;
     /**
      * 自分の回答を編集する
-     * @description 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+     * @description 質問の開閉を問わず、回答者本人が本文を更新できる。後から保存した本文を採用する。
+     *     本文が変わった場合は回答の updatedAt と質問の lastActivityAt を更新する。質問の status と updatedAt は変わらない。
      */
     patch: operations["updateAnswer"];
     trace?: never;
@@ -284,8 +289,9 @@ export interface paths {
     put?: never;
     /**
      * 回答にスタンプを付ける
-     * @description 部員が回答に traQ のスタンプを付ける。付与済みでも 200 を返し、人数は増えない。
-     *     操作後は対象のスタンプの stamped が true になる。
+     * @description 同じ部員が同じ回答に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+     *     同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
+     *     対象の stamped は true になり、他のスタンプやハートには影響しない。
      */
     post: operations["addAnswerStamp"];
     /**
@@ -357,7 +363,7 @@ export interface components {
       items: components["schemas"]["Tag"][];
     };
     /**
-     * @description 初期状態は open。手動または自動で closed に移行し、再開できない。
+     * @description 初期状態は open。手動または自動で closed に移行し、再開できない。closed でも回答や編集は可能。
      * @enum {string}
      */
     QuestionStatus: "open" | "closed";
@@ -409,6 +415,8 @@ export interface components {
       status: "closed";
       permissions: components["schemas"]["QuestionPermissions"] & {
         /** @constant */
+        isAuthor: true;
+        /** @constant */
         canClose: false;
       };
     };
@@ -417,14 +425,10 @@ export interface components {
       permissions: components["schemas"]["QuestionPermissions"];
     };
     QuestionPermissions: {
-      /** @description 質問者本人が現在タイトル、本文、カテゴリを編集できるか。 */
-      canEdit: boolean;
-      /** @description 閲覧者が現在タグを編集できるか。質問者以外の部員も対象。 */
-      canEditTags: boolean;
-      /** @description 閲覧者が質問者本人で、質問が open のときだけ true。 */
+      /** @description 閲覧者が質問者本人なら true。質問の編集と、自己回答を含む各回答へのハートの付与・取り消しができる。 */
+      isAuthor: boolean;
+      /** @description 質問の isAuthor が true かつ status が open のときだけ true。 */
       canClose: boolean;
-      /** @description 閲覧者が現在回答を投稿できるか。 */
-      canAnswer: boolean;
     };
     QuestionPage: {
       items: components["schemas"]["QuestionListItem"][];
@@ -465,15 +469,34 @@ export interface components {
        * @description このスタンプを付けた部員の人数。
        */
       count: number;
-      /** @description 閲覧者自身がこのスタンプを付けているか。 */
+      /** @description 閲覧者自身がこのスタンプを付けているか。同じ回答で複数のスタンプが true になり得る。 */
       stamped: boolean;
       /** @description この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。 */
       createdAt: components["schemas"]["UtcTimestamp"];
     };
+    /**
+     * @example {
+     *       "hearted": true,
+     *       "stamps": [
+     *         {
+     *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *           "count": 2,
+     *           "stamped": true,
+     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *         },
+     *         {
+     *           "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
+     *           "count": 1,
+     *           "stamped": true,
+     *           "createdAt": "2026-12-15T01:06:00.000000Z"
+     *         }
+     *       ]
+     *     }
+     */
     AnswerReactions: {
       /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
       hearted: boolean;
-      /** @description 1 人以上が付けているスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["AnswerStamp"][];
     };
     Answer: {
@@ -489,12 +512,8 @@ export interface components {
       permissions: components["schemas"]["AnswerPermissions"];
     };
     AnswerPermissions: {
-      /** @description 回答者本人が現在本文を編集できるか。 */
-      canEdit: boolean;
-      /** @description ハートを付与・取り消しできるか。質問者本人のみ、自己回答を含め付与状態にかかわらず true。 */
-      canHeart: boolean;
-      /** @description 閲覧者がスタンプを付けたり、自分の分を取り消したりできるか。付与状態は各スタンプの stamped で判断する。 */
-      canStamp: boolean;
+      /** @description 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。 */
+      isAuthor: boolean;
     };
     ApiError: {
       message: string;
@@ -822,7 +841,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description 質問詳細と閲覧者の操作権限 */
+      /** @description 質問本体と回答一覧、それぞれに対する閲覧者の操作権限 */
       200: {
         headers: {
           [name: string]: unknown;
@@ -897,7 +916,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description 閉じた質問と操作後の質問者の権限 */
+      /** @description 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。 */
       200: {
         headers: {
           [name: string]: unknown;
