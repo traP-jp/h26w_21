@@ -146,10 +146,14 @@ func TestListTagsWithMySQL(t *testing.T) {
 		t.Fatalf("query=#Vue tags = %v", hash.Items)
 	}
 
-	// 濁点区別
+	// 濁点区別・ひらがな/カタカナ同一視
 	dakuten := decodeResponse[handler.TagList](t, apiRequest(t, e, http.MethodGet, "/api/tags?query="+url.QueryEscape("パス"), alice, "", http.StatusOK))
 	if !slices.Equal(dakuten.Items, []string{"パス"}) {
 		t.Fatalf("query=パス tags = %v", dakuten.Items)
+	}
+	kana := decodeResponse[handler.TagList](t, apiRequest(t, e, http.MethodGet, "/api/tags?query="+url.QueryEscape("ぱす"), alice, "", http.StatusOK))
+	if !slices.Equal(kana.Items, []string{"パス"}) {
+		t.Fatalf("query=ぱす tags = %v", kana.Items)
 	}
 
 	// LIKE ワイルドカード文字のリテラル検索

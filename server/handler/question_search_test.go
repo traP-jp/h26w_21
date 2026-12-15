@@ -65,10 +65,14 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			}
 		}
 
-		// 濁点区別（パス vs バス）と LIKE ワイルドカードリテラル
+		// 濁点区別（パス vs バス）、ひらがな/カタカナ同一視（ぱす -> パス）、LIKE ワイルドカードリテラル
 		dakuten := listQuestionIDs(t, e, "/api/questions?fullText="+url.QueryEscape("パス"))
 		if !slices.Equal(dakuten.ids, []int32{q1.ID}) {
 			t.Fatalf("fullText=パス = %+v", dakuten)
+		}
+		kana := listQuestionIDs(t, e, "/api/questions?fullText="+url.QueryEscape("ぱす"))
+		if !slices.Equal(kana.ids, []int32{q1.ID}) {
+			t.Fatalf("fullText=ぱす = %+v", kana)
 		}
 		wildcard := listQuestionIDs(t, e, "/api/questions?fullText="+url.QueryEscape("100%_!"))
 		if !slices.Equal(wildcard.ids, []int32{q2.ID}) {
