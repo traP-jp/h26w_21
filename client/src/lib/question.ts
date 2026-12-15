@@ -17,8 +17,10 @@ export const QUESTION_SORTS = [
   { value: "interest", label: "気になる順" },
 ] satisfies { value: QuestionSort; label: string }[];
 
+const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;
+
 export function normalizeTag(input: string) {
-  return input.trim().replace(/^#+/, "").trim();
+  return input.replace(/^[#\s\u0085]+/, "").replace(/[\s\u0085]+$/, "");
 }
 
 export function isValidTag(value: unknown): value is string {
@@ -27,8 +29,34 @@ export function isValidTag(value: unknown): value is string {
     value.length > 0 &&
     postTextLength(value) <= MAX_TAG_LENGTH &&
     value === normalizeTag(value) &&
-    !/[\r\n\u0085\u2028\u2029]/.test(value)
+    !TAG_LINE_BREAK_PATTERN.test(value)
   );
+}
+
+export function tagValidationError(tag: string) {
+  if (isValidTag(tag)) return "";
+  if (!tag) return "タグを入力してください。";
+  if (postTextLength(tag) > MAX_TAG_LENGTH) {
+    return `タグは${MAX_TAG_LENGTH}文字以内で入力してください。`;
+  }
+  if (TAG_LINE_BREAK_PATTERN.test(tag)) {
+    return "タグに改行は使えません。";
+  }
+  return "タグの形式が不正です。";
+}
+
+export function questionTagsError(tags: readonly string[]) {
+  if (tags.length > MAX_TAG_COUNT) {
+    return `タグは${MAX_TAG_COUNT}個以内で指定してください。`;
+  }
+  if (new Set(tags).size !== tags.length) {
+    return "同じタグは重複して指定できません。";
+  }
+  for (const tag of tags) {
+    const error = tagValidationError(tag);
+    if (error) return error;
+  }
+  return "";
 }
 
 const CATEGORIES = {

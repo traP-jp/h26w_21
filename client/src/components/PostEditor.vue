@@ -8,7 +8,14 @@
     @submit="submit"
   >
     <h2 v-if="!post">回答を投稿する</h2>
-    <QuestionFields v-if="question" v-model="draft" :disabled="saving" :title-error="titleError" />
+    <QuestionFields
+      v-if="question"
+      v-model="draft"
+      v-model:tag-input-error="tagInputError"
+      :disabled="saving"
+      :title-error="titleError"
+      :tags-error="tagsError"
+    />
   </PostForm>
 </template>
 
@@ -18,7 +25,7 @@ import { computed, ref } from "vue";
 import { usePostEditor } from "../composables/usePostEditor";
 import { createAnswer, replaceQuestionTags, updateAnswer, updateQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
-import { sameTags } from "../lib/question";
+import { questionTagsError, sameTags } from "../lib/question";
 import type {
   AnswerDetail,
   QuestionChanges,
@@ -54,7 +61,9 @@ const initialBody = ref(post?.body);
 const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody.value);
 
 const draft = ref<QuestionDraft>({ ...initial.value, tags: [...initial.value.tags] });
+const tagInputError = ref("");
 const titleError = computed(() => (question ? questionTitleError(draft.value.title) : ""));
+const tagsError = computed(() => (question ? questionTagsError(draft.value.tags) : ""));
 const changes = computed(() => {
   const fields: QuestionChanges = {};
   const { title, category } = draft.value;
@@ -72,6 +81,8 @@ function canSubmit() {
   return (
     !props.disabled &&
     !titleError.value &&
+    !tagsError.value &&
+    !tagInputError.value &&
     (!post || tagsChanged.value || Object.keys(changes.value).length > 0)
   );
 }
