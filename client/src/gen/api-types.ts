@@ -121,6 +121,7 @@ export interface paths {
      * 自分の質問を編集する
      * @description 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
      *     カテゴリ一覧にない ID は 400 になる。
+     *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
      *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
     patch: operations["updateQuestion"];
@@ -242,17 +243,23 @@ export interface paths {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
       cookie?: never;
     };
     get?: never;
     put?: never;
     /**
      * 回答にハートを付ける
-     * @description 質問者本人だけが、自分の回答を含む各回答にハートを付けられる。再送してもハートは回答ごとに 1 つまで。
+     * @description 質問者本人だけが、自分の回答を含む各回答にハートを 1 つ付けられる。付与済みでも 200 で hearted が true の状態を返す。
      */
     post: operations["addAnswerHeart"];
-    delete?: never;
+    /**
+     * 回答のハートを取り消す
+     * @description 質問者本人だけがハートを取り消せる。ハートが付いていなくても 200 で hearted が false の状態を返す。スタンプには影響しない。
+     */
+    delete: operations["removeAnswerHeart"];
     options?: never;
     head?: never;
     patch?: never;
@@ -262,19 +269,28 @@ export interface paths {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
       cookie?: never;
     };
     get?: never;
     put?: never;
     /**
      * 回答にスタンプを付ける
-     * @description 部員が回答に traQ のスタンプを付ける。サーバーは stampId がハイフン付き 36 文字の UUID 形式か検証し、
-     *     不正な形式なら 400 を返す。大文字を含む場合は小文字に正規化して扱う。
-     *     同じ部員が同じ回答に同じスタンプを再送しても人数は増えない。追加の付与や再送で最初の付与日時は変わらない。
+     * @description 部員が回答に traQ のスタンプを付ける。付与済みでも 200 を返し、人数は増えない。
+     *     操作後は対象のスタンプの stamped が true になる。
      */
     post: operations["addAnswerStamp"];
-    delete?: never;
+    /**
+     * 回答に自分が付けたスタンプを取り消す
+     * @description 指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+     *     他のスタンプやハートには影響しない。
+     */
+    delete: operations["removeAnswerStamp"];
     options?: never;
     head?: never;
     patch?: never;
@@ -329,7 +345,7 @@ export interface components {
     };
     /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
     Tag: string;
-    /** @description 1 件の質問に付けるタグ。指定された順序を保持する。 */
+    /** @description 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。 */
     Tags: components["schemas"]["Tag"][];
     TagList: {
       items: components["schemas"]["Tag"][];
@@ -371,9 +387,9 @@ export interface components {
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
       /**
-       * @description 質問の作成、タイトル・本文・カテゴリの変更、回答の投稿・本文変更のうち最後の日時。
+       * @description 質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
        *     質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-       *     タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
+       *     カテゴリ・タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
        */
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
@@ -445,13 +461,13 @@ export interface components {
       count: number;
       /** @description 閲覧者自身がこのスタンプを付けているか。 */
       stamped: boolean;
-      /** @description この回答にこのスタンプが最初に付いた日時。付けた部員が増えても変わらない。 */
+      /** @description この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。 */
       createdAt: components["schemas"]["UtcTimestamp"];
     };
     AnswerReactions: {
-      /** @description 質問者がハートを付けたか。 */
+      /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
       hearted: boolean;
-      /** @description スタンプ ID ごとに集計し、最初に付いた日時（createdAt）の昇順、同時刻なら stampId の昇順で返す。まだ付いていない場合は空配列。 */
+      /** @description 1 人以上が付けているスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["AnswerStamp"][];
     };
     Answer: {
@@ -469,9 +485,9 @@ export interface components {
     AnswerPermissions: {
       /** @description 回答者本人が現在本文を編集できるか。 */
       canEdit: boolean;
-      /** @description 閲覧者がハートを付けられるか。質問者本人に限り、質問者自身の回答も対象。 */
+      /** @description ハートを付与・取り消しできるか。質問者本人のみ、自己回答を含め付与状態にかかわらず true。 */
       canHeart: boolean;
-      /** @description 閲覧者がスタンプを付けられるか。 */
+      /** @description 閲覧者がスタンプを付けたり、自分の分を取り消したりできるか。付与状態は各スタンプの stamped で判断する。 */
       canStamp: boolean;
     };
     ApiError: {
@@ -1006,12 +1022,53 @@ export interface operations {
       500: components["responses"]["InternalServerError"];
     };
   };
+  removeAnswerHeart: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
   addAnswerStamp: {
     parameters: {
       query?: never;
       header?: never;
       path: {
         answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  removeAnswerStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
         stampId: components["schemas"]["StampId"];
       };
       cookie?: never;

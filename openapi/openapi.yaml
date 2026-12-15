@@ -8,7 +8,7 @@ info:
     ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
     質問と回答の編集履歴は保持しない。作成日時と最終更新日時を返す。
     タイトル・本文・カテゴリ・タグ（順序を含む）・開閉状態が実際に変わったときにその投稿の updatedAt を更新する。
-    タグの変更と手動・自動クローズでは lastActivityAt を更新しない。
+    カテゴリ・タグの変更と手動・自動クローズでは lastActivityAt を更新しない。
     編集が重なった項目は後から保存した値を採用する。タグは配列全体を 1 項目として扱う。
     クローズ後の投稿や編集の可否は、質問詳細の各 permissions で確認する。
     サーバーは各操作の実行時に権限を確認する。
@@ -249,6 +249,7 @@ paths:
       description: |
         質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
         カテゴリ一覧にない ID は 400 になる。
+        タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
         指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
       requestBody:
         required: true
@@ -434,12 +435,29 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}/heart:
+    parameters:
+      - $ref: '#/components/parameters/AnswerId'
     post:
       operationId: addAnswerHeart
       summary: 回答にハートを付ける
-      description: 質問者本人だけが、自分の回答を含む各回答にハートを付けられる。再送してもハートは回答ごとに 1 つまで。
-      parameters:
-        - $ref: '#/components/parameters/AnswerId'
+      description: 質問者本人だけが、自分の回答を含む各回答にハートを 1 つ付けられる。付与済みでも 200 で hearted が true の状態を返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: removeAnswerHeart
+      summary: 回答のハートを取り消す
+      description: 質問者本人だけがハートを取り消せる。ハートが付いていなくても 200 で hearted が false の状態を返す。スタンプには影響しない。
       responses:
         '200':
           $ref: '#/components/responses/UpdatedAnswerReactions'
@@ -454,20 +472,40 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}/stamps/{stampId}:
+    parameters:
+      - $ref: '#/components/parameters/AnswerId'
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
     post:
       operationId: addAnswerStamp
       summary: 回答にスタンプを付ける
       description: |
-        部員が回答に traQ のスタンプを付ける。サーバーは stampId がハイフン付き 36 文字の UUID 形式か検証し、
-        不正な形式なら 400 を返す。大文字を含む場合は小文字に正規化して扱う。
-        同じ部員が同じ回答に同じスタンプを再送しても人数は増えない。追加の付与や再送で最初の付与日時は変わらない。
-      parameters:
-        - $ref: '#/components/parameters/AnswerId'
-        - name: stampId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/StampId'
+        部員が回答に traQ のスタンプを付ける。付与済みでも 200 を返し、人数は増えない。
+        操作後は対象のスタンプの stamped が true になる。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: removeAnswerStamp
+      summary: 回答に自分が付けたスタンプを取り消す
+      description: |
+        指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+        他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+        他のスタンプやハートには影響しない。
       responses:
         '200':
           $ref: '#/components/responses/UpdatedAnswerReactions'
@@ -646,8 +684,8 @@ components:
       description: '表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。'
     Tags:
       type: array
-      description: 1 件の質問に付けるタグ。指定された順序を保持する。
-      maxItems: 10
+      description: 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。
+      maxItems: 50
       uniqueItems: true
       items:
         $ref: '#/components/schemas/Tag'
@@ -730,9 +768,9 @@ components:
         lastActivityAt:
           $ref: '#/components/schemas/UtcTimestamp'
           description: |
-            質問の作成、タイトル・本文・カテゴリの変更、回答の投稿・本文変更のうち最後の日時。
+            質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
             質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-            タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
+            カテゴリ・タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
@@ -852,17 +890,17 @@ components:
           description: 閲覧者自身がこのスタンプを付けているか。
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
-          description: この回答にこのスタンプが最初に付いた日時。付けた部員が増えても変わらない。
+          description: この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
     AnswerReactions:
       type: object
       required: [hearted, stamps]
       properties:
         hearted:
           type: boolean
-          description: 質問者がハートを付けたか。
+          description: 現在、質問者のハートが付いているか。取り消した後は false。
         stamps:
           type: array
-          description: スタンプ ID ごとに集計し、最初に付いた日時（createdAt）の昇順、同時刻なら stampId の昇順で返す。まだ付いていない場合は空配列。
+          description: 1 人以上が付けているスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
             $ref: '#/components/schemas/AnswerStamp'
     Answer:
@@ -900,10 +938,10 @@ components:
           description: 回答者本人が現在本文を編集できるか。
         canHeart:
           type: boolean
-          description: 閲覧者がハートを付けられるか。質問者本人に限り、質問者自身の回答も対象。
+          description: ハートを付与・取り消しできるか。質問者本人のみ、自己回答を含め付与状態にかかわらず true。
         canStamp:
           type: boolean
-          description: 閲覧者がスタンプを付けられるか。
+          description: 閲覧者がスタンプを付けたり、自分の分を取り消したりできるか。付与状態は各スタンプの stamped で判断する。
     ApiError:
       type: object
       required: [message]
