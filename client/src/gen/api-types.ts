@@ -87,7 +87,7 @@ export interface paths {
     put?: never;
     /**
      * 質問を投稿する
-     * @description 成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
+     * @description カテゴリ ID を 1 つ指定する。成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
      */
     post: operations["createQuestion"];
     delete?: never;
@@ -118,6 +118,7 @@ export interface paths {
     /**
      * 自分の質問を編集する
      * @description 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+     *     指定した値がすべて現在と同じ場合は更新日時を維持する。
      */
     patch: operations["updateQuestion"];
     trace?: never;
@@ -396,7 +397,7 @@ export interface components {
        * Format: int32
        * @description 検索条件に一致する質問の総件数。ページ分割前に集計する。
        */
-      totalCount: number;
+      total: number;
       /**
        * Format: int32
        * @description 検索条件やページにかかわらず、受付中（open）で回答が 0 件の質問の総数。
@@ -530,6 +531,15 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
+    /** @description リクエストボディが 1 MiB を超えている */
+    PayloadTooLarge: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
     /** @description サーバーで予期しない障害が発生した */
     InternalServerError: {
       headers: {
@@ -582,6 +592,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -652,7 +663,9 @@ export interface operations {
          *     開閉状態とは独立した条件。未回答タブでは status=open と unanswered=true を併用する。
          */
         unanswered?: boolean;
+        /** @description 1 以上の整数。空文字、不正な値、複数指定は 400 になる。 */
         page?: components["schemas"]["PageNumber"];
+        /** @description 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。 */
         pageSize?: components["schemas"]["PageSize"];
         /**
          * @description newest は作成日時、updated は最終活動日時（lastActivityAt）、
@@ -706,6 +719,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -756,6 +770,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -779,6 +794,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -867,6 +883,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -898,6 +915,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };

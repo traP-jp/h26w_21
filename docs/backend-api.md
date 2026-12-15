@@ -8,11 +8,13 @@
 
 | 対象 | 現行実装 | 移行先 |
 | --- | --- | --- |
-| 質問の作成・編集 | サーバーはタイトルと本文のみ受け付ける。MSW は質問作成に未対応で、編集時はタイトル・本文・カテゴリ名を受け付ける | カテゴリは ID で指定。作成後のタグ編集は専用の `PUT` に分離 |
-| 質問一覧 | サーバーは新着順と気になる順に対応。MSW は独自の検索条件と `total` を使用 | 総件数を `totalCount` に統一し、キーワード・カテゴリ・タグ・開閉状態・回答の有無での検索、最終更新順・回答数順に対応 |
-| クローズ | `PATCH /api/questions/{questionId}/status` は質問者と管理者が再開にも利用できる | `POST /api/questions/{questionId}/close` に置換。`canChangeStatus` を `canClose` に変更し、旧ルートを廃止 |
+| 質問の作成・編集 | Go サーバーと MSW はどちらもタイトル・本文・カテゴリ名（`category`）を受け付ける。MSW は作成・編集時に `tags` も指定できる | カテゴリは `categoryId` で指定。作成時の `tags` は任意で、作成後は専用の `PUT` で編集 |
+| 質問一覧 | Go サーバーはカテゴリ名での絞り込み、新着順・気になる順に対応。MSW はキーワード検索などにも対応 | キーワード・カテゴリ・タグ・開閉状態・回答の有無での検索、最終更新順・回答数順に対応 |
+| クローズ | Go サーバーの `PATCH /api/questions/{questionId}/status` では質問者と管理者が閉じられ、管理者だけが再開できる | `POST /api/questions/{questionId}/close` に置換。手動クローズは質問者のみで、再開不可。`canChangeStatus` を `canClose` に変更 |
 | 「気になる」の公開範囲 | 現行サーバーの `GET /api/questions/{questionId}/interested-members` は全部員が閲覧可能 | 公開方針が決まるまで部員一覧を仕様から除外。移行時にサーバー側のルートも見直す |
 | 回答 | サーバーにリアクション、通知は未実装 | ハートとスタンプを追加。質問者に回答を通知する |
+
+現行の Go サーバーで指定できる `category` は `algorithm`、`SysAd`、`graphics`、`sound`、`CTF`、`game`、`kaggle`、`Univ`、`日常` です。大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
 
 ## 合意事項と設計上の選択
 
@@ -71,7 +73,7 @@
 
 ### `GET /api/questions`
 
-指定した条件をすべて満たす質問を返します。各パラメータは任意で、同じパラメータの複数指定や不正な値は `400` です。
+指定した条件をすべて満たす質問を返します。各パラメータは任意で、同じパラメータの複数指定、空文字、不正な値は `400` です。
 
 | パラメータ | 既定値 | 内容 |
 | --- | --- | --- |
@@ -103,7 +105,7 @@
 | --- | --- |
 | `items` | `QuestionListItem` の配列。各要素は `id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`lastActivityAt`、`interested`、`interestCount` を含む |
 | `page`、`pageSize` | ページ番号と 1 ページの件数 |
-| `totalCount` | 検索条件に一致した質問の総数。ページ分割前に集計 |
+| `total` | 検索条件に一致した質問の総数。ページ分割前に集計 |
 | `unansweredCount` | 全体の未回答件数。検索条件やページにかかわらず、`status=open` かつ `answerCount` が 0 の質問を集計 |
 
 該当なし、または最終ページを超えた場合も `200` で空の `items` とページ情報・件数を返します。
@@ -273,6 +275,7 @@
 | 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じで、本文、タイトル、カテゴリ、タグ、開閉状態が実際に変わったときに `updatedAt` を更新します。 |
 | 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字です。文字数は Unicode コードポイントで数えます。空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
+| カテゴリ | 作成・編集・検索では `GET /api/categories` で取得した ID を `categoryId` に指定します。質問の `category` は `id` と `name` を持つオブジェクトで、既存の未分類の質問では `null` です。 |
 | 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の合計人数を表します。 |
 | プロフィールと投稿者 | `displayName` と `traqId` を含みます。表示名の初期値は traQ ID です。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
 
@@ -286,6 +289,7 @@
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
 | `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者以外によるクローズやハートの付与が該当する。 |
 | `404 Not Found` | 指定された質問または回答が存在しない |
+| `413 Request Entity Too Large` | リクエストボディが 1 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 
 ## ローカル開発での利用
@@ -303,13 +307,15 @@ Vite の開発用プロキシは `/api` をバックエンドに転送し、次�
 
 ### 直接呼び出す場合
 
-ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。現行サーバーでは開発用の `mock-admin` に管理者権限があります。以下は移行前のサーバー用の例で、移行後の質問作成には `categoryId` の指定も必要です。
+ローカルで API を直接呼び出すときは、すべての操作に `X-Forwarded-User` で traQ ID を渡します。traQ ID の形式であれば任意の ID を使えます。現行サーバーでは開発用の `mock-admin` に管理者権限があります。
+
+以下は現行の Go サーバー用の例です。移行後は質問作成時の `"category":"日常"` を、カテゴリ一覧で取得した ID を使って `"categoryId":1` のように書き換えます。
 
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' \
   http://127.0.0.1:8080/api/questions
 
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"日常"}' \
   http://127.0.0.1:8080/api/questions
 ```

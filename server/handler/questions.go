@@ -15,7 +15,16 @@ const (
 	questionSortInterest questionSort = "interest"
 )
 
-// ListQuestions は GET /api/questions。新着順、または「気になる」の人数が多い順に返す。
+func validQuestionCategory(category string) bool {
+	switch category {
+	case "algorithm", "SysAd", "graphics", "sound", "CTF", "game", "kaggle", "Univ", "日常":
+		return true
+	default:
+		return false
+	}
+}
+
+// ListQuestions は GET /api/questions。カテゴリで絞り込み、新着順または「気になる」の人数が多い順に返す。
 // 最終ページを超えたページを指定しても 200 で、items は空の配列になる。
 func (h *Handler) ListQuestions(c echo.Context) error {
 	page, err := queryInt(c, "page", 1, 1, math.MaxInt32)
@@ -44,18 +53,31 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	default:
 		return badRequest("sort must be newest or interest")
 	}
+	var filter string
+	var filterArgs []any
+	if values, ok := c.QueryParams()["category"]; ok {
+		if len(values) != 1 || (values[0] != "all" && !validQuestionCategory(values[0])) {
+			return badRequest("category must be a question category or all, specified once")
+		}
+		if values[0] != "all" {
+			filter = ` WHERE q.category = ?`
+			filterArgs = append(filterArgs, values[0])
+		}
+	}
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
-		if err := tx.GetContext(ctx, &result.TotalCount, `SELECT COUNT(*) FROM qa_questions`); err != nil {
+		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
 		}
 		var rows []questionRow
 		offset := (int64(page) - 1) * int64(pageSize)
-		if err := tx.SelectContext(ctx, &rows, `SELECT `+questionColumns+questionsWithProfile+`
-			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, me.traqID, pageSize, offset); err != nil {
+		queryArgs := append([]any{me.traqID}, filterArgs...)
+		queryArgs = append(queryArgs, pageSize, offset)
+		if err := tx.SelectContext(ctx, &rows, `SELECT `+questionColumns+questionsWithProfile+filter+`
+			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -70,8 +92,9 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 }
 
 type createQuestionRequest struct {
-	Title *string `json:"title"`
-	Body  *string `json:"body"`
+	Title    *string `json:"title"`
+	Body     *string `json:"body"`
+	Category *string `json:"category"`
 }
 
 // CreateQuestion は POST /api/questions。状態が open の質問を作る。
@@ -80,8 +103,11 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	if err := bindJSON(c, &req); err != nil {
 		return err
 	}
-	if req.Title == nil || req.Body == nil {
-		return badRequest("title and body are required")
+	if req.Title == nil || req.Body == nil || req.Category == nil {
+		return badRequest("title, body and category are required")
+	}
+	if !validQuestionCategory(*req.Category) {
+		return badRequest("category must be a question category")
 	}
 	if err := checkText("title", *req.Title, maxTitleLength); err != nil {
 		return err
@@ -95,8 +121,8 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	var created questionRow
 	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		result, err := tx.ExecContext(ctx, `
-			INSERT INTO qa_questions (author_id, title, body, created_at, updated_at)
-			VALUES (?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`, me.traqID, *req.Title, *req.Body)
+			INSERT INTO qa_questions (author_id, title, body, category, created_at, updated_at)
+			VALUES (?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`, me.traqID, *req.Title, *req.Body, *req.Category)
 		if err != nil {
 			return err
 		}
@@ -136,14 +162,10 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 		return err
 	}
 
-	isAuthor := me.traqID == question.AuthorID
 	detail := QuestionDetail{
-		Question: question.question(),
-		Answers:  []AnswerDetail{},
-		Permissions: QuestionPermissions{
-			CanEdit:         isAuthor,
-			CanChangeStatus: isAuthor || me.isAdmin,
-		},
+		Question:    question.question(),
+		Answers:     []AnswerDetail{},
+		Permissions: question.permissions(me),
 	}
 	for _, answer := range answers {
 		detail.Answers = append(detail.Answers, AnswerDetail{
@@ -154,9 +176,25 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	return c.JSON(http.StatusOK, detail)
 }
 
+func (q questionRow) permissions(me member) QuestionPermissions {
+	nextStatus := statusOpen
+	if q.Status == statusOpen {
+		nextStatus = statusClosed
+	}
+	return QuestionPermissions{
+		CanEdit:         q.AuthorID == me.traqID,
+		CanChangeStatus: q.canSetStatus(me, nextStatus),
+	}
+}
+
+func (q questionRow) canSetStatus(me member, status string) bool {
+	return me.isAdmin || (status == statusClosed && q.AuthorID == me.traqID)
+}
+
 type updateQuestionRequest struct {
-	Title *string `json:"title"`
-	Body  *string `json:"body"`
+	Title    *string `json:"title"`
+	Body     *string `json:"body"`
+	Category *string `json:"category"`
 }
 
 // UpdateQuestion は PATCH /api/questions/:questionId。投稿者本人が、指定した項目だけを更新する。
@@ -169,8 +207,11 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	if err := bindJSON(c, &req); err != nil {
 		return err
 	}
-	if req.Title == nil && req.Body == nil {
-		return badRequest("title or body is required")
+	if req.Title == nil && req.Body == nil && req.Category == nil {
+		return badRequest("at least one of title, body or category is required")
+	}
+	if req.Category != nil && !validQuestionCategory(*req.Category) {
+		return badRequest("category must be a question category")
 	}
 	if req.Title != nil {
 		if err := checkText("title", *req.Title, maxTitleLength); err != nil {
@@ -183,21 +224,33 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		}
 	}
 
-	return h.changeQuestion(c, id, false, func(q *questionRow) {
+	me := currentMember(c)
+	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
+		if q.AuthorID != me.traqID {
+			return false
+		}
 		if req.Title != nil {
 			q.Title = *req.Title
 		}
 		if req.Body != nil {
 			q.Body = *req.Body
 		}
+		if req.Category != nil {
+			q.Category = *req.Category
+		}
+		return true
 	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, saved.question())
 }
 
 type updateQuestionStatusRequest struct {
 	Status *string `json:"status"`
 }
 
-// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者または管理者が、質問を閉じる・再開する。
+// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者と管理者が質問を閉じられ、管理者が再開できる。
 func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
 	id, err := pathID(c, "questionId")
 	if err != nil {
@@ -211,35 +264,46 @@ func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
 		return badRequest("status must be open or closed")
 	}
 
-	return h.changeQuestion(c, id, true, func(q *questionRow) {
-		q.Status = *req.Status
+	me := currentMember(c)
+	status := *req.Status
+	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
+		if !q.canSetStatus(me, status) {
+			return false
+		}
+		q.Status = status
+		return true
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, QuestionStatusUpdate{
+		Question:    saved.question(),
+		Permissions: saved.permissions(me),
 	})
 }
 
-// changeQuestion は質問を行ロックして読み、change で書き換え、変化があれば保存して 200 で返す。
-// 投稿者本人でなければ 403 を返す。allowAdmin が true なら管理者も変更できる。
+// changeQuestion は質問を行ロックして読み、change が許可した変更を保存する。
+// change が false を返した場合は 403 を返す。
 // 値が変わらなかったときは updated_at を更新しない。
-func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, change func(q *questionRow)) error {
+func (h *Handler) changeQuestion(c echo.Context, id int32, change func(q *questionRow) bool) (questionRow, error) {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved questionRow
 	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var current questionRow
 		err := tx.GetContext(ctx, &current, `
-			SELECT id, author_id, title, body, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
+			SELECT id, author_id, title, body, category, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
 		if err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
-		if me.traqID != current.AuthorID && !(allowAdmin && me.isAdmin) {
+		next := current
+		if !change(&next) {
 			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
 		}
-
-		next := current
-		change(&next)
 		if next != current {
 			_, err := tx.ExecContext(ctx, `
-				UPDATE qa_questions SET title = ?, body = ?, status = ?, updated_at = UTC_TIMESTAMP(6)
-				WHERE id = ?`, next.Title, next.Body, next.Status, id)
+				UPDATE qa_questions SET title = ?, body = ?, category = ?, status = ?, updated_at = UTC_TIMESTAMP(6)
+				WHERE id = ?`, next.Title, next.Body, next.Category, next.Status, id)
 			if err != nil {
 				return err
 			}
@@ -247,8 +311,5 @@ func (h *Handler) changeQuestion(c echo.Context, id int32, allowAdmin bool, chan
 		saved, err = readQuestion(ctx, tx, id, me.traqID)
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	return c.JSON(http.StatusOK, saved.question())
+	return saved, err
 }

@@ -80,13 +80,17 @@ func pathID(c echo.Context, name string) (int32, error) {
 	return int32(id), nil
 }
 
-// queryInt はクエリパラメーター name を min 以上 max 以下の整数として読み取る。指定がなければ fallback を返す。
+// queryInt はクエリパラメーター name を min 以上 max 以下の整数として読み取る。
+// 指定がなければ fallback を返す。空文字や複数指定は 400 を返す。
 func queryInt(c echo.Context, name string, fallback, min, max int32) (int32, error) {
-	raw := c.QueryParam(name)
-	if raw == "" {
+	values, ok := c.QueryParams()[name]
+	if !ok {
 		return fallback, nil
 	}
-	value, err := strconv.ParseInt(raw, 10, 32)
+	if len(values) != 1 || values[0] == "" {
+		return 0, badRequest(name + " must be an integer from " + strconv.Itoa(int(min)) + " to " + strconv.Itoa(int(max)) + ", specified once")
+	}
+	value, err := strconv.ParseInt(values[0], 10, 32)
 	if err != nil || int32(value) < min || int32(value) > max {
 		return 0, badRequest(name + " must be an integer from " + strconv.Itoa(int(min)) + " to " + strconv.Itoa(int(max)))
 	}

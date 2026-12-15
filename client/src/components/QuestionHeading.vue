@@ -13,6 +13,7 @@
     <QuestionBadge v-if="question.category" type="category">
       {{ question.category }}
     </QuestionBadge>
+    <span v-for="tag in question.tags" :key="tag" class="tag">#{{ tag }}</span>
   </div>
   <h1>{{ question.title }}</h1>
 </template>
@@ -65,6 +66,12 @@ defineProps<{ question: QuestionDetail }>();
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.tag {
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 h1 {

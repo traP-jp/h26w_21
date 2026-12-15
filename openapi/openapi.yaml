@@ -47,6 +47,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/categories:
@@ -131,10 +133,12 @@ paths:
             type: boolean
         - name: page
           in: query
+          description: 1 以上の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageNumber'
         - name: pageSize
           in: query
+          description: 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageSize'
         - name: sort
@@ -164,7 +168,7 @@ paths:
     post:
       operationId: createQuestion
       summary: 質問を投稿する
-      description: 成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
+      description: カテゴリ ID を 1 つ指定する。成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
       requestBody:
         required: true
         content:
@@ -184,6 +188,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}:
@@ -213,7 +219,9 @@ paths:
     patch:
       operationId: updateQuestion
       summary: 自分の質問を編集する
-      description: 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+      description: |
+        質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+        指定した値がすべて現在と同じ場合は更新日時を維持する。
       requestBody:
         required: true
         content:
@@ -231,6 +239,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/tags:
@@ -259,6 +269,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/close:
@@ -351,6 +363,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}:
@@ -381,6 +395,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}/heart:
@@ -487,6 +503,12 @@ components:
             $ref: '#/components/schemas/ApiError'
     NotFound:
       description: 指定された質問または回答が存在しない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    PayloadTooLarge:
+      description: リクエストボディが 1 MiB を超えている
       content:
         application/json:
           schema:
@@ -715,7 +737,7 @@ components:
           description: 閲覧者が現在回答を投稿できるか。
     QuestionPage:
       type: object
-      required: [items, page, pageSize, totalCount, unansweredCount]
+      required: [items, page, pageSize, total, unansweredCount]
       properties:
         items:
           type: array
@@ -725,7 +747,7 @@ components:
           $ref: '#/components/schemas/PageNumber'
         pageSize:
           $ref: '#/components/schemas/PageSize'
-        totalCount:
+        total:
           type: integer
           format: int32
           minimum: 0
