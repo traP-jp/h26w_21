@@ -57,7 +57,7 @@ export interface paths {
     };
     /**
      * 入力補完や検索に使うタグを取得する
-     * @description 質問に付いているタグを重複なく返す。一覧にないタグも質問に追加できる。
+     * @description 質問に付いているタグを重複なく、Unicode コードポイント順（大文字と小文字を区別）の昇順で返す。一覧にないタグも質問に追加できる。
      */
     get: operations["listTags"];
     put?: never;
@@ -87,7 +87,9 @@ export interface paths {
     put?: never;
     /**
      * 質問を投稿する
-     * @description カテゴリ ID を 1 つ指定する。成功したリクエストごとに状態が open の新しい質問を作成する。タグの省略時は空配列として扱う。
+     * @description タイトル、本文、GET /api/categories で取得したカテゴリ ID の 3 項目が必須。
+     *     カテゴリ一覧にない ID は 400 になる。タグを省略した場合は空配列として扱う。
+     *     成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
      */
     post: operations["createQuestion"];
     delete?: never;
@@ -118,7 +120,8 @@ export interface paths {
     /**
      * 自分の質問を編集する
      * @description 質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
-     *     指定した値がすべて現在と同じ場合は更新日時を維持する。
+     *     カテゴリ一覧にない ID は 400 になる。
+     *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
     patch: operations["updateQuestion"];
     trace?: never;
@@ -134,7 +137,8 @@ export interface paths {
     /**
      * 質問のタグを置き換える
      * @description 質問者以外の部員も編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
-     *     同じ配列を再送した場合は更新日時を維持する。
+     *     指定順を保存し、順序だけの変更を含め配列が変わった場合は updatedAt のみ更新する。
+     *     同じ配列の再送では updatedAt を維持する。タグの変更では lastActivityAt は変わらない。
      */
     put: operations["replaceQuestionTags"];
     post?: never;
@@ -156,7 +160,8 @@ export interface paths {
     /**
      * 自分の質問を閉じる
      * @description 手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
-     *     本人が閉じた状態の質問に再度要求した場合も 200 を返し、更新日時は維持する。
+     *     open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
+     *     既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
      *     手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
      */
     post: operations["closeQuestion"];
@@ -244,7 +249,7 @@ export interface paths {
     put?: never;
     /**
      * 回答にハートを付ける
-     * @description 対象の質問の質問者本人だけが付けられる。再送してもハートは回答ごとに 1 つまで。
+     * @description 質問者本人だけが、自分の回答を含む各回答にハートを付けられる。再送してもハートは回答ごとに 1 つまで。
      */
     post: operations["addAnswerHeart"];
     delete?: never;
@@ -264,7 +269,9 @@ export interface paths {
     put?: never;
     /**
      * 回答にスタンプを付ける
-     * @description 部員がスタンプを付ける。同じ部員が同じ回答に同じスタンプを再送しても人数は増えない。
+     * @description 部員が回答に traQ のスタンプを付ける。サーバーは stampId がハイフン付き 36 文字の UUID 形式か検証し、
+     *     不正な形式なら 400 を返す。大文字を含む場合は小文字に正規化して扱う。
+     *     同じ部員が同じ回答に同じスタンプを再送しても人数は増えない。追加の付与や再送で最初の付与日時は変わらない。
      */
     post: operations["addAnswerStamp"];
     delete?: never;
@@ -322,9 +329,10 @@ export interface components {
     };
     /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
     Tag: string;
+    /** @description 1 件の質問に付けるタグ。指定された順序を保持する。 */
     Tags: components["schemas"]["Tag"][];
     TagList: {
-      items: components["schemas"]["Tags"];
+      items: components["schemas"]["Tag"][];
     };
     /**
      * @description 初期状態は open。手動または自動で closed に移行し、再開できない。
@@ -352,8 +360,7 @@ export interface components {
       id: components["schemas"]["PostId"];
       title: components["schemas"]["QuestionTitle"];
       status: components["schemas"]["QuestionStatus"];
-      /** @description カテゴリ導入前の未分類の質問では null。 */
-      category: components["schemas"]["Category"] | null;
+      category: components["schemas"]["Category"];
       tags: components["schemas"]["Tags"];
       /**
        * Format: int32
@@ -364,9 +371,9 @@ export interface components {
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
       /**
-       * @description 質問とその全回答の updatedAt のうち最も新しい日時。質問作成時は createdAt と同じ。
-       *     回答の投稿・編集は質問自体の updatedAt を変更しない。
-       *     「気になる」や回答へのリアクション、内容が変わらない再送は最終活動日時に影響しない。
+       * @description 質問の作成、タイトル・本文・カテゴリの変更、回答の投稿・本文変更のうち最後の日時。
+       *     質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
+       *     タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
        */
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
@@ -374,6 +381,14 @@ export interface components {
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
+    };
+    ClosedQuestion: components["schemas"]["Question"] & {
+      /** @constant */
+      status: "closed";
+      permissions: components["schemas"]["QuestionPermissions"] & {
+        /** @constant */
+        canClose: false;
+      };
     };
     QuestionDetail: components["schemas"]["Question"] & {
       answers: components["schemas"]["AnswerDetail"][];
@@ -416,7 +431,10 @@ export interface components {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
     };
-    /** @description スタンプの識別子。クライアントは値の形式に依存しない。 */
+    /**
+     * Format: uuid
+     * @description traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+     */
     StampId: string;
     AnswerStamp: {
       stampId: components["schemas"]["StampId"];
@@ -427,21 +445,23 @@ export interface components {
       count: number;
       /** @description 閲覧者自身がこのスタンプを付けているか。 */
       stamped: boolean;
+      /** @description この回答にこのスタンプが最初に付いた日時。付けた部員が増えても変わらない。 */
+      createdAt: components["schemas"]["UtcTimestamp"];
     };
     AnswerReactions: {
       /** @description 質問者がハートを付けたか。 */
       hearted: boolean;
-      /** @description スタンプ ID ごとに集計した結果。まだ付いていない場合は空配列。 */
+      /** @description スタンプ ID ごとに集計し、最初に付いた日時（createdAt）の昇順、同時刻なら stampId の昇順で返す。まだ付いていない場合は空配列。 */
       stamps: components["schemas"]["AnswerStamp"][];
     };
     Answer: {
-      reactions: components["schemas"]["AnswerReactions"];
       id: components["schemas"]["PostId"];
       questionId: components["schemas"]["PostId"];
       body: components["schemas"]["PostBody"];
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
+      reactions: components["schemas"]["AnswerReactions"];
     };
     AnswerDetail: components["schemas"]["Answer"] & {
       permissions: components["schemas"]["AnswerPermissions"];
@@ -449,7 +469,7 @@ export interface components {
     AnswerPermissions: {
       /** @description 回答者本人が現在本文を編集できるか。 */
       canEdit: boolean;
-      /** @description 閲覧者がハートを付けられるか。質問者本人に限る。 */
+      /** @description 閲覧者がハートを付けられるか。質問者本人に限り、質問者自身の回答も対象。 */
       canHeart: boolean;
       /** @description 閲覧者がスタンプを付けられるか。 */
       canStamp: boolean;
@@ -646,13 +666,15 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description 前後の空白を除いた文字列が、タイトル・カテゴリ名・質問者の traQ ID のいずれかに
-         *     大文字と小文字を区別せず部分一致する質問を返す。traQ ID は先頭に @ を付けた表記で照合する。
-         *     空文字と空白のみの指定は 400 になる。
-         * @example @alice
+         * @description 前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割したすべての語に一致する質問を返す。
+         *     各語はタイトル・質問本文・質問者の traQ ID・表示名のいずれかに大文字と小文字を区別せず
+         *     部分一致すればよく、語ごとに異なる項目に一致してもよい。カテゴリ名は検索対象外。
+         *     traQ ID は先頭に @ を付けて照合するため、@ 単独なら他の条件を満たすすべての質問に一致する。
+         *     空文字、空白のみ、前後の空白を含めて 120 文字を超える指定は 400 になる。
+         * @example Vue @alice
          */
         keyword?: string;
-        /** @description 指定したカテゴリの質問だけを返す。 */
+        /** @description 指定したカテゴリの質問だけを返す。範囲内で存在しない ID は 200 で items を空配列、total を 0 として返す。 */
         categoryId?: components["schemas"]["CategoryId"];
         /** @description 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。 */
         tag?: components["schemas"]["Tag"];
@@ -660,6 +682,7 @@ export interface operations {
         status?: components["schemas"]["QuestionStatus"];
         /**
          * @description true は回答が 0 件、false は 1 件以上の質問を返す。省略時は回答数を問わない。
+         *     クエリでは小文字の true と false のみ受け付け、1、0、TRUE などは 400 になる。
          *     開閉状態とは独立した条件。未回答タブでは status=open と unanswered=true を併用する。
          */
         unanswered?: boolean;
@@ -703,16 +726,53 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "title": "Vue の型定義について",
+         *       "body": "型を共有する方法を教えてください。",
+         *       "categoryId": 1,
+         *       "tags": [
+         *         "Vue",
+         *         "TypeScript"
+         *       ]
+         *     }
+         */
         "application/json": components["schemas"]["CreateQuestionRequest"];
       };
     };
     responses: {
-      /** @description 作成した質問 */
+      /** @description 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0。 */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 42,
+           *       "title": "Vue の型定義について",
+           *       "body": "型を共有する方法を教えてください。",
+           *       "category": {
+           *         "id": 1,
+           *         "name": "ゲーム制作"
+           *       },
+           *       "tags": [
+           *         "Vue",
+           *         "TypeScript"
+           *       ],
+           *       "status": "open",
+           *       "answerCount": 0,
+           *       "author": {
+           *         "traqId": "alice",
+           *         "displayName": "Alice"
+           *       },
+           *       "createdAt": "2026-12-15T01:00:00.000000Z",
+           *       "updatedAt": "2026-12-15T01:00:00.000000Z",
+           *       "lastActivityAt": "2026-12-15T01:00:00.000000Z",
+           *       "interested": false,
+           *       "interestCount": 0
+           *     }
+           */
           "application/json": components["schemas"]["Question"];
         };
       };
@@ -809,7 +869,15 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["UpdatedQuestion"];
+      /** @description 閉じた質問と操作後の質問者の権限 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClosedQuestion"];
+        };
+      };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
