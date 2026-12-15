@@ -36,10 +36,39 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * 入力補完や検索に使うタグを取得する
-     * @description 質問に付いているタグを重複なく、Unicode コードポイント順（大文字と小文字を区別）の昇順で返す。一覧にないタグも質問に追加できる。
+     * 使用中のタグの一覧または入力補完候補を取得する
+     * @description query と limit をどちらも省略すると使用中のタグを全件返す。query を省略して limit だけを指定すると先頭から指定件数まで返す。
+     *     query を指定するとタグ名に部分一致する候補を既定で 10 件まで返す。
+     *     照合時は大文字と小文字を区別しない。元の表記が異なるタグは別の候補として扱う。
+     *     重複を除き、タグ名の Unicode コードポイント昇順で並べてから件数を制限する。
+     *     該当なしなら 200 で items は空配列。選択したタグはそのまま質問一覧の tag に指定できる。
+     *     一覧にないタグも質問に追加できる。
      */
     get: operations["listTags"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/authors": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 質問者の入力補完候補を取得する
+     * @description 開閉を問わず質問を投稿した部員のうち、traQ ID または現在の表示名に query が部分一致する人を返す。
+     *     照合時は大文字と小文字を区別しない。回答だけを投稿した部員は含めない。
+     *     traQ ID ごとに 1 件にまとめ、元の ID の Unicode コードポイント昇順で並べてから件数を制限する。
+     *     表示名が同じでも ID が異なる人は別の候補として返す。該当なしなら 200 で items は空配列。
+     *     選択した候補の traqId を質問一覧の author に指定する。
+     */
+    get: operations["listAuthors"];
     put?: never;
     post?: never;
     delete?: never;
@@ -292,6 +321,10 @@ export interface components {
   schemas: {
     /** Format: int32 */
     PostId: number;
+    /** @description 前後の空白を含め 32 文字以内。前後の空白を除き、分割せずに照合する。空文字、空白のみ、上限超過、複数指定は 400 になる。 */
+    SuggestionQuery: string;
+    /** Format: int32 */
+    SuggestionLimit: number;
     /** @description 前後の空白を含めて 120 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。 */
     SearchText: string;
     /**
@@ -319,6 +352,9 @@ export interface components {
     MemberProfile: {
       displayName: components["schemas"]["DisplayName"];
       traqId: components["schemas"]["TraqId"];
+    };
+    AuthorList: {
+      items: components["schemas"]["MemberProfile"][];
     };
     UpdateMeRequest: {
       displayName: components["schemas"]["DisplayName"];
@@ -642,22 +678,91 @@ export interface operations {
   };
   listTags: {
     parameters: {
-      query?: never;
+      query?: {
+        /**
+         * @description 表示用の先頭の # を除いたタグ名の一部。先頭の # などの記号は自動除去せず、そのまま部分一致で照合する。
+         * @example vu
+         */
+        query?: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description 返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
       header?: never;
       path?: never;
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description 使用中のタグの一覧 */
+      /** @description 使用中のタグの一覧または入力補完候補 */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "items": [
+           *         "Vue",
+           *         "Vuetify"
+           *       ]
+           *     }
+           */
           "application/json": components["schemas"]["TagList"];
         };
       };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listAuthors: {
+    parameters: {
+      query: {
+        /**
+         * @description traQ ID（先頭の @ を除く）または表示名の一部。先頭の @ などの記号は自動除去せず、そのまま部分一致で照合する。
+         * @example ali
+         */
+        query: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description 返す件数の上限。省略時は 10 件。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 質問者の入力補完候補 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         {
+           *           "traqId": "alice",
+           *           "displayName": "Alice"
+           *         },
+           *         {
+           *           "traqId": "alice2",
+           *           "displayName": "Alice"
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["AuthorList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];

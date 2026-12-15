@@ -57,15 +57,84 @@ paths:
   /api/tags:
     get:
       operationId: listTags
-      summary: 入力補完や検索に使うタグを取得する
-      description: 質問に付いているタグを重複なく、Unicode コードポイント順（大文字と小文字を区別）の昇順で返す。一覧にないタグも質問に追加できる。
+      summary: 使用中のタグの一覧または入力補完候補を取得する
+      description: |
+        query と limit をどちらも省略すると使用中のタグを全件返す。query を省略して limit だけを指定すると先頭から指定件数まで返す。
+        query を指定するとタグ名に部分一致する候補を既定で 10 件まで返す。
+        照合時は大文字と小文字を区別しない。元の表記が異なるタグは別の候補として扱う。
+        重複を除き、タグ名の Unicode コードポイント昇順で並べてから件数を制限する。
+        該当なしなら 200 で items は空配列。選択したタグはそのまま質問一覧の tag に指定できる。
+        一覧にないタグも質問に追加できる。
+      parameters:
+        - name: query
+          in: query
+          description: '表示用の先頭の # を除いたタグ名の一部。先頭の # などの記号は自動除去せず、そのまま部分一致で照合する。'
+          schema:
+            $ref: '#/components/schemas/SuggestionQuery'
+          example: vu
+        - name: limit
+          in: query
+          description: |
+            返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+            空文字、不正な値、範囲外の値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/SuggestionLimit'
       responses:
         '200':
-          description: 使用中のタグの一覧
+          description: 使用中のタグの一覧または入力補完候補
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TagList'
+              example:
+                items: [Vue, Vuetify]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/authors:
+    get:
+      operationId: listAuthors
+      summary: 質問者の入力補完候補を取得する
+      description: |
+        開閉を問わず質問を投稿した部員のうち、traQ ID または現在の表示名に query が部分一致する人を返す。
+        照合時は大文字と小文字を区別しない。回答だけを投稿した部員は含めない。
+        traQ ID ごとに 1 件にまとめ、元の ID の Unicode コードポイント昇順で並べてから件数を制限する。
+        表示名が同じでも ID が異なる人は別の候補として返す。該当なしなら 200 で items は空配列。
+        選択した候補の traqId を質問一覧の author に指定する。
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: traQ ID（先頭の @ を除く）または表示名の一部。先頭の @ などの記号は自動除去せず、そのまま部分一致で照合する。
+          schema:
+            $ref: '#/components/schemas/SuggestionQuery'
+          example: ali
+        - name: limit
+          in: query
+          description: |
+            返す件数の上限。省略時は 10 件。
+            空文字、不正な値、範囲外の値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/SuggestionLimit'
+            default: 10
+      responses:
+        '200':
+          description: 質問者の入力補完候補
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorList'
+              example:
+                items:
+                  - { traqId: alice, displayName: Alice }
+                  - { traqId: alice2, displayName: Alice }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -603,6 +672,17 @@ components:
       format: int32
       minimum: 1
       maximum: 2147483647
+    SuggestionQuery:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+      description: 前後の空白を含め 32 文字以内。前後の空白を除き、分割せずに照合する。空文字、空白のみ、上限超過、複数指定は 400 になる。
+    SuggestionLimit:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 50
     SearchText:
       type: string
       minLength: 1
@@ -655,6 +735,16 @@ components:
           $ref: '#/components/schemas/DisplayName'
         traqId:
           $ref: '#/components/schemas/TraqId'
+    AuthorList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/MemberProfile'
     UpdateMeRequest:
       type: object
       additionalProperties: false
