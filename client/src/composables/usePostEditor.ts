@@ -1,73 +1,36 @@
-import { computed, ref } from "vue";
+import { computed, inject, ref, type InjectionKey, type Ref } from "vue";
 
-import { createAnswer, updateAnswer, updateQuestion } from "../lib/api";
-import {
-  hasPostText,
-  MAX_BODY_LENGTH,
-  MAX_TITLE_LENGTH,
-  postTextLength,
-  validPostText,
-} from "../lib/post";
-import type { AnswerDetail, QuestionChanges, QuestionDetail } from "../types/question";
+import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "../lib/post";
 
-export type PostEditorProps = { disabled: boolean } & (
-  | { post: QuestionDetail | AnswerDetail; questionId?: never }
-  | { post?: never; questionId: number }
-);
+export const postSavingKey: InjectionKey<Ref<boolean>> = Symbol("postSaving");
 
-export function usePostEditor(props: PostEditorProps) {
-  // 再取得で post が置き換わっても、差分の基準は編集開始時のままにする。
-  const { post, questionId } = props;
-  const question = post && "title" in post ? post : undefined;
-  const initialTitle = question?.title;
-  const initialCategory = question?.category;
-  const initialBody = post?.body ?? "";
-  const title = ref(initialTitle ?? "");
-  const category = ref(initialCategory);
-  const body = ref(initialBody);
-  const saving = ref(false);
+export function usePostEditor(canSubmit: () => boolean, initialBody?: string) {
+  const body = ref(initialBody ?? "");
+  // ダイアログ内では閉じる操作と同じ状態を参照し、回答投稿では独立して管理する。
+  const saving = inject(postSavingKey, () => ref(false), true);
   const error = ref("");
-  const bodyLength = computed(() => postTextLength(body.value));
-  const titleError = computed(() =>
-    question && !validPostText(title.value, MAX_TITLE_LENGTH)
-      ? `タイトルは空白以外を含む${MAX_TITLE_LENGTH}文字以内で入力してください。`
-      : "",
-  );
   const bodyError = computed(() => {
-    if (bodyLength.value > MAX_BODY_LENGTH)
+    if (postTextLength(body.value) > MAX_BODY_LENGTH)
       return `本文は${MAX_BODY_LENGTH.toLocaleString("ja-JP")}文字以内で入力してください。`;
-    if ((post || bodyLength.value > 0) && !hasPostText(body.value))
+    if ((initialBody !== undefined || body.value) && !hasPostText(body.value))
       return "本文を入力してください。";
     return "";
   });
-  const changes = computed(() => {
-    const fields: QuestionChanges = {};
-    if (question && title.value !== initialTitle) fields.title = title.value;
-    if (question && category.value !== undefined && category.value !== initialCategory) {
-      fields.category = category.value;
-    }
-    if (body.value !== initialBody) fields.body = body.value;
-    return fields;
-  });
 
-  const canSubmit = computed(
-    () =>
-      !props.disabled &&
-      !titleError.value &&
-      !bodyError.value &&
-      Object.keys(changes.value).length > 0,
-  );
+  const disabled = computed(() => saving.value || !body.value || !!bodyError.value || !canSubmit());
+  const formProps = computed(() => ({
+    disabled: disabled.value,
+    invalid: !!bodyError.value,
+    error: bodyError.value || error.value,
+    saving: saving.value,
+  }));
 
-  async function save() {
-    if (saving.value || !canSubmit.value) return;
+  async function save<T>(send: () => Promise<T>) {
+    if (disabled.value) return;
     saving.value = true;
     error.value = "";
     try {
-      if (question) return await updateQuestion(question.id, changes.value);
-      if (post) return await updateAnswer(post.id, body.value);
-      const saved = await createAnswer(questionId, body.value);
-      body.value = "";
-      return saved;
+      return await send();
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : "保存に失敗しました。";
     } finally {
@@ -75,17 +38,5 @@ export function usePostEditor(props: PostEditorProps) {
     }
   }
 
-  return {
-    question,
-    title,
-    category,
-    body,
-    bodyLength,
-    titleError,
-    bodyError,
-    saving,
-    error,
-    canSubmit,
-    save,
-  };
+  return { body, saving, formProps, save };
 }

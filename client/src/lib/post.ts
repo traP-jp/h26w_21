@@ -13,6 +13,12 @@ export function validPostText(text: string, maxLength: number) {
   return hasPostText(text) && postTextLength(text) <= maxLength;
 }
 
+export function questionTitleError(title: string) {
+  return validPostText(title, MAX_TITLE_LENGTH)
+    ? ""
+    : `タイトルは空白以外を含む${MAX_TITLE_LENGTH}文字以内で入力してください。`;
+}
+
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   year: "numeric",

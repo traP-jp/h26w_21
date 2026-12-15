@@ -57,11 +57,14 @@ export type QuestionDetail = PostDetail & {
   title: string;
   status: QuestionStatus;
   category?: QuestionCategory;
+  tags?: string[];
   permissions: { canEdit: boolean; canChangeStatus: boolean };
   answers: AnswerDetail[];
 };
 
-export type QuestionChanges = Partial<Pick<QuestionDetail, "title" | "body" | "category">>;
+export type NewQuestion = Required<Pick<QuestionDetail, "title" | "body" | "category" | "tags">>;
+export type QuestionChanges = Partial<NewQuestion>;
+export type QuestionDraft = Pick<NewQuestion, "title" | "tags"> & { category?: QuestionCategory };
 export type SavedQuestion = Omit<QuestionDetail, "permissions" | "answers">;
 export type SavedAnswer = Omit<AnswerDetail, "permissions">;
 export type SavedPost = SavedQuestion | SavedAnswer;

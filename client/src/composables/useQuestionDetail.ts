@@ -50,7 +50,7 @@ export function useQuestionDetail(questionId: () => number) {
   const unansweredCount = ref<number | null>(null);
   const countReloadKey = ref(0);
   watch(
-    countReloadKey,
+    [questionId, countReloadKey],
     async () => {
       const signal = useRequestSignal();
       try {

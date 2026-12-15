@@ -1,12 +1,13 @@
 import type { QuestionLevelFilter } from "../../lib/question";
-import type { AnswerDetail, QuestionSummary } from "../../types/question";
+import type { AnswerDetail, NewQuestion, QuestionSummary } from "../../types/question";
 
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = Omit<QuestionSummary, "answerCount"> & {
-  level: Exclude<QuestionLevelFilter, "all">;
+  level?: Exclude<QuestionLevelFilter, "all">;
+  tags?: string[];
   updateSequence: number;
   assignedToMe?: boolean;
   body: string;
@@ -39,15 +40,38 @@ export function mockAnswer(
 
 function mockQuestion(
   data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "answerCount">,
+  timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     ...data,
-    createdAt,
-    updatedAt: createdAt,
+    createdAt: timestamp,
+    updatedAt: timestamp,
     get answerCount() {
       return this.answers.length;
     },
   };
+}
+
+export function nextUpdateSequence() {
+  return Math.max(0, ...mockQuestions.map((item) => item.updateSequence)) + 1;
+}
+
+export function addMockQuestion(data: NewQuestion) {
+  const question = mockQuestion(
+    {
+      ...data,
+      id: Math.max(0, ...mockQuestions.map((item) => item.id)) + 1,
+      author: viewer,
+      answers: [],
+      status: "open",
+      interestCount: 0,
+      interested: false,
+      updateSequence: nextUpdateSequence(),
+    },
+    new Date().toISOString(),
+  );
+  mockQuestions.push(question);
+  return question;
 }
 
 export const mockQuestions = [
