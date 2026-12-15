@@ -39,11 +39,7 @@ func main() {
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 
-	admins, err := handler.ParseTraqIDs("QA_ADMIN_USERS", os.Getenv("QA_ADMIN_USERS"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	h := handler.New(db, admins)
+	h := handler.New(db)
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)

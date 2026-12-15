@@ -16,7 +16,7 @@ func TestProfileWithMySQL(t *testing.T) {
 		t.Fatalf("initial profile = %+v", profile)
 	}
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"日常"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
 	path := fmt.Sprintf("/api/questions/%d", question.ID)
 	apiRequest(t, e, http.MethodPost, path+"/answers", alice, `{"body":"回答"}`, http.StatusCreated)
 	updated := decodeResponse[handler.MemberProfile](t, apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":"更新した名前"}`, http.StatusOK))

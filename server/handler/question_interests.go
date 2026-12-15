@@ -46,34 +46,3 @@ func (h *Handler) setQuestionInterest(c echo.Context, interested bool) error {
 	}
 	return c.JSON(http.StatusOK, result)
 }
-
-// ListInterestedMembers は GET /api/questions/:questionId/interested-members。
-func (h *Handler) ListInterestedMembers(c echo.Context) error {
-	id, err := pathID(c, "questionId")
-	if err != nil {
-		return err
-	}
-	ctx := c.Request().Context()
-	var rows []struct {
-		TraqID      string `db:"traq_id"`
-		DisplayName string `db:"display_name"`
-	}
-	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
-		var questionID int32
-		if err := tx.GetContext(ctx, &questionID, `SELECT id FROM qa_questions WHERE id = ?`, id); err != nil {
-			return notFoundIfNoRows(err, "Question not found")
-		}
-		return tx.SelectContext(ctx, &rows, `
-			SELECT i.traq_id, COALESCE(p.display_name, i.traq_id) AS display_name
-			FROM qa_question_interests i LEFT JOIN qa_profiles p ON p.traq_id = i.traq_id
-			WHERE i.question_id = ? ORDER BY i.traq_id`, questionID)
-	})
-	if err != nil {
-		return err
-	}
-	result := InterestedMembers{Items: make([]MemberProfile, 0, len(rows))}
-	for _, row := range rows {
-		result.Items = append(result.Items, MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName})
-	}
-	return c.JSON(http.StatusOK, result)
-}

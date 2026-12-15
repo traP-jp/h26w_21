@@ -3,6 +3,9 @@ package handler
 import (
 	"math"
 	"net/http"
+	"net/url"
+	"strings"
+	"unicode"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -12,57 +15,152 @@ type questionSort string
 
 const (
 	questionSortNewest   questionSort = "newest"
+	questionSortUpdated  questionSort = "updated"
 	questionSortInterest questionSort = "interest"
+	questionSortAnswers  questionSort = "answers"
+	maxFullTextLength                 = 120
 )
 
 func validQuestionCategory(category string) bool {
 	switch category {
-	case "algorithm", "SysAd", "graphics", "sound", "CTF", "game", "kaggle", "Univ", "日常":
+	case "algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others":
 		return true
 	default:
 		return false
 	}
 }
 
-// ListQuestions は GET /api/questions。カテゴリで絞り込み、新着順または「気になる」の人数が多い順に返す。
+func querySingleParam(params url.Values, name string) (string, bool, error) {
+	values, ok := params[name]
+	if !ok {
+		return "", false, nil
+	}
+	if len(values) != 1 || values[0] == "" {
+		return "", false, badRequest(name + " must be specified once and not be empty")
+	}
+	return values[0], true, nil
+}
+
+// ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
 // 最終ページを超えたページを指定しても 200 で、items は空の配列になる。
 func (h *Handler) ListQuestions(c echo.Context) error {
-	page, err := queryInt(c, "page", 1, 1, math.MaxInt32)
+	params, err := parseQueryParams(c)
 	if err != nil {
 		return err
 	}
-	pageSize, err := queryInt(c, "pageSize", defaultPageSize, 1, maxPageSize)
+	page, err := queryInt(params, "page", 1, 1, math.MaxInt32)
+	if err != nil {
+		return err
+	}
+	pageSize, err := queryInt(params, "pageSize", defaultPageSize, 1, maxPageSize)
 	if err != nil {
 		return err
 	}
 
 	sort := questionSortNewest
-	if values := c.QueryParams()["sort"]; len(values) > 0 {
-		if len(values) != 1 {
-			return badRequest("sort must be specified at most once")
-		}
-		sort = questionSort(values[0])
+	if rawSort, ok, err := querySingleParam(params, "sort"); err != nil {
+		return err
+	} else if ok {
+		sort = questionSort(rawSort)
 	}
 	const newestOrder = `q.created_at DESC, q.id DESC`
 	var orderBy string
 	switch sort {
 	case questionSortNewest:
 		orderBy = newestOrder
+	case questionSortUpdated:
+		orderBy = `q.last_activity_at DESC, ` + newestOrder
 	case questionSortInterest:
 		orderBy = `interest_count DESC, ` + newestOrder
+	case questionSortAnswers:
+		orderBy = `answer_count DESC, ` + newestOrder
 	default:
-		return badRequest("sort must be newest or interest")
+		return badRequest("sort must be newest, updated, interest or answers")
 	}
-	var filter string
+
+	var conditions []string
 	var filterArgs []any
-	if values, ok := c.QueryParams()["category"]; ok {
-		if len(values) != 1 || (values[0] != "all" && !validQuestionCategory(values[0])) {
-			return badRequest("category must be a question category or all, specified once")
+
+	if rawFullText, ok, err := querySingleParam(params, "fullText"); err != nil {
+		return err
+	} else if ok {
+		if err := checkText("fullText", rawFullText, maxFullTextLength); err != nil {
+			return err
 		}
-		if values[0] != "all" {
-			filter = ` WHERE q.category = ?`
-			filterArgs = append(filterArgs, values[0])
+		terms := strings.FieldsFunc(strings.TrimSpace(rawFullText), unicode.IsSpace)
+		for _, term := range terms {
+			pattern := "%" + escapeLike(term) + "%"
+			conditions = append(conditions, `(
+				q.title COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				OR q.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				OR EXISTS (
+					SELECT 1 FROM qa_answers a
+					WHERE a.question_id = q.id
+					  AND a.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
+				)
+			)`)
+			filterArgs = append(filterArgs, pattern, pattern, pattern)
 		}
+	}
+
+	if author, ok, err := querySingleParam(params, "author"); err != nil {
+		return err
+	} else if ok {
+		if !traqIDPattern.MatchString(author) {
+			return badRequest("author must be a valid traQ ID without leading @")
+		}
+		conditions = append(conditions, `q.author_id = ?`)
+		filterArgs = append(filterArgs, author)
+	}
+
+	if category, ok, err := querySingleParam(params, "category"); err != nil {
+		return err
+	} else if ok {
+		if category != "all" && !validQuestionCategory(category) {
+			return badRequest("category must be a question category or all")
+		}
+		if category != "all" {
+			conditions = append(conditions, `q.category = ?`)
+			filterArgs = append(filterArgs, category)
+		}
+	}
+
+	if tag, ok, err := querySingleParam(params, "tag"); err != nil {
+		return err
+	} else if ok {
+		if err := validateTag(tag); err != nil {
+			return err
+		}
+		conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_question_tags t WHERE t.question_id = q.id AND t.tag = ?)`)
+		filterArgs = append(filterArgs, tag)
+	}
+
+	if status, ok, err := querySingleParam(params, "status"); err != nil {
+		return err
+	} else if ok {
+		if status != statusOpen && status != statusClosed {
+			return badRequest("status must be open or closed")
+		}
+		conditions = append(conditions, `q.status = ?`)
+		filterArgs = append(filterArgs, status)
+	}
+
+	if unanswered, ok, err := querySingleParam(params, "unanswered"); err != nil {
+		return err
+	} else if ok {
+		switch unanswered {
+		case "true":
+			conditions = append(conditions, `NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`)
+		case "false":
+			conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`)
+		default:
+			return badRequest("unanswered must be true or false")
+		}
+	}
+
+	var filter string
+	if len(conditions) > 0 {
+		filter = ` WHERE ` + strings.Join(conditions, ` AND `)
 	}
 
 	ctx := c.Request().Context()
@@ -72,15 +170,32 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
 		}
-		var rows []questionRow
+		if err := tx.GetContext(ctx, &result.UnansweredCount, `
+			SELECT COUNT(*) FROM qa_questions q
+			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+			return err
+		}
 		offset := (int64(page) - 1) * int64(pageSize)
+		if offset >= int64(result.Total) {
+			return nil
+		}
+		var rows []questionRow
 		queryArgs := append([]any{me.traqID}, filterArgs...)
 		queryArgs = append(queryArgs, pageSize, offset)
 		if err := tx.SelectContext(ctx, &rows, `SELECT `+questionColumns+questionsWithProfile+filter+`
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
+		questionIDs := make([]int32, 0, len(rows))
 		for _, row := range rows {
+			questionIDs = append(questionIDs, row.ID)
+		}
+		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			row.Tags = tagsByQuestion[row.ID]
 			result.Items = append(result.Items, row.listItem())
 		}
 		return nil
@@ -92,9 +207,10 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 }
 
 type createQuestionRequest struct {
-	Title    *string `json:"title"`
-	Body     *string `json:"body"`
-	Category *string `json:"category"`
+	Title    *string    `json:"title"`
+	Body     *string    `json:"body"`
+	Category *string    `json:"category"`
+	Tags     *[]*string `json:"tags"`
 }
 
 // CreateQuestion は POST /api/questions。状態が open の質問を作る。
@@ -115,19 +231,34 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	if err := checkText("body", *req.Body, maxBodyLength); err != nil {
 		return err
 	}
+	tags := []string{}
+	if req.Tags != nil {
+		var err error
+		tags, err = validateTags(*req.Tags)
+		if err != nil {
+			return err
+		}
+	}
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var created questionRow
 	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		now, err := dbNow(ctx, tx)
+		if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, `
-			INSERT INTO qa_questions (author_id, title, body, category, created_at, updated_at)
-			VALUES (?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`, me.traqID, *req.Title, *req.Body, *req.Category)
+			INSERT INTO qa_questions (author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, me.traqID, *req.Title, *req.Body, *req.Category, now, now, now)
 		if err != nil {
 			return err
 		}
 		id, err := result.LastInsertId()
 		if err != nil {
+			return err
+		}
+		if err := insertQuestionTags(ctx, tx, int32(id), tags); err != nil {
 			return err
 		}
 		created, err = readQuestion(ctx, tx, int32(id), me.traqID)
@@ -150,13 +281,22 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	me := currentMember(c)
 	var question questionRow
 	var answers []answerRow
+	var stampsByAnswer map[int32][]AnswerStamp
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		question, err = readQuestion(ctx, tx, id, me.traqID)
 		if err != nil {
 			return err
 		}
-		return tx.SelectContext(ctx, &answers, selectAnswers+`
-			WHERE a.question_id = ? ORDER BY a.created_at, a.id`, id)
+		if err := tx.SelectContext(ctx, &answers, selectAnswers+`
+			WHERE a.question_id = ? ORDER BY a.created_at, a.id`, id); err != nil {
+			return err
+		}
+		answerIDs := make([]int32, 0, len(answers))
+		for _, a := range answers {
+			answerIDs = append(answerIDs, a.ID)
+		}
+		stampsByAnswer, err = loadAnswerStamps(ctx, tx, answerIDs, me.traqID)
+		return err
 	})
 	if err != nil {
 		return err
@@ -168,27 +308,24 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 		Permissions: question.permissions(me),
 	}
 	for _, answer := range answers {
+		item := answer.answer()
+		if stamps := stampsByAnswer[answer.ID]; stamps != nil {
+			item.Reactions.Stamps = stamps
+		}
 		detail.Answers = append(detail.Answers, AnswerDetail{
-			Answer:      answer.answer(),
-			Permissions: AnswerPermissions{CanEdit: me.traqID == answer.AuthorID},
+			Answer:      item,
+			Permissions: AnswerPermissions{IsAuthor: me.traqID == answer.AuthorID},
 		})
 	}
 	return c.JSON(http.StatusOK, detail)
 }
 
 func (q questionRow) permissions(me member) QuestionPermissions {
-	nextStatus := statusOpen
-	if q.Status == statusOpen {
-		nextStatus = statusClosed
-	}
+	isAuthor := q.AuthorID == me.traqID
 	return QuestionPermissions{
-		CanEdit:         q.AuthorID == me.traqID,
-		CanChangeStatus: q.canSetStatus(me, nextStatus),
+		IsAuthor: isAuthor,
+		CanClose: isAuthor && q.Status == statusOpen,
 	}
-}
-
-func (q questionRow) canSetStatus(me member, status string) bool {
-	return me.isAdmin || (status == statusClosed && q.AuthorID == me.traqID)
 }
 
 type updateQuestionRequest struct {
@@ -224,21 +361,51 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		}
 	}
 
+	ctx := c.Request().Context()
 	me := currentMember(c)
-	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
-		if q.AuthorID != me.traqID {
-			return false
+	var saved questionRow
+	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		var current questionRow
+		err := tx.GetContext(ctx, &current, `
+			SELECT id, author_id, title, body, category, updated_at, last_activity_at
+			FROM qa_questions WHERE id = ? FOR UPDATE`, id)
+		if err != nil {
+			return notFoundIfNoRows(err, "Question not found")
 		}
+		if current.AuthorID != me.traqID {
+			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
+		}
+		next := current
 		if req.Title != nil {
-			q.Title = *req.Title
+			next.Title = *req.Title
 		}
 		if req.Body != nil {
-			q.Body = *req.Body
+			next.Body = *req.Body
 		}
 		if req.Category != nil {
-			q.Category = *req.Category
+			next.Category = *req.Category
 		}
-		return true
+		contentChanged := next.Title != current.Title || next.Body != current.Body
+		categoryChanged := next.Category != current.Category
+		if contentChanged || categoryChanged {
+			now, err := dbNow(ctx, tx)
+			if err != nil {
+				return err
+			}
+			next.UpdatedAt = now
+			if contentChanged {
+				next.LastActivityAt = now
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_questions
+				SET title = ?, body = ?, category = ?, updated_at = ?, last_activity_at = ?
+				WHERE id = ?`,
+				next.Title, next.Body, next.Category, next.UpdatedAt, next.LastActivityAt, id); err != nil {
+				return err
+			}
+		}
+		saved, err = readQuestion(ctx, tx, id, me.traqID)
+		return err
 	})
 	if err != nil {
 		return err
@@ -246,70 +413,41 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	return c.JSON(http.StatusOK, saved.question())
 }
 
-type updateQuestionStatusRequest struct {
-	Status *string `json:"status"`
-}
-
-// UpdateQuestionStatus は PATCH /api/questions/:questionId/status。質問者と管理者が質問を閉じられ、管理者が再開できる。
-func (h *Handler) UpdateQuestionStatus(c echo.Context) error {
+// CloseQuestion は POST /api/questions/:questionId/close。質問者本人が質問を閉じる。
+func (h *Handler) CloseQuestion(c echo.Context) error {
 	id, err := pathID(c, "questionId")
 	if err != nil {
 		return err
 	}
-	var req updateQuestionStatusRequest
-	if err := bindJSON(c, &req); err != nil {
-		return err
-	}
-	if req.Status == nil || (*req.Status != statusOpen && *req.Status != statusClosed) {
-		return badRequest("status must be open or closed")
-	}
 
-	me := currentMember(c)
-	status := *req.Status
-	saved, err := h.changeQuestion(c, id, func(q *questionRow) bool {
-		if !q.canSetStatus(me, status) {
-			return false
-		}
-		q.Status = status
-		return true
-	})
-	if err != nil {
-		return err
-	}
-	return c.JSON(http.StatusOK, QuestionStatusUpdate{
-		Question:    saved.question(),
-		Permissions: saved.permissions(me),
-	})
-}
-
-// changeQuestion は質問を行ロックして読み、change が許可した変更を保存する。
-// change が false を返した場合は 403 を返す。
-// 値が変わらなかったときは updated_at を更新しない。
-func (h *Handler) changeQuestion(c echo.Context, id int32, change func(q *questionRow) bool) (questionRow, error) {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved questionRow
-	err := h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var current questionRow
 		err := tx.GetContext(ctx, &current, `
-			SELECT id, author_id, title, body, category, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
+			SELECT id, author_id, status FROM qa_questions WHERE id = ? FOR UPDATE`, id)
 		if err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
-		next := current
-		if !change(&next) {
-			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this question")
+		if current.AuthorID != me.traqID {
+			return echo.NewHTTPError(http.StatusForbidden, "You cannot close this question")
 		}
-		if next != current {
-			_, err := tx.ExecContext(ctx, `
-				UPDATE qa_questions SET title = ?, body = ?, category = ?, status = ?, updated_at = UTC_TIMESTAMP(6)
-				WHERE id = ?`, next.Title, next.Body, next.Category, next.Status, id)
-			if err != nil {
+		if current.Status == statusOpen {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_questions SET status = ?, updated_at = UTC_TIMESTAMP(6)
+				WHERE id = ?`, statusClosed, id); err != nil {
 				return err
 			}
 		}
 		saved, err = readQuestion(ctx, tx, id, me.traqID)
 		return err
 	})
-	return saved, err
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, ClosedQuestion{
+		Question:    saved.question(),
+		Permissions: saved.permissions(me),
+	})
 }

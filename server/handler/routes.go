@@ -23,17 +23,24 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.GET("/me", h.GetMe)
 	api.PATCH("/me", h.UpdateMe)
 
+	api.GET("/tags", h.ListTags)
+	api.GET("/authors", h.ListAuthors)
+
 	api.GET("/questions", h.ListQuestions)
 	api.POST("/questions", h.CreateQuestion)
 	api.GET("/questions/:questionId", h.GetQuestion)
 	api.PATCH("/questions/:questionId", h.UpdateQuestion)
-	api.PATCH("/questions/:questionId/status", h.UpdateQuestionStatus)
+	api.PUT("/questions/:questionId/tags", h.ReplaceQuestionTags)
+	api.POST("/questions/:questionId/close", h.CloseQuestion)
 	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
 	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
-	api.GET("/questions/:questionId/interested-members", h.ListInterestedMembers)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)
+	api.POST("/answers/:answerId/heart", h.AddAnswerHeart)
+	api.DELETE("/answers/:answerId/heart", h.RemoveAnswerHeart)
+	api.POST("/answers/:answerId/stamps/:stampId", h.AddAnswerStamp)
+	api.DELETE("/answers/:answerId/stamps/:stampId", h.RemoveAnswerStamp)
 
 	// 未定義の /api/... が、画面配信用の e.File("/*") に拾われて index.html を返さないようにする。
 	api.Any("/*", func(c echo.Context) error { return echo.ErrNotFound })

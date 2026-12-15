@@ -3,7 +3,7 @@ info:
   title: traP 知恵袋 API
   version: 0.2.0
   description: |
-    Phase 1 で定義した移行先の仕様。現行サーバーとの差分は docs/backend-api.md を参照。
+    Go サーバー、フロントエンド、MSW の機能ごとの実装状況は docs/backend-api.md を参照。
     知恵袋のすべての操作は、サーバーが特定した traP 部員として実行する。
     ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
     質問と回答の編集履歴は保持しない。作成日時と最終更新日時を返す。
