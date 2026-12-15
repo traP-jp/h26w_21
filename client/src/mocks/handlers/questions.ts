@@ -17,6 +17,7 @@ import { type Schemas, findQuestion, invalid, positiveInt } from "./common";
 const DEFAULT_SUGGESTION_LIMIT = 10;
 const MAX_SUGGESTION_LIMIT = 50;
 const MAX_SUGGESTION_QUERY_LENGTH = MAX_TAG_LENGTH;
+const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 function compareCodePoints(a: string, b: string) {
   const aPoints = Array.from(a, (char) => char.codePointAt(0) ?? 0);
@@ -70,6 +71,7 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
 }
 
 function parseQuery(params: URLSearchParams) {
+  const author = params.get("author") ?? undefined;
   const category = params.get("category") ?? "all";
   const tag = params.get("tag");
   const sort = QUESTION_SORTS.find(
@@ -78,6 +80,7 @@ function parseQuery(params: URLSearchParams) {
   const fullText = params.get("fullText") ?? undefined;
   const status = params.get("status") ?? undefined;
   const unanswered = params.get("unanswered");
+  if (author !== undefined && !TRAQ_ID_PATTERN.test(author)) return;
   if (fullText !== undefined && !validPostText(fullText, MAX_SEARCH_LENGTH)) return;
   if (status !== undefined && status !== "open" && status !== "closed") return;
   if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
@@ -88,6 +91,7 @@ function parseQuery(params: URLSearchParams) {
   if (tag !== null && !isValidTag(tag)) return;
 
   const query = {
+    author,
     category,
     fullText,
     status,
@@ -123,12 +127,13 @@ export const questionHandlers = [
   http.get(`${apiBase}/api/questions`, ({ request }) => {
     const query = parseQuery(new URL(request.url).searchParams);
     if (!query) return invalid();
-    const { category, tag, sort, page, pageSize } = query;
+    const { author, category, tag, sort, page, pageSize } = query;
     const terms = query.fullText
       ?.toLowerCase()
       .split(/\p{White_Space}+/u)
       .filter(Boolean);
     const filtered = mockQuestions.filter((q) => {
+      if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
       if (tag && !q.tags.includes(tag)) return false;
       if (query.status && q.status !== query.status) return false;

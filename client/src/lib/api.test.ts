@@ -153,3 +153,15 @@ test("更新順と回答数順はそれぞれ最終活動日時と回答数の�
   const counts = answers.items.map((q) => q.answerCount);
   expect(counts).toEqual([...counts].sort((a, b) => b - a));
 });
+
+test("質問者（author）は traQ ID の完全一致で絞り込み、表示名や回答者のみは除外する", async () => {
+  const matched = await api.getQuestions({ author: "Ayuto1123" }, signal);
+  expect(matched.total).toBe(2);
+  expect(matched.items.every((q) => q.author.traqId === "Ayuto1123")).toBe(true);
+  expect((await api.getQuestions({ author: "ayuto1123" }, signal)).total).toBe(0);
+  expect((await api.getQuestions({ author: "Ayuto" }, signal)).total).toBe(0);
+  expect((await api.getQuestions({ author: "prime3372" }, signal)).total).toBe(0);
+  await expect(api.getQuestions({ author: "@Ayuto1123" }, signal)).rejects.toThrow("入力内容");
+  await expect(api.getQuestions({ author: "" }, signal)).rejects.toThrow("入力内容");
+  await expect(api.getQuestions({ author: "a".repeat(33) }, signal)).rejects.toThrow("入力内容");
+});
