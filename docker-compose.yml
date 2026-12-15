@@ -29,7 +29,6 @@ services:
       API_ADDR: ":8080"
       DB_DSN: app:app@tcp(mysql:3306)/app?parseTime=true&multiStatements=true
       ASSETS_DIR: ""
-      QA_ADMIN_USERS: ${QA_ADMIN_USERS:-mock-admin}
     depends_on:
       mysql:
         condition: service_healthy

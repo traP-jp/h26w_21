@@ -14,18 +14,56 @@ func TestAnswersWithMySQL(t *testing.T) {
 	apiRequest(t, e, http.MethodPatch, "/api/answers/2147483647", alice, `{"body":"text"}`, http.StatusNotFound)
 	apiRequest(t, e, http.MethodPost, "/api/questions/2147483647/answers", alice, `{"body":"text"}`, http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"日常"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
 	questionPath := fmt.Sprintf("/api/questions/%d", question.ID)
-	apiRequest(t, e, http.MethodPatch, questionPath+"/status", alice, `{"status":"closed"}`, http.StatusOK)
+	closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, questionPath+"/close", alice, "", http.StatusOK))
 	answersPath := questionPath + "/answers"
 	first := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, alice, `{"body":"自己回答"}`, http.StatusCreated))
-	second := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, alice, `{"body":"追記"}`, http.StatusCreated))
+	if first.Reactions.Hearted || first.Reactions.Stamps == nil || len(first.Reactions.Stamps) != 0 {
+		t.Fatalf("initial answer reactions = %+v", first.Reactions)
+	}
+	second := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, bob, `{"body":"他者回答"}`, http.StatusCreated))
+	afterCreate := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, questionPath, alice, "", http.StatusOK))
+	if afterCreate.AnswerCount != 2 || afterCreate.UpdatedAt != closed.UpdatedAt || afterCreate.LastActivityAt != second.CreatedAt {
+		t.Fatalf("question after answers = %+v, second = %+v", afterCreate, second)
+	}
+
 	answerPath := fmt.Sprintf("/api/answers/%d", first.ID)
 	apiRequest(t, e, http.MethodPatch, answerPath, bob, `{"body":"他人の編集"}`, http.StatusForbidden)
+	// 同じ本文の再送では updatedAt も質問の lastActivityAt も変わらない。
+	unchanged := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, alice, `{"body":"自己回答"}`, http.StatusOK))
+	if unchanged.UpdatedAt != first.UpdatedAt {
+		t.Fatalf("unchanged answer updatedAt changed: %+v", unchanged)
+	}
+	afterUnchanged := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, questionPath, alice, "", http.StatusOK))
+	if afterUnchanged.LastActivityAt != afterCreate.LastActivityAt {
+		t.Fatalf("unchanged answer changed lastActivityAt: %+v", afterUnchanged)
+	}
+
 	answer := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, alice, `{"body":"訂正済み"}`, http.StatusOK))
-	if answer.QuestionID != question.ID || answer.Body != "訂正済み" || answer.UpdatedAt == first.UpdatedAt {
+	if answer.QuestionID != question.ID || answer.Body != "訂正済み" || answer.UpdatedAt <= first.UpdatedAt {
 		t.Fatalf("updated answer = %+v", answer)
 	}
+
+	// 同じ新本文への並行 PATCH でも最新の本文が返ること（MVCC Read View 固定による古い値返却が起きないこと）
+	t.Run("concurrent patches with same new body return updated body", func(t *testing.T) {
+		bodies := make(chan string, 2)
+		t.Run("parallel", func(t *testing.T) {
+			for i := 0; i < 2; i++ {
+				t.Run(fmt.Sprintf("worker-%d", i), func(t *testing.T) {
+					t.Parallel()
+					res := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, alice, `{"body":"並行更新済み"}`, http.StatusOK))
+					bodies <- res.Body
+				})
+			}
+		})
+		close(bodies)
+		for b := range bodies {
+			if b != "並行更新済み" {
+				t.Fatalf("concurrent patch returned stale body %q, want 並行更新済み", b)
+			}
+		}
+	})
 
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -33,7 +71,8 @@ func TestAnswersWithMySQL(t *testing.T) {
 	restarted := testRouter(connectTestDatabase(t, dsn))
 	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, restarted, http.MethodGet, questionPath, alice, "", http.StatusOK))
 	if len(detail.Answers) != 2 || detail.Answers[0].ID != first.ID || detail.Answers[1].ID != second.ID ||
-		detail.Answers[0].Body != answer.Body || !detail.Answers[0].Permissions.CanEdit {
-		t.Fatalf("persisted answers = %+v", detail.Answers)
+		detail.Answers[0].Body != "並行更新済み" || !detail.Answers[0].Permissions.IsAuthor || detail.Answers[1].Permissions.IsAuthor ||
+		detail.UpdatedAt != closed.UpdatedAt || detail.LastActivityAt != detail.Answers[0].UpdatedAt {
+		t.Fatalf("persisted answers = %+v", detail)
 	}
 }

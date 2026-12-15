@@ -20,15 +20,18 @@ type MemberProfile struct {
 }
 
 type QuestionListItem struct {
-	ID            int32         `json:"id"`
-	Title         string        `json:"title"`
-	Category      string        `json:"category"`
-	Status        string        `json:"status"`
-	Author        MemberProfile `json:"author"`
-	CreatedAt     string        `json:"createdAt"`
-	UpdatedAt     string        `json:"updatedAt"`
-	Interested    bool          `json:"interested"`
-	InterestCount int32         `json:"interestCount"`
+	ID             int32         `json:"id"`
+	Title          string        `json:"title"`
+	Status         string        `json:"status"`
+	Category       string        `json:"category"`
+	Tags           []string      `json:"tags"`
+	AnswerCount    int32         `json:"answerCount"`
+	Author         MemberProfile `json:"author"`
+	CreatedAt      string        `json:"createdAt"`
+	UpdatedAt      string        `json:"updatedAt"`
+	LastActivityAt string        `json:"lastActivityAt"`
+	Interested     bool          `json:"interested"`
+	InterestCount  int32         `json:"interestCount"`
 }
 
 type Question struct {
@@ -42,21 +45,22 @@ type QuestionDetail struct {
 	Permissions QuestionPermissions `json:"permissions"`
 }
 
-type QuestionStatusUpdate struct {
+type ClosedQuestion struct {
 	Question
 	Permissions QuestionPermissions `json:"permissions"`
 }
 
 type QuestionPermissions struct {
-	CanEdit         bool `json:"canEdit"`
-	CanChangeStatus bool `json:"canChangeStatus"`
+	IsAuthor bool `json:"isAuthor"`
+	CanClose bool `json:"canClose"`
 }
 
 type QuestionPage struct {
-	Items    []QuestionListItem `json:"items"`
-	Page     int32              `json:"page"`
-	PageSize int32              `json:"pageSize"`
-	Total    int32              `json:"total"`
+	Items           []QuestionListItem `json:"items"`
+	Page            int32              `json:"page"`
+	PageSize        int32              `json:"pageSize"`
+	Total           int32              `json:"total"`
+	UnansweredCount int32              `json:"unansweredCount"`
 }
 
 type QuestionInterest struct {
@@ -65,17 +69,26 @@ type QuestionInterest struct {
 	InterestCount int32 `json:"interestCount"`
 }
 
-type InterestedMembers struct {
-	Items []MemberProfile `json:"items"`
+type AnswerStamp struct {
+	StampID   string `json:"stampId"`
+	Count     int32  `json:"count"`
+	Stamped   bool   `json:"stamped"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type AnswerReactions struct {
+	Hearted bool          `json:"hearted"`
+	Stamps  []AnswerStamp `json:"stamps"`
 }
 
 type Answer struct {
-	ID         int32         `json:"id"`
-	QuestionID int32         `json:"questionId"`
-	Body       string        `json:"body"`
-	Author     MemberProfile `json:"author"`
-	CreatedAt  string        `json:"createdAt"`
-	UpdatedAt  string        `json:"updatedAt"`
+	ID         int32           `json:"id"`
+	QuestionID int32           `json:"questionId"`
+	Body       string          `json:"body"`
+	Author     MemberProfile   `json:"author"`
+	CreatedAt  string          `json:"createdAt"`
+	UpdatedAt  string          `json:"updatedAt"`
+	Reactions  AnswerReactions `json:"reactions"`
 }
 
 type AnswerDetail struct {
@@ -84,7 +97,7 @@ type AnswerDetail struct {
 }
 
 type AnswerPermissions struct {
-	CanEdit bool `json:"canEdit"`
+	IsAuthor bool `json:"isAuthor"`
 }
 
 const (
@@ -102,30 +115,40 @@ func formatTimestamp(t time.Time) string {
 // DB から読んだ行。表示名は qa_profiles に未登録なら traQ ID になる。
 
 type questionRow struct {
-	ID            int32     `db:"id"`
-	AuthorID      string    `db:"author_id"`
-	DisplayName   string    `db:"display_name"`
-	Title         string    `db:"title"`
-	Body          string    `db:"body"`
-	Category      string    `db:"category"`
-	Status        string    `db:"status"`
-	CreatedAt     time.Time `db:"created_at"`
-	UpdatedAt     time.Time `db:"updated_at"`
-	Interested    bool      `db:"interested"`
-	InterestCount int32     `db:"interest_count"`
+	ID             int32     `db:"id"`
+	AuthorID       string    `db:"author_id"`
+	DisplayName    string    `db:"display_name"`
+	Title          string    `db:"title"`
+	Body           string    `db:"body"`
+	Category       string    `db:"category"`
+	Status         string    `db:"status"`
+	CreatedAt      time.Time `db:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at"`
+	LastActivityAt time.Time `db:"last_activity_at"`
+	AnswerCount    int32     `db:"answer_count"`
+	Interested     bool      `db:"interested"`
+	InterestCount  int32     `db:"interest_count"`
+	Tags           []string  `db:"-"`
 }
 
 func (q questionRow) listItem() QuestionListItem {
+	tags := q.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return QuestionListItem{
-		ID:            q.ID,
-		Title:         q.Title,
-		Category:      q.Category,
-		Status:        q.Status,
-		Author:        MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
-		CreatedAt:     formatTimestamp(q.CreatedAt),
-		UpdatedAt:     formatTimestamp(q.UpdatedAt),
-		Interested:    q.Interested,
-		InterestCount: q.InterestCount,
+		ID:             q.ID,
+		Title:          q.Title,
+		Status:         q.Status,
+		Category:       q.Category,
+		Tags:           tags,
+		AnswerCount:    q.AnswerCount,
+		Author:         MemberProfile{DisplayName: q.DisplayName, TraqID: q.AuthorID},
+		CreatedAt:      formatTimestamp(q.CreatedAt),
+		UpdatedAt:      formatTimestamp(q.UpdatedAt),
+		LastActivityAt: formatTimestamp(q.LastActivityAt),
+		Interested:     q.Interested,
+		InterestCount:  q.InterestCount,
 	}
 }
 
@@ -139,6 +162,7 @@ type answerRow struct {
 	AuthorID    string    `db:"author_id"`
 	DisplayName string    `db:"display_name"`
 	Body        string    `db:"body"`
+	Hearted     bool      `db:"hearted"`
 	CreatedAt   time.Time `db:"created_at"`
 	UpdatedAt   time.Time `db:"updated_at"`
 }
@@ -151,11 +175,13 @@ func (a answerRow) answer() Answer {
 		Author:     MemberProfile{DisplayName: a.DisplayName, TraqID: a.AuthorID},
 		CreatedAt:  formatTimestamp(a.CreatedAt),
 		UpdatedAt:  formatTimestamp(a.UpdatedAt),
+		Reactions:  AnswerReactions{Hearted: a.Hearted, Stamps: []AnswerStamp{}},
 	}
 }
 
 const questionColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-		q.title, q.category, q.status, q.created_at, q.updated_at,
+		q.title, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
+		(SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
 		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
 		EXISTS (SELECT 1 FROM qa_question_interests i WHERE i.question_id = q.id AND i.traq_id = ?) AS interested`
 
@@ -164,13 +190,27 @@ const questionsWithProfile = `
 
 const selectAnswers = `
 	SELECT a.id, a.question_id, a.author_id, COALESCE(p.display_name, a.author_id) AS display_name,
-		a.body, a.created_at, a.updated_at
+		a.body, a.hearted, a.created_at, a.updated_at
 	FROM qa_answers a LEFT JOIN qa_profiles p ON p.traq_id = a.author_id`
+
+func dbNow(ctx context.Context, tx *sqlx.Tx) (time.Time, error) {
+	var now time.Time
+	err := tx.GetContext(ctx, &now, `SELECT UTC_TIMESTAMP(6)`)
+	return now, err
+}
 
 func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32, viewerID string) (questionRow, error) {
 	var row questionRow
 	err := tx.GetContext(ctx, &row, `SELECT `+questionColumns+`, q.body`+questionsWithProfile+` WHERE q.id = ?`, viewerID, id)
-	return row, notFoundIfNoRows(err, "Question not found")
+	if err != nil {
+		return row, notFoundIfNoRows(err, "Question not found")
+	}
+	tagsByQuestion, err := loadQuestionTags(ctx, tx, []int32{id})
+	if err != nil {
+		return row, err
+	}
+	row.Tags = tagsByQuestion[id]
+	return row, nil
 }
 
 func readAnswer(ctx context.Context, tx *sqlx.Tx, id int32) (answerRow, error) {
