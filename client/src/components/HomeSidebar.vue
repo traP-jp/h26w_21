@@ -73,6 +73,7 @@ import type { Category } from "../types/question";
 
 const props = defineProps<{
   category?: Category;
+  tag?: string;
   unansweredCount: number | null;
 }>();
 
@@ -90,7 +91,7 @@ const navItems = computed(() => [
     to: { name: "home" },
     icon: mdiHomeOutline,
     label: "ホーム",
-    active: route.name === "home" && !route.query.tag && !props.category,
+    active: route.name === "home" && !props.tag && !props.category,
   },
   {
     key: "unanswered",

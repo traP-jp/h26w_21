@@ -4,7 +4,7 @@
   </AppHeader>
   <v-main tag="div">
     <div class="layout" :class="{ detail }">
-      <HomeSidebar :category="category" :unanswered-count="unansweredCount" />
+      <HomeSidebar :category="category" :tag="tag" :unanswered-count="unansweredCount" />
       <main class="main">
         <slot />
       </main>

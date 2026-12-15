@@ -9,6 +9,7 @@ export type QuestionChanges = Schemas["UpdateQuestionRequest"];
 export type SavedPost = Schemas["Question"] | Schemas["Answer"];
 export type QuestionInterestResponse = Schemas["QuestionInterest"];
 
+export type TagsQuery = NonNullable<operations["listTags"]["parameters"]["query"]>;
 export type QuestionsQuery = NonNullable<operations["listQuestions"]["parameters"]["query"]>;
 export type QuestionFilters = Omit<QuestionsQuery, "page" | "pageSize">;
 export type QuestionSort = NonNullable<QuestionsQuery["sort"]>;

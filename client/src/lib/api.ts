@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
 
-import type { components, paths } from "../gen/api-types";
-import type { NewQuestion, QuestionChanges, QuestionsQuery } from "../types/question";
+import type { paths } from "../gen/api-types";
+import type { NewQuestion, QuestionChanges, QuestionsQuery, TagsQuery } from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 const api = createClient<paths>({ baseUrl: apiBase });
@@ -12,11 +12,14 @@ function unwrap<T>({
   response,
 }: {
   data?: T;
-  error?: components["schemas"]["ApiError"];
+  error?: unknown;
   response: Response;
 }): T {
   if (!response.ok || data == null) {
-    const message = typeof error?.message === "string" && error.message.trim();
+    const message =
+      error && typeof error === "object" && "message" in error && typeof error.message === "string"
+        ? error.message.trim()
+        : "";
     throw new Error(message || `通信に失敗しました（${response.status}）。`);
   }
   return data;
@@ -35,8 +38,8 @@ export async function replaceQuestionTags(questionId: number, tags: string[]) {
   );
 }
 
-export async function getTags(signal: AbortSignal) {
-  return unwrap(await api.GET("/api/tags", { signal })).items;
+export async function getTags(query: TagsQuery, signal: AbortSignal) {
+  return unwrap(await api.GET("/api/tags", { params: { query }, signal })).items;
 }
 
 export async function getQuestions(query: QuestionsQuery, signal: AbortSignal) {

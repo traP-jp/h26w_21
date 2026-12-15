@@ -1,6 +1,9 @@
 import type { Category, QuestionSort, QuestionSummary } from "../types/question";
+import { postTextLength } from "./post";
 
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
+export const MAX_TAG_LENGTH = 32;
+export const MAX_TAG_COUNT = 50;
 
 export const QUESTION_STATUS_LABELS = {
   open: "受付中",
@@ -16,18 +19,30 @@ export function normalizeTag(input: string) {
   return input.trim().replace(/^#+/, "").trim();
 }
 
-export const QUESTION_CATEGORIES = [
-  "algorithm",
-  "CTF",
-  "Game",
-  "graphics",
-  "Kaggle",
-  "sound",
-  "SysAd",
-  "traP",
-  "univ",
-  "others",
-] as const satisfies readonly Category[];
+export function isValidTag(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    postTextLength(value) <= MAX_TAG_LENGTH &&
+    value === normalizeTag(value) &&
+    !/[\r\n\u0085\u2028\u2029]/.test(value)
+  );
+}
+
+const CATEGORIES = {
+  algorithm: "algorithm",
+  CTF: "CTF",
+  Game: "Game",
+  graphics: "graphics",
+  Kaggle: "Kaggle",
+  sound: "sound",
+  SysAd: "SysAd",
+  traP: "traP",
+  univ: "univ",
+  others: "others",
+} satisfies { [K in Category]: K };
+
+export const QUESTION_CATEGORIES: readonly Category[] = Object.values(CATEGORIES);
 
 export function isCategory(value: unknown): value is Category {
   return QUESTION_CATEGORIES.some((category) => category === value);
@@ -38,9 +53,7 @@ export function sameTags(a: readonly string[], b: readonly string[]) {
 }
 
 export function updateTags(current: readonly string[], values: readonly string[]) {
-  const next = new Set(
-    values.map((value) => value.trim().replace(/^#+/, "").trim()).filter(Boolean),
-  );
+  const next = new Set(values.map(normalizeTag).filter(Boolean));
   // VCombobox は既存のタグを再入力すると末尾に移すため、残すタグは元の順序を保つ。
   const retained = current.filter((tag) => next.delete(tag));
   return [...retained, ...next];

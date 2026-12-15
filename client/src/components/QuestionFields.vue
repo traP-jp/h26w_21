@@ -11,12 +11,7 @@
     />
   </PostField>
 
-  <PostField
-    v-if="creating || draft.category !== undefined"
-    v-slot="{ id }"
-    label="カテゴリ"
-    :required="creating"
-  >
+  <PostField v-slot="{ id }" label="カテゴリ" :required="creating">
     <v-select
       :id="id"
       :model-value="draft.category"

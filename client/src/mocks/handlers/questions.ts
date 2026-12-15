@@ -1,13 +1,48 @@
 import { HttpResponse, http } from "msw/http";
 
-import type { components } from "../../gen/api-types";
 import { apiBase } from "../../lib/api";
-import { DEFAULT_QUESTION_PAGE_SIZE, isCategory, normalizeTag } from "../../lib/question";
+import { validPostText } from "../../lib/post";
+import {
+  DEFAULT_QUESTION_PAGE_SIZE,
+  isCategory,
+  isValidTag,
+  MAX_TAG_LENGTH,
+} from "../../lib/question";
 import type { QuestionSummary, QuestionsQuery } from "../../types/question";
 import { type MockQuestionRecord, mockQuestions } from "../data/questions";
-import { findQuestion, invalid, positiveInt } from "./common";
+import { type Schemas, findQuestion, invalid, positiveInt } from "./common";
 
-type Schemas = components["schemas"];
+const DEFAULT_SUGGESTION_LIMIT = 10;
+const MAX_SUGGESTION_LIMIT = 50;
+const MAX_SUGGESTION_QUERY_LENGTH = MAX_TAG_LENGTH;
+
+function compareCodePoints(a: string, b: string) {
+  const aPoints = Array.from(a, (char) => char.codePointAt(0) ?? 0);
+  const bPoints = Array.from(b, (char) => char.codePointAt(0) ?? 0);
+  const length = Math.min(aPoints.length, bPoints.length);
+  for (let i = 0; i < length; i++) {
+    if (aPoints[i] !== bPoints[i]) return aPoints[i] - bPoints[i];
+  }
+  return aPoints.length - bPoints.length;
+}
+
+function parseSuggestionQuery(params: URLSearchParams) {
+  for (const key of params.keys()) {
+    if ((key !== "query" && key !== "limit") || params.getAll(key).length > 1) return;
+  }
+
+  const rawQuery = params.get("query");
+  if (rawQuery !== null && !validPostText(rawQuery, MAX_SUGGESTION_QUERY_LENGTH)) return;
+
+  const rawLimit = params.get("limit");
+  const limit = rawLimit !== null ? positiveInt(rawLimit, MAX_SUGGESTION_LIMIT) : undefined;
+  if (rawLimit !== null && !limit) return;
+
+  return {
+    query: rawQuery !== null ? rawQuery.trim().toLowerCase() : undefined,
+    limit: limit ?? (rawQuery !== null ? DEFAULT_SUGGESTION_LIMIT : undefined),
+  };
+}
 
 function toQuestionSummary({
   body: _body,
@@ -40,7 +75,7 @@ function parseQuery(params: URLSearchParams) {
   const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
   if (!page || !pageSize || (sort !== "newest" && sort !== "interest")) return;
   if (category !== "all" && !isCategory(category)) return;
-  if (tag !== null && (!tag || tag !== normalizeTag(tag) || /[\r\n\u2028\u2029]/.test(tag))) return;
+  if (tag !== null && !isValidTag(tag)) return;
 
   const query = {
     category,
@@ -56,11 +91,22 @@ function parseQuery(params: URLSearchParams) {
 }
 
 export const questionHandlers = [
-  http.get(`${apiBase}/api/tags`, () =>
-    HttpResponse.json<Schemas["TagList"]>({
-      items: [...new Set(mockQuestions.flatMap((q) => q.tags))].sort(),
-    }),
-  ),
+  http.get(`${apiBase}/api/tags`, ({ request }) => {
+    const query = parseSuggestionQuery(new URL(request.url).searchParams);
+    if (!query) return invalid();
+
+    const uniqueTags = [...new Set(mockQuestions.flatMap((q) => q.tags))];
+    const needle = query.query;
+    const matched =
+      needle !== undefined
+        ? uniqueTags.filter((tag) => tag.toLowerCase().includes(needle))
+        : uniqueTags;
+    matched.sort(compareCodePoints);
+
+    return HttpResponse.json<Schemas["TagList"]>({
+      items: query.limit !== undefined ? matched.slice(0, query.limit) : matched,
+    });
+  }),
   http.get(`${apiBase}/api/questions`, ({ request }) => {
     const query = parseQuery(new URL(request.url).searchParams);
     if (!query) return invalid();

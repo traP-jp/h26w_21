@@ -2,7 +2,7 @@
   <QuestionLayout detail :unanswered-count="unansweredCount">
     <nav class="breadcrumbs" aria-label="パンくず">
       <RouterLink to="/">ホーム</RouterLink>
-      <template v-if="question?.category">
+      <template v-if="question">
         <span aria-hidden="true">/</span>
         <RouterLink :to="questionCategoryLocation(question.category)">
           {{ question.category }}

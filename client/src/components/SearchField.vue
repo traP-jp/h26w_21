@@ -18,10 +18,10 @@
 
 <script setup lang="ts">
 import { mdiMagnify } from "@mdi/js";
-import { onUnmounted, ref, useId, watch } from "vue";
+import { ref, useId, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { getTags } from "../lib/api";
+import { useTagSuggestions } from "../composables/useTagSuggestions";
 import { normalizeTag } from "../lib/question";
 import { questionTagLocation } from "../lib/questionRoutes";
 
@@ -31,15 +31,7 @@ const router = useRouter();
 const listId = useId();
 const input = ref(props.tag ?? "");
 const composing = ref(false);
-const tags = ref<string[]>([]);
-const controller = new AbortController();
-onUnmounted(() => controller.abort());
-// 候補の取得に失敗しても手入力で検索できる。
-getTags(controller.signal)
-  .catch(() => [])
-  .then((items) => {
-    if (!controller.signal.aborted) tags.value = items;
-  });
+const tags = useTagSuggestions(() => input.value, { paused: () => composing.value });
 
 function search() {
   if (composing.value) return;

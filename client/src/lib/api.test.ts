@@ -27,7 +27,7 @@ afterAll(() => {
 
 test("カテゴリとタグを組み合わせて完全一致で絞り込み、未回答数は全体から集計する", async () => {
   const category = "algorithm";
-  expect(await api.getTags(signal)).toContain("C++");
+  expect(await api.getTags({}, signal)).toContain("C++");
   const page = await api.getQuestions({ category, tag: "C++" }, signal);
   expect(page.total).toBe(1);
   expect(page.items[0].category).toEqual(category);
@@ -58,6 +58,9 @@ test("質問の変更は指定項目のみ。クローズ後に権限を再取�
   expect(edited.category).toBe("graphics");
   expect(edited.body).toBe(original.body);
   expect(edited.tags).toEqual(original.tags);
+  expect(edited.lastActivityAt).toBe(original.lastActivityAt);
+  const retitled = await api.updateQuestion(42, { title: "更新タイトル" });
+  expect(retitled.updatedAt).toBe(retitled.lastActivityAt);
   expect(original.permissions.canClose).toBe(true);
   const closed = await api.closeQuestion(42);
   expect(closed.status).toBe("closed");
@@ -82,6 +85,8 @@ test("回答を投稿・編集すると詳細と未回答件数に反映され�
 test("API の入力エラー、権限エラー、未存在のメッセージを伝える", async () => {
   await expect(api.updateQuestion(42, {})).rejects.toThrow("入力内容");
   await expect(api.updateQuestion(42, { title: "" })).rejects.toThrow("入力内容");
+  await expect(api.getQuestions({ tag: "a".repeat(33) }, signal)).rejects.toThrow("入力内容");
+  await expect(api.getQuestions({ tag: "foo\u0085bar" }, signal)).rejects.toThrow("入力内容");
   await expect(api.closeQuestion(2)).rejects.toThrow("操作権限");
   await expect(api.getQuestionDetail(999, signal)).rejects.toThrow("投稿が見つかりません");
 });
@@ -108,4 +113,14 @@ test("質問を作成し、タグを独立して更新できる", async () => {
   const updated = await api.replaceQuestionTags(created.id, ["TypeScript"]);
   expect(updated.lastActivityAt).toBe(created.lastActivityAt);
   expect((await api.getQuestionDetail(created.id, signal)).tags).toEqual(["TypeScript"]);
+});
+
+test("タグ補完は query の部分一致（大文字小文字無視）と limit を適用する", async () => {
+  expect(await api.getTags({ query: "go" }, signal)).toEqual(["Go"]);
+  expect(await api.getTags({ query: "  neo  " }, signal)).toEqual(["NeoShowcase"]);
+  expect(await api.getTags({ query: "#Go" }, signal)).toEqual([]);
+  expect(await api.getTags({ limit: 2 }, signal)).toHaveLength(2);
+  await expect(api.getTags({ query: "   " }, signal)).rejects.toThrow("入力内容");
+  await expect(api.getTags({ query: "a".repeat(33) }, signal)).rejects.toThrow("入力内容");
+  await expect(api.getTags({ limit: 51 }, signal)).rejects.toThrow("入力内容");
 });

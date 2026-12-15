@@ -2,9 +2,7 @@
   <div class="badge-row">
     <QuestionBadge type="status">{{ QUESTION_STATUS_LABELS[question.status] }}</QuestionBadge>
     <QuestionBadge v-if="question.answerCount === 0" type="status">未回答</QuestionBadge>
-    <QuestionBadge v-if="question.category" type="category">
-      {{ question.category }}
-    </QuestionBadge>
+    <QuestionBadge type="category">{{ question.category }}</QuestionBadge>
     <RouterLink
       v-for="tag in question.tags"
       :key="tag"

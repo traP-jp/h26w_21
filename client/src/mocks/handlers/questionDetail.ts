@@ -1,9 +1,8 @@
 import { HttpResponse, http } from "msw/http";
 
-import type { components } from "../../gen/api-types";
 import { apiBase } from "../../lib/api";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, validPostText } from "../../lib/post";
-import { isCategory, sameTags } from "../../lib/question";
+import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "../../lib/question";
 import type { QuestionChanges, QuestionDetail } from "../../types/question";
 import {
   type MockQuestionRecord,
@@ -12,9 +11,16 @@ import {
   mockQuestions,
   viewer,
 } from "../data/questions";
-import { findQuestion, forbidden, invalid, missing, positiveInt } from "./common";
+import {
+  type Schemas,
+  findQuestion,
+  forbidden,
+  invalid,
+  isRecord,
+  missing,
+  positiveInt,
+} from "./common";
 
-type Schemas = components["schemas"];
 const questionPath = `${apiBase}/api/questions/:id`;
 
 function questionData({ answers: _answers, ...question }: MockQuestionRecord): Schemas["Question"] {
@@ -29,17 +35,9 @@ function permissions(record: MockQuestionRecord): Schemas["QuestionPermissions"]
 function validTags(tags: unknown): tags is string[] {
   return (
     Array.isArray(tags) &&
-    tags.length <= 50 &&
+    tags.length <= MAX_TAG_COUNT &&
     new Set(tags).size === tags.length &&
-    tags.every(
-      (t) =>
-        typeof t === "string" &&
-        t.length > 0 &&
-        [...t].length <= 32 &&
-        t === t.trim() &&
-        !t.startsWith("#") &&
-        !/[\r\n\u0085\u2028\u2029]/.test(t),
-    )
+    tags.every(isValidTag)
   );
 }
 
@@ -48,7 +46,7 @@ function isValid(value: unknown, max: number): value is string {
 }
 
 function isQuestionChanges(value: unknown): value is QuestionChanges {
-  if (!value || typeof value !== "object") return false;
+  if (!isRecord(value)) return false;
   const keys = Object.keys(value);
   return (
     keys.length > 0 &&
@@ -62,8 +60,7 @@ function isQuestionChanges(value: unknown): value is QuestionChanges {
 async function readAnswer(request: Request) {
   const data: unknown = await request.json().catch(() => null);
   if (
-    !data ||
-    typeof data !== "object" ||
+    !isRecord(data) ||
     Object.keys(data).length !== 1 ||
     !("body" in data) ||
     !isValid(data.body, MAX_BODY_LENGTH)
@@ -74,11 +71,9 @@ async function readAnswer(request: Request) {
 
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {
-    const data = (await request.json().catch(() => null)) as
-      | Schemas["CreateQuestionRequest"]
-      | null;
+    const data: unknown = await request.json().catch(() => null);
     if (
-      !data ||
+      !isRecord(data) ||
       Object.keys(data).some((k) => !["title", "body", "category", "tags"].includes(k)) ||
       !isValid(data.title, MAX_TITLE_LENGTH) ||
       !isValid(data.body, MAX_BODY_LENGTH) ||
@@ -86,15 +81,24 @@ export const questionDetailHandlers = [
       (data.tags !== undefined && !validTags(data.tags))
     )
       return invalid();
-    return HttpResponse.json(questionData(addMockQuestion(data)), { status: 201 });
+    return HttpResponse.json(
+      questionData(
+        addMockQuestion({
+          title: data.title,
+          body: data.body,
+          category: data.category,
+          tags: data.tags,
+        }),
+      ),
+      { status: 201 },
+    );
   }),
   http.put(`${questionPath}/tags`, async ({ request, params }) => {
     const record = findQuestion(params.id);
     if (record instanceof Response) return record;
-    const data = (await request.json().catch(() => null)) as
-      | Schemas["ReplaceQuestionTagsRequest"]
-      | null;
-    if (!data || Object.keys(data).length !== 1 || !validTags(data.tags)) return invalid();
+    const data: unknown = await request.json().catch(() => null);
+    if (!isRecord(data) || Object.keys(data).length !== 1 || !validTags(data.tags))
+      return invalid();
     if (!sameTags(data.tags, record.tags)) {
       record.tags = data.tags;
       record.updatedAt = new Date().toISOString();
@@ -123,10 +127,10 @@ export const questionDetailHandlers = [
     if (record instanceof Response) return record;
     if (!permissions(record).isAuthor) return forbidden();
     const { title = record.title, body = record.body, category = record.category } = changes;
-    if (title !== record.title || body !== record.body)
-      record.lastActivityAt = new Date().toISOString();
     if (title !== record.title || body !== record.body || category !== record.category) {
-      Object.assign(record, { title, body, category, updatedAt: new Date().toISOString() });
+      const now = new Date().toISOString();
+      if (title !== record.title || body !== record.body) record.lastActivityAt = now;
+      Object.assign(record, { title, body, category, updatedAt: now });
     }
     return HttpResponse.json(questionData(record));
   }),
