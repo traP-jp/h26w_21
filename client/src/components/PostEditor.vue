@@ -25,6 +25,7 @@ import type {
   QuestionDetail,
   QuestionDraft,
   SavedPost,
+  SavedQuestion,
 } from "../types/question";
 import PostForm from "./PostForm.vue";
 import QuestionFields from "./QuestionFields.vue";
@@ -35,33 +36,37 @@ const props = defineProps<
     | { post?: never; questionId: number }
   )
 >();
-const emit = defineEmits<{ cancel: []; saved: [post: SavedPost] }>();
+const emit = defineEmits<{
+  cancel: [];
+  saved: [post: SavedPost];
+  partialSaved: [post: SavedQuestion];
+}>();
 
 // 詳細の再取得があっても、変更の比較には編集開始時の値を使う。
 const { post, questionId } = props;
 const question = post && "title" in post ? post : undefined;
-const initial = {
+const initial = ref({
   title: question?.title ?? "",
   category: question?.category,
-  tags: question?.tags ?? [],
-};
-const initialBody = post?.body;
-const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody);
+  tags: [...(question?.tags ?? [])],
+});
+const initialBody = ref(post?.body);
+const { body, saving, formProps, save } = usePostEditor(canSubmit, initialBody.value);
 
-const draft = ref<QuestionDraft>({ ...initial });
+const draft = ref<QuestionDraft>({ ...initial.value, tags: [...initial.value.tags] });
 const titleError = computed(() => (question ? questionTitleError(draft.value.title) : ""));
 const changes = computed(() => {
   const fields: QuestionChanges = {};
   const { title, category } = draft.value;
   if (question) {
-    if (title !== initial.title) fields.title = title;
-    if (category !== undefined && category !== initial.category) fields.category = category;
+    if (title !== initial.value.title) fields.title = title;
+    if (category !== undefined && category !== initial.value.category) fields.category = category;
   }
-  if (body.value !== initialBody) fields.body = body.value;
+  if (body.value !== initialBody.value) fields.body = body.value;
   return fields;
 });
 
-const tagsChanged = computed(() => !!question && !sameTags(draft.value.tags, initial.tags));
+const tagsChanged = computed(() => !!question && !sameTags(draft.value.tags, initial.value.tags));
 
 function canSubmit() {
   return (
@@ -74,10 +79,22 @@ function canSubmit() {
 async function submit() {
   const saved = await save<SavedPost>(async () => {
     if (question) {
-      const savedQuestion = Object.keys(changes.value).length
-        ? await updateQuestion(question.id, changes.value)
-        : question;
-      return tagsChanged.value ? replaceQuestionTags(question.id, draft.value.tags) : savedQuestion;
+      let savedQuestion: SavedQuestion | undefined;
+      if (Object.keys(changes.value).length) {
+        savedQuestion = await updateQuestion(question.id, changes.value);
+        if (!tagsChanged.value) return savedQuestion;
+        // タグ更新が失敗しても、保存済みの質問本体と差分基準を同期しておく。
+        initial.value = {
+          ...initial.value,
+          title: savedQuestion.title,
+          category: savedQuestion.category,
+        };
+        initialBody.value = savedQuestion.body;
+        emit("partialSaved", savedQuestion);
+      }
+      return tagsChanged.value
+        ? replaceQuestionTags(question.id, draft.value.tags)
+        : (savedQuestion ?? question);
     }
     if (post) return updateAnswer(post.id, body.value);
     return createAnswer(questionId, body.value);

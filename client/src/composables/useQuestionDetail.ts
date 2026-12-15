@@ -79,11 +79,11 @@ export function useQuestionDetail(questionId: () => number) {
           permissions: { isAuthor: true },
         });
         current.answerCount = current.answers.length;
-        if (current.answerCount === 1) countReloadKey.value++;
+        if (current.status === "open" && current.answerCount === 1) countReloadKey.value++;
         needsReload = true;
       }
     } else {
-      if (current.status !== saved.status) countReloadKey.value++;
+      if (current.status !== saved.status && current.answerCount === 0) countReloadKey.value++;
       Object.assign(current, saved);
     }
     if (needsReload) reloadRequest.value = { afterSave: true };

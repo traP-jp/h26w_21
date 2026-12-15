@@ -10,7 +10,7 @@
           variant="flat"
           border
           :aria-label="editLabel"
-          :disabled="disabled || closing"
+          :disabled="disabled"
           @click="startEditing"
         >
           編集
@@ -21,7 +21,7 @@
           border
           :loading="closing"
           :aria-disabled="closing || undefined"
-          :disabled="disabled"
+          :disabled="disabled && !closing"
           @click="emit('close')"
         >
           質問を閉じる
