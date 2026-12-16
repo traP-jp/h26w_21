@@ -12,7 +12,15 @@ import {
 } from "../../lib/question";
 import type { QuestionSummary, QuestionsQuery } from "../../types/question";
 import { type MockQuestionRecord, mockQuestions } from "../data/questions";
-import { type Schemas, findQuestion, invalid, positiveInt } from "./common";
+import {
+  type Schemas,
+  findQuestion,
+  invalid,
+  normalizeForSearch,
+  parseRawSearchParams,
+  positiveInt,
+  trimUnicodeWhitespace,
+} from "./common";
 
 const DEFAULT_SUGGESTION_LIMIT = 10;
 const MAX_SUGGESTION_LIMIT = 50;
@@ -29,12 +37,13 @@ function compareCodePoints(a: string, b: string) {
   return aPoints.length - bPoints.length;
 }
 
-function parseSuggestionQuery(params: URLSearchParams) {
+function parseSuggestionQuery(params: URLSearchParams, requireQuery = false) {
   for (const key of params.keys()) {
     if ((key !== "query" && key !== "limit") || params.getAll(key).length > 1) return;
   }
 
   const rawQuery = params.get("query");
+  if (requireQuery && rawQuery === null) return;
   if (rawQuery !== null && !validPostText(rawQuery, MAX_SUGGESTION_QUERY_LENGTH)) return;
 
   const rawLimit = params.get("limit");
@@ -42,7 +51,7 @@ function parseSuggestionQuery(params: URLSearchParams) {
   if (rawLimit !== null && !limit) return;
 
   return {
-    query: rawQuery !== null ? rawQuery.trim().toLowerCase() : undefined,
+    query: rawQuery !== null ? normalizeForSearch(trimUnicodeWhitespace(rawQuery)) : undefined,
     limit: limit ?? (rawQuery !== null ? DEFAULT_SUGGESTION_LIMIT : undefined),
   };
 }
@@ -109,14 +118,16 @@ function parseQuery(params: URLSearchParams) {
 
 export const questionHandlers = [
   http.get(`${apiBase}/api/tags`, ({ request }) => {
-    const query = parseSuggestionQuery(new URL(request.url).searchParams);
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseSuggestionQuery(params);
     if (!query) return invalid();
 
     const uniqueTags = [...new Set(mockQuestions.flatMap((q) => q.tags))];
     const needle = query.query;
     const matched =
       needle !== undefined
-        ? uniqueTags.filter((tag) => tag.toLowerCase().includes(needle))
+        ? uniqueTags.filter((tag) => normalizeForSearch(tag).includes(needle))
         : uniqueTags;
     matched.sort(compareCodePoints);
 
@@ -124,14 +135,41 @@ export const questionHandlers = [
       items: query.limit !== undefined ? matched.slice(0, query.limit) : matched,
     });
   }),
+  http.get(`${apiBase}/api/authors`, ({ request }) => {
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseSuggestionQuery(params, true);
+    if (!query || query.query === undefined) return invalid();
+
+    const byId = new Map<string, Schemas["MemberProfile"]>();
+    for (const q of mockQuestions) {
+      if (!byId.has(q.author.traqId)) byId.set(q.author.traqId, q.author);
+    }
+    const needle = query.query;
+    const matched = [...byId.values()]
+      .filter(
+        (author) =>
+          normalizeForSearch(author.traqId).includes(needle) ||
+          normalizeForSearch(author.displayName).includes(needle),
+      )
+      .sort((a, b) => compareCodePoints(a.traqId, b.traqId));
+
+    return HttpResponse.json<Schemas["AuthorList"]>({
+      items: query.limit !== undefined ? matched.slice(0, query.limit) : matched,
+    });
+  }),
   http.get(`${apiBase}/api/questions`, ({ request }) => {
-    const query = parseQuery(new URL(request.url).searchParams);
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseQuery(params);
     if (!query) return invalid();
     const { author, category, tag, sort, page, pageSize } = query;
     const terms = query.fullText
-      ?.toLowerCase()
-      .split(/\p{White_Space}+/u)
-      .filter(Boolean);
+      ? trimUnicodeWhitespace(query.fullText)
+          .split(/\p{White_Space}+/u)
+          .filter(Boolean)
+          .map(normalizeForSearch)
+      : undefined;
     const filtered = mockQuestions.filter((q) => {
       if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
@@ -140,8 +178,8 @@ export const questionHandlers = [
       if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
         return false;
       if (!terms) return true;
-      const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map((text) =>
-        text.toLowerCase(),
+      const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map(
+        normalizeForSearch,
       );
       return terms.every((term) => texts.some((text) => text.includes(term)));
     });

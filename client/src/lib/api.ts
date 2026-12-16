@@ -1,10 +1,26 @@
 import createClient from "openapi-fetch";
 
 import type { paths } from "../gen/api-types";
-import type { NewQuestion, QuestionChanges, QuestionsQuery, TagsQuery } from "../types/question";
+import type {
+  AuthorsQuery,
+  NewQuestion,
+  QuestionChanges,
+  QuestionsQuery,
+  TagsQuery,
+} from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 const api = createClient<paths>({ baseUrl: apiBase });
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 function unwrap<T>({
   data,
@@ -20,7 +36,7 @@ function unwrap<T>({
       error && typeof error === "object" && "message" in error && typeof error.message === "string"
         ? error.message.trim()
         : "";
-    throw new Error(message || `通信に失敗しました（${response.status}）。`);
+    throw new ApiError(response.status, message || `通信に失敗しました（${response.status}）。`);
   }
   return data;
 }
@@ -40,6 +56,18 @@ export async function replaceQuestionTags(questionId: number, tags: string[]) {
 
 export async function getTags(query: TagsQuery, signal: AbortSignal) {
   return unwrap(await api.GET("/api/tags", { params: { query }, signal })).items;
+}
+
+export async function getAuthors(query: AuthorsQuery, signal: AbortSignal) {
+  return unwrap(await api.GET("/api/authors", { params: { query }, signal })).items;
+}
+
+export async function getMe(signal?: AbortSignal) {
+  return unwrap(await api.GET("/api/me", { signal }));
+}
+
+export async function updateMe(displayName: string) {
+  return unwrap(await api.PATCH("/api/me", { body: { displayName } }));
 }
 
 export async function getQuestions(query: QuestionsQuery, signal: AbortSignal) {
@@ -89,5 +117,23 @@ export async function createAnswer(questionId: number, body: string) {
 export async function updateAnswer(answerId: number, body: string) {
   return unwrap(
     await api.PATCH("/api/answers/{answerId}", { params: { path: { answerId } }, body: { body } }),
+  );
+}
+
+export async function setAnswerHeart(answerId: number, hearted: boolean) {
+  const params = { path: { answerId } };
+  return unwrap(
+    hearted
+      ? await api.POST("/api/answers/{answerId}/heart", { params })
+      : await api.DELETE("/api/answers/{answerId}/heart", { params }),
+  );
+}
+
+export async function setAnswerStamp(answerId: number, stampId: string, stamped: boolean) {
+  const params = { path: { answerId, stampId } };
+  return unwrap(
+    stamped
+      ? await api.POST("/api/answers/{answerId}/stamps/{stampId}", { params })
+      : await api.DELETE("/api/answers/{answerId}/stamps/{stampId}", { params }),
   );
 }
