@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -86,19 +87,18 @@ func TestListStampsValidation(t *testing.T) {
 func TestListStampsSearchAndOrdering(t *testing.T) {
 	t.Parallel()
 	stamps := []handler.Stamp{
-		{ID: "56BC4C03-1650-4C1A-8DB3-879CF11C14BE", Name: "go", FileID: "11111111-1111-4111-8111-111111111101"},
-		{ID: "c502c794-b5d3-4816-a5a1-1584a32c2102", Name: "gopher", FileID: "11111111-1111-4111-8111-111111111102"},
-		{ID: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", Name: "a_go", FileID: "11111111-1111-4111-8111-111111111103"},
-		{ID: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", Name: "Go_lang", FileID: "11111111-1111-4111-8111-111111111104"},
-		{ID: "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f", Name: "mango", FileID: "11111111-1111-4111-8111-111111111105"},
-		{ID: "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f70", Name: "kusa", FileID: "11111111-1111-4111-8111-111111111106"},
+		{ID: "56BC4C03-1650-4C1A-8DB3-879CF11C14BE", Name: "go"},
+		{ID: "c502c794-b5d3-4816-a5a1-1584a32c2102", Name: "gopher"},
+		{ID: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", Name: "a_go"},
+		{ID: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", Name: "Go_lang"},
+		{ID: "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f", Name: "mango"},
+		{ID: "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f70", Name: "kusa"},
 	}
 	// 既定 limit=10 の検証用にさらに 8 件追加（"go_extra_01" .. "go_extra_08"）
 	for i := 1; i <= 8; i++ {
 		stamps = append(stamps, handler.Stamp{
-			ID:     fmt.Sprintf("00000000-0000-4000-8000-%012d", i),
-			Name:   fmt.Sprintf("go_extra_%02d", i),
-			FileID: fmt.Sprintf("22222222-2222-4222-8222-%012d", i),
+			ID:   fmt.Sprintf("00000000-0000-4000-8000-%012d", i),
+			Name: fmt.Sprintf("go_extra_%02d", i),
 		})
 	}
 	store := handler.NewStampStore(handler.NewFakeStampFetcher(stamps), handler.StampStoreConfig{})
@@ -118,7 +118,7 @@ func TestListStampsSearchAndOrdering(t *testing.T) {
 			goStamp = item
 		}
 	}
-	if goStamp.ID != stampALower || goStamp.FileID != "11111111-1111-4111-8111-111111111101" {
+	if goStamp.ID != stampALower {
 		t.Fatalf("normalized go stamp = %+v", goStamp)
 	}
 
@@ -183,7 +183,7 @@ func TestTraQStampFetcherAndCacheBehavior(t *testing.T) {
 		mu         sync.Mutex
 		statusCode = http.StatusOK
 		payload    = []handler.Stamp{
-			{ID: stampAUpper, Name: "thumbsup", FileID: "11111111-1111-4111-8111-111111111101"},
+			{ID: stampAUpper, Name: "thumbsup"},
 		}
 		calls atomic.Int32
 	)
@@ -235,7 +235,7 @@ func TestTraQStampFetcherAndCacheBehavior(t *testing.T) {
 	// 3. traQ 側に新スタンプを追加
 	mu.Lock()
 	payload = append(payload, handler.Stamp{
-		ID: stampBLower, Name: "tada", FileID: "11111111-1111-4111-8111-111111111102",
+		ID: stampBLower, Name: "tada",
 	})
 	mu.Unlock()
 
@@ -275,7 +275,7 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 		mu         sync.Mutex
 		statusCode = http.StatusOK
 		payload    = []handler.Stamp{
-			{ID: stampALower, Name: "thumbsup", FileID: "11111111-1111-4111-8111-111111111101"},
+			{ID: stampALower, Name: "thumbsup"},
 		}
 	)
 	traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -316,7 +316,7 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 	// traQ 側にスタンプが追加された後、クールダウン経過すれば POST が 200 になる
 	mu.Lock()
 	payload = append(payload, handler.Stamp{
-		ID: stampBLower, Name: "tada", FileID: "11111111-1111-4111-8111-111111111102",
+		ID: stampBLower, Name: "tada",
 	})
 	mu.Unlock()
 	clock.Advance(31 * time.Second)
@@ -328,7 +328,7 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 	// traQ 側でスタンプが削除されても DELETE は存在確認を行わず 200 で取り消せる
 	mu.Lock()
 	payload = []handler.Stamp{
-		{ID: stampALower, Name: "thumbsup", FileID: "11111111-1111-4111-8111-111111111101"},
+		{ID: stampALower, Name: "thumbsup"},
 	}
 	mu.Unlock()
 	clock.Advance(11 * time.Minute)
@@ -348,4 +348,88 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 	if len(removedA.Stamps) != 0 {
 		t.Fatalf("removedA = %+v", removedA)
 	}
+}
+
+func TestGetStampImage(t *testing.T) {
+	t.Parallel()
+	imageBytes := []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03}
+	var (
+		mu         sync.Mutex
+		statusCode = http.StatusOK
+	)
+	traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer img-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		mu.Lock()
+		code := statusCode
+		mu.Unlock()
+		if code != http.StatusOK {
+			http.Error(w, "upstream error", code)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v3/stamps/"+stampALower+"/image" {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(imageBytes)
+			return
+		}
+		http.Error(w, "not found", http.StatusNotFound)
+	}))
+	defer traqServer.Close()
+
+	fetcher := handler.NewHTTPTraQStampFetcher(traqServer.URL+"/api/v3", "img-token", traqServer.Client())
+	store := handler.NewStampStore(fetcher, handler.StampStoreConfig{})
+	e := testRouterWithStamps(nil, store)
+
+	// 401: 未認証
+	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", "", "", http.StatusUnauthorized)
+
+	// 400: 不正な stampId
+	apiRequest(t, e, http.MethodGet, "/api/stamps/not-a-uuid/image", alice, "", http.StatusBadRequest)
+
+	// 503: スタンプ連携無効
+	disabledRouter := testRouter(nil)
+	apiRequest(t, disabledRouter, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
+
+	// 200: 大文字 UUID でも小文字正規化して中継し、ブラウザキャッシュヘッダーを返す
+	req := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampAUpper+"/image", nil)
+	req.Header.Set(handler.HeaderForwardedUser, alice)
+	res := httptest.NewRecorder()
+	e.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET stamp image status = %d, want 200: %s", res.Code, res.Body)
+	}
+	if got := res.Header().Get(echo.HeaderCacheControl); got != "private, max-age=86400" {
+		t.Fatalf("Cache-Control = %q, want private, max-age=86400", got)
+	}
+	if got := res.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := res.Header().Get(echo.HeaderContentType); got != "image/png" {
+		t.Fatalf("Content-Type = %q, want image/png", got)
+	}
+	if !bytes.Equal(res.Body.Bytes(), imageBytes) {
+		t.Fatalf("body = %x, want %x", res.Body.Bytes(), imageBytes)
+	}
+
+	// 404: 存在しないスタンプ
+	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampBLower+"/image", alice, "", http.StatusNotFound)
+
+	// 503: traQ 側エラー
+	mu.Lock()
+	statusCode = http.StatusInternalServerError
+	mu.Unlock()
+	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
+
+	// fake プロバイダでも存在するスタンプは PNG、存在しないスタンプは 404 を返す
+	fakeRouter := testRouterWithStamps(nil, handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{}))
+	fakeReq := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampALower+"/image", nil)
+	fakeReq.Header.Set(handler.HeaderForwardedUser, alice)
+	fakeRes := httptest.NewRecorder()
+	fakeRouter.ServeHTTP(fakeRes, fakeReq)
+	if fakeRes.Code != http.StatusOK || fakeRes.Header().Get(echo.HeaderContentType) != "image/png" || fakeRes.Body.Len() == 0 {
+		t.Fatalf("fake image response = (%d, %q, len=%d)", fakeRes.Code, fakeRes.Header().Get(echo.HeaderContentType), fakeRes.Body.Len())
+	}
+	apiRequest(t, fakeRouter, http.MethodGet, "/api/stamps/00000000-0000-4000-8000-000000000000/image", alice, "", http.StatusNotFound)
 }

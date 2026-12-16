@@ -26,6 +26,7 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.GET("/tags", h.ListTags)
 	api.GET("/authors", h.ListAuthors)
 	api.GET("/stamps", h.ListStamps)
+	api.GET("/stamps/:stampId/image", h.GetStampImage)
 
 	api.GET("/questions", h.ListQuestions)
 	api.POST("/questions", h.CreateQuestion)

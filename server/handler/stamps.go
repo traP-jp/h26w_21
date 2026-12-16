@@ -24,23 +24,33 @@ const (
 	DefaultStampMissCooldown = 30 * time.Second
 	defaultStampHTTPTimeout  = 10 * time.Second
 	maxStampResponseBytes    = 16 << 20 // 16 MiB
+	maxStampImageBytes       = 4 << 20  // 4 MiB
+	stampImageCacheControl   = "private, max-age=86400"
 )
 
-var ErrStampServiceUnavailable = errors.New("stamp service is unavailable")
+var (
+	ErrStampServiceUnavailable = errors.New("stamp service is unavailable")
+	ErrStampNotFound           = errors.New("stamp not found")
+)
 
 type Stamp struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	FileID string `json:"fileId"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type StampImage struct {
+	ContentType string
+	Body        []byte
 }
 
 type StampList struct {
 	Items []Stamp `json:"items"`
 }
 
-// StampFetcher は traQ などからスタンプ一覧を取得する抽象。
+// StampFetcher は traQ などからスタンプ一覧とスタンプ画像を取得する抽象。
 type StampFetcher interface {
 	FetchStamps(ctx context.Context) ([]Stamp, error)
+	FetchStampImage(ctx context.Context, stampID string) (StampImage, error)
 }
 
 type StampStoreConfig struct {
@@ -152,7 +162,6 @@ func (s *StampStore) refreshLocked(ctx context.Context) error {
 	byID := make(map[string]Stamp, len(raw))
 	for _, st := range raw {
 		id := strings.ToLower(strings.TrimSpace(st.ID))
-		fileID := strings.ToLower(strings.TrimSpace(st.FileID))
 		if id == "" || st.Name == "" {
 			continue
 		}
@@ -160,9 +169,8 @@ func (s *StampStore) refreshLocked(ctx context.Context) error {
 			continue
 		}
 		item := Stamp{
-			ID:     id,
-			Name:   st.Name,
-			FileID: fileID,
+			ID:   id,
+			Name: st.Name,
 		}
 		byID[id] = item
 		normalized = append(normalized, item)
@@ -214,11 +222,24 @@ func (s *StampStore) Exists(ctx context.Context, stampID string) (bool, error) {
 	return ok, nil
 }
 
-// HTTPTraQStampFetcher は traQ API v3 の GET /stamps からスタンプ一覧を取得する。
+// FetchImage は指定された stampID（小文字正規化済み）の画像データを取得する。
+func (s *StampStore) FetchImage(ctx context.Context, stampID string) (StampImage, error) {
+	img, err := s.fetcher.FetchStampImage(ctx, stampID)
+	if err != nil {
+		if errors.Is(err, ErrStampNotFound) {
+			return StampImage{}, ErrStampNotFound
+		}
+		log.Printf("stamps: failed to fetch image %s from traQ: %v", stampID, err)
+		return StampImage{}, ErrStampServiceUnavailable
+	}
+	return img, nil
+}
+
+// HTTPTraQStampFetcher は traQ API v3 の GET /stamps および GET /stamps/:stampId/image から情報を取得する。
 type HTTPTraQStampFetcher struct {
-	endpoint string
-	token    string
-	client   *http.Client
+	baseURL string
+	token   string
+	client  *http.Client
 }
 
 func NewHTTPTraQStampFetcher(baseURL, token string, client *http.Client) *HTTPTraQStampFetcher {
@@ -226,14 +247,14 @@ func NewHTTPTraQStampFetcher(baseURL, token string, client *http.Client) *HTTPTr
 		client = &http.Client{Timeout: defaultStampHTTPTimeout}
 	}
 	return &HTTPTraQStampFetcher{
-		endpoint: strings.TrimRight(baseURL, "/") + "/stamps",
-		token:    token,
-		client:   client,
+		baseURL: strings.TrimRight(baseURL, "/"),
+		token:   token,
+		client:  client,
 	}
 }
 
 func (f *HTTPTraQStampFetcher) FetchStamps(ctx context.Context) ([]Stamp, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.endpoint, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.baseURL+"/stamps", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -252,9 +273,8 @@ func (f *HTTPTraQStampFetcher) FetchStamps(ctx context.Context) ([]Stamp, error)
 	}
 
 	var payload []struct {
-		ID     string `json:"id"`
-		Name   string `json:"name"`
-		FileID string `json:"fileId"`
+		ID   string `json:"id"`
+		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxStampResponseBytes)).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("decode traQ /stamps response: %w", err)
@@ -263,15 +283,66 @@ func (f *HTTPTraQStampFetcher) FetchStamps(ctx context.Context) ([]Stamp, error)
 	stamps := make([]Stamp, 0, len(payload))
 	for _, item := range payload {
 		stamps = append(stamps, Stamp{
-			ID:     item.ID,
-			Name:   item.Name,
-			FileID: item.FileID,
+			ID:   item.ID,
+			Name: item.Name,
 		})
 	}
 	return stamps, nil
 }
 
-// FakeStampFetcher はローカル開発・テスト用に固定のスタンプ一覧を返す。
+func (f *HTTPTraQStampFetcher) FetchStampImage(ctx context.Context, stampID string) (StampImage, error) {
+	endpoint := f.baseURL + "/stamps/" + url.PathEscape(stampID) + "/image"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return StampImage{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+f.token)
+
+	resp, err := f.client.Do(req)
+	if err != nil {
+		return StampImage{}, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return StampImage{}, ErrStampNotFound
+	}
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return StampImage{}, fmt.Errorf("traQ GET /stamps/%s/image returned status %d: %s", stampID, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStampImageBytes+1))
+	if err != nil {
+		return StampImage{}, err
+	}
+	if len(body) > maxStampImageBytes {
+		return StampImage{}, fmt.Errorf("traQ stamp image %s exceeds %d bytes", stampID, maxStampImageBytes)
+	}
+	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	if contentType == "" {
+		contentType = http.DetectContentType(body)
+	}
+	return StampImage{
+		ContentType: contentType,
+		Body:        body,
+	}, nil
+}
+
+// 1x1 透明 PNG（ローカル開発の fake プロバイダ用）
+var fakeStampPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82,
+}
+
+// FakeStampFetcher はローカル開発・テスト用に固定のスタンプ一覧とダミー画像を返す。
 type FakeStampFetcher struct {
 	stamps []Stamp
 }
@@ -279,11 +350,11 @@ type FakeStampFetcher struct {
 func NewFakeStampFetcher(stamps []Stamp) *FakeStampFetcher {
 	if len(stamps) == 0 {
 		stamps = []Stamp{
-			{ID: "56bc4c03-1650-4c1a-8db3-879cf11c14be", Name: "thumbsup", FileID: "11111111-1111-4111-8111-111111111101"},
-			{ID: "c502c794-b5d3-4816-a5a1-1584a32c2102", Name: "tada", FileID: "11111111-1111-4111-8111-111111111102"},
-			{ID: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", Name: "kusa", FileID: "11111111-1111-4111-8111-111111111103"},
-			{ID: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", Name: "go", FileID: "11111111-1111-4111-8111-111111111104"},
-			{ID: "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f", Name: "gopher", FileID: "11111111-1111-4111-8111-111111111105"},
+			{ID: "56bc4c03-1650-4c1a-8db3-879cf11c14be", Name: "thumbsup"},
+			{ID: "c502c794-b5d3-4816-a5a1-1584a32c2102", Name: "tada"},
+			{ID: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", Name: "kusa"},
+			{ID: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", Name: "go"},
+			{ID: "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f", Name: "gopher"},
 		}
 	}
 	copied := slices.Clone(stamps)
@@ -292,6 +363,18 @@ func NewFakeStampFetcher(stamps []Stamp) *FakeStampFetcher {
 
 func (f *FakeStampFetcher) FetchStamps(_ context.Context) ([]Stamp, error) {
 	return slices.Clone(f.stamps), nil
+}
+
+func (f *FakeStampFetcher) FetchStampImage(_ context.Context, stampID string) (StampImage, error) {
+	for _, st := range f.stamps {
+		if strings.EqualFold(st.ID, stampID) {
+			return StampImage{
+				ContentType: "image/png",
+				Body:        slices.Clone(fakeStampPNG),
+			}, nil
+		}
+	}
+	return StampImage{}, ErrStampNotFound
 }
 
 func queryStampMatch(params url.Values, hasQuery bool) (string, error) {
@@ -381,4 +464,28 @@ func (h *Handler) ListStamps(c echo.Context) error {
 	items := make([]Stamp, len(matched))
 	copy(items, matched)
 	return c.JSON(http.StatusOK, StampList{Items: items})
+}
+
+// GetStampImage は GET /api/stamps/:stampId/image。traQ のスタンプ画像を中継配信する。
+func (h *Handler) GetStampImage(c echo.Context) error {
+	stampID, err := parseStampID(c)
+	if err != nil {
+		return err
+	}
+	if h.stampStore == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Stamp service is unavailable")
+	}
+	img, err := h.stampStore.FetchImage(c.Request().Context(), stampID)
+	if err != nil {
+		if errors.Is(err, ErrStampNotFound) {
+			return echo.NewHTTPError(http.StatusNotFound, "Stamp not found")
+		}
+		if errors.Is(err, ErrStampServiceUnavailable) {
+			return echo.NewHTTPError(http.StatusServiceUnavailable, "Stamp service is unavailable")
+		}
+		return err
+	}
+	c.Response().Header().Set(echo.HeaderCacheControl, stampImageCacheControl)
+	c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+	return c.Blob(http.StatusOK, img.ContentType, img.Body)
 }

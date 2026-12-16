@@ -104,6 +104,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/stamps/{stampId}/image": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * traQ スタンプの画像を取得する
+     * @description 指定されたスタンプ ID の画像を traQ から中継して返す。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     */
+    get: operations["getStampImage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/questions": {
     parameters: {
       query?: never;
@@ -519,11 +543,6 @@ export interface components {
       id: components["schemas"]["StampId"];
       /** @description traQ 上のスタンプ名。前後のコロンは含まない。 */
       name: string;
-      /**
-       * Format: uuid
-       * @description traQ 上のスタンプ画像ファイル ID。小文字の UUID で返す。
-       */
-      fileId: string;
     };
     StampList: {
       items: components["schemas"]["Stamp"][];
@@ -860,8 +879,7 @@ export interface operations {
            *       "items": [
            *         {
            *           "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
-           *           "name": "thumbsup",
-           *           "fileId": "11111111-1111-4111-8111-111111111101"
+           *           "name": "thumbsup"
            *         }
            *       ]
            *     }
@@ -872,6 +890,37 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getStampImage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description スタンプの画像バイナリ */
+      200: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       500: components["responses"]["InternalServerError"];
       503: components["responses"]["ServiceUnavailable"];
     };

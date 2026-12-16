@@ -38,6 +38,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | `GET` | [`/api/tags`](#get-apitags) | 使用中のタグ一覧・入力補完候補を取得する | `200` |
 | `GET` | [`/api/authors`](#get-apiauthors) | 質問者の入力補完候補を取得する | `200` |
 | `GET` | [`/api/stamps`](#get-apistamps) | traQ スタンプの一覧・入力補完候補を取得する | `200` |
+| `GET` | [`/api/stamps/{stampId}/image`](#get-apistampsstampidimage) | traQ スタンプの画像を取得する | `200` |
 | `GET` | [`/api/questions`](#get-apiquestions) | 質問を検索する | `200` |
 | `POST` | [`/api/questions`](#post-apiquestions) | 質問を投稿する | `201` |
 | `GET` | [`/api/questions/{questionId}`](#get-apiquestionsquestionid) | 質問詳細と回答を取得する | `200` |
@@ -91,7 +92,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 
 ### `GET /api/stamps`
 
-traQ に登録されているスタンプの一覧または入力補完候補を取得します。スタンプ画像はバックエンドを経由せず、返された `id` または `fileId` を使ってフロントエンドから traQ の公開 API を直接参照します。
+traQ に登録されているスタンプの一覧または入力補完候補を取得します。スタンプ画像は [`GET /api/stamps/{stampId}/image`](#get-apistampsstampidimage) で取得します。
 
 #### クエリパラメータ
 
@@ -109,10 +110,9 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 | --- | --- |
 | `id` | traQ のスタンプ ID。小文字の UUID で返す。 |
 | `name` | traQ 上のスタンプ名。前後のコロンは含まない。 |
-| `fileId` | traQ 上のスタンプ画像ファイル ID。小文字の UUID で返す。 |
 
 ```json
-{"items":[{"id":"56bc4c03-1650-4c1a-8db3-879cf11c14be","name":"thumbsup","fileId":"11111111-1111-4111-8111-111111111101"}]}
+{"items":[{"id":"56bc4c03-1650-4c1a-8db3-879cf11c14be","name":"thumbsup"}]}
 ```
 
 #### 補足
@@ -124,6 +124,20 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 - スタンプの種別やカテゴリによる絞り込みパラメータは設けません。
 - スタンプ一覧はサーバー側で一定時間キャッシュします。traQ で新規追加されたスタンプの反映には数分程度の遅延が生じることがあります。
 - スタンプ連携が無効な場合や、キャッシュ未取得の状態で traQ API に接続できない場合は `503 Service Unavailable` を返します。
+
+### `GET /api/stamps/{stampId}/image`
+
+指定したスタンプ ID の画像バイナリを traQ から中継して返します。
+
+#### レスポンス
+
+成功時は `200 OK` で画像のバイナリと `Content-Type` を返します。ブラウザーキャッシュを有効にするため `Cache-Control: private, max-age=86400` を付与します。
+
+#### 補足
+
+- `stampId` がハイフン付き 36 文字の UUID 形式でない場合は `400 Bad Request` を返します。大文字は小文字に正規化して扱います。
+- 対象のスタンプが traQ に存在しない場合は `404 Not Found` を返します。
+- スタンプ連携が無効な場合や、traQ API に接続できない場合は `503 Service Unavailable` を返します。
 
 ### `GET /api/questions`
 
@@ -424,7 +438,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 | 環境変数 | 内容 |
 | --- | --- |
-| `TRAQ_STAMP_PROVIDER` | 既定は `traq`。`fake` を指定するとローカル開発用の固定ダミースタンプを返す。`disabled` を指定するとスタンプ連携を無効化し、`GET /api/stamps` は `503`、スタンプ付与時の存在確認はスキップする。 |
+| `TRAQ_STAMP_PROVIDER` | 既定は `traq`。`fake` を指定するとローカル開発用の固定ダミースタンプとダミー PNG 画像を返す。`disabled` を指定するとスタンプ連携を無効化し、`GET /api/stamps` と `GET /api/stamps/{stampId}/image` は `503`、スタンプ付与時の存在確認はスキップする。 |
 | `TRAQ_BOT_ACCESS_TOKEN` | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
 | `TRAQ_API_BASE_URL` | traQ API のベース URL。省略時は `https://q.trap.jp/api/v3` になる。 |
 Vite の開発用プロキシは `/api` をバックエンドに転送し、次の環境変数で動作を変更できます。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
