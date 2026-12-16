@@ -139,11 +139,13 @@ export interface paths {
      * 質問を検索して一覧を取得する
      * @description 開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
      *     同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
-     *     fullText を省略した場合も他の絞り込み条件を適用する。
-     *     検索文字列は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割する。
+     *     fullText と vectorQuery は同時に指定できない。どちらも省略した場合も他の絞り込み条件を適用する。
+     *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
      *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
-     *     カテゴリ名・タグ名・投稿者情報は全文検索の対象外。絞り込みには category、tag、author を使う。
+     *     vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
+     *     カテゴリ名・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
      *     絞り込み、並べ替え、ページ分割の順に処理する。
+     *     sort 省略時は vectorQuery 指定時のみ relevance、それ以外は newest になる。vectorQuery なしで sort=relevance を指定すると 400 になる。
      *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
@@ -378,7 +380,7 @@ export interface components {
     SuggestionQuery: string;
     /** Format: int32 */
     SuggestionLimit: number;
-    /** @description 前後の空白を含めて 120 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。 */
+    /** @description 前後の空白を含めて 500 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。 */
     SearchText: string;
     /**
      * Format: int32
@@ -695,7 +697,7 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description スタンプ連携などの依存機能が一時的に利用できない、または未設定 */
+    /** @description ベクトル検索やスタンプ連携などの依存機能が一時的に利用できない、または未設定 */
     ServiceUnavailable: {
       headers: {
         [name: string]: unknown;
@@ -932,9 +934,17 @@ export interface operations {
          * @description タイトル・質問本文・すべての回答本文を横断して AND 検索する。投稿者の情報は対象外。
          *     同じ質問内であれば、語ごとに異なる回答に一致してもよい。
          *     複数の回答に一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+         *     vectorQuery と同時に指定すると 400 になる。
          * @example Vue TypeScript
          */
         fullText?: components["schemas"]["SearchText"];
+        /**
+         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         *     複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+         *     fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
+         * @example テスト用コンテナを共有する方法
+         */
+        vectorQuery?: components["schemas"]["SearchText"];
         /**
          * @description 質問者の traQ ID を @ なしで指定し、大文字と小文字を区別して完全一致で絞り込む。
          *     表示名と回答者は対象外。形式が不正なら 400、該当する質問がなければ 200 で items は空配列、total は 0。
@@ -962,9 +972,11 @@ export interface operations {
         pageSize?: components["schemas"]["PageSize"];
         /**
          * @description newest は作成日時、updated は最終活動日時（lastActivityAt）、
-         *     interest は「気になる」の人数、answers は回答数の降順。省略時は newest。
+         *     interest は「気になる」の人数、answers は回答数、relevance はベクトル検索の関連度の降順。
+         *     省略時は vectorQuery 指定時のみ relevance、それ以外は newest。
+         *     vectorQuery を指定せずに relevance を選ぶと 400 になる。
          */
-        sort?: "newest" | "updated" | "interest" | "answers";
+        sort?: "newest" | "updated" | "interest" | "answers" | "relevance";
       };
       header?: never;
       path?: never;
@@ -985,6 +997,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
     };
   };
   createQuestion: {
