@@ -1,10 +1,15 @@
 package handler
 
 import (
+	"cmp"
+	"context"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jmoiron/sqlx"
@@ -14,11 +19,13 @@ import (
 type questionSort string
 
 const (
-	questionSortNewest   questionSort = "newest"
-	questionSortUpdated  questionSort = "updated"
-	questionSortInterest questionSort = "interest"
-	questionSortAnswers  questionSort = "answers"
-	maxFullTextLength                 = 500
+	questionSortNewest    questionSort = "newest"
+	questionSortUpdated   questionSort = "updated"
+	questionSortInterest  questionSort = "interest"
+	questionSortAnswers   questionSort = "answers"
+	questionSortRelevance questionSort = "relevance"
+	maxFullTextLength                  = 500
+	maxVectorQueryLength               = 500
 )
 
 func validQuestionCategory(category string) bool {
@@ -57,7 +64,22 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		return err
 	}
 
+	rawFullText, hasFullText, err := querySingleParam(params, "fullText")
+	if err != nil {
+		return err
+	}
+	rawVectorQuery, hasVectorQuery, err := querySingleParam(params, "vectorQuery")
+	if err != nil {
+		return err
+	}
+	if hasFullText && hasVectorQuery {
+		return badRequest("fullText and vectorQuery cannot be used together")
+	}
+
 	sort := questionSortNewest
+	if hasVectorQuery {
+		sort = questionSortRelevance
+	}
 	if rawSort, ok, err := querySingleParam(params, "sort"); err != nil {
 		return err
 	} else if ok {
@@ -74,21 +96,28 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		orderBy = `interest_count DESC, ` + newestOrder
 	case questionSortAnswers:
 		orderBy = `answer_count DESC, ` + newestOrder
+	case questionSortRelevance:
+		if !hasVectorQuery {
+			return badRequest("sort=relevance requires vectorQuery")
+		}
 	default:
-		return badRequest("sort must be newest, updated, interest or answers")
+		return badRequest("sort must be newest, updated, interest, answers or relevance")
 	}
 
 	var conditions []string
 	var filterArgs []any
 
-	if rawFullText, ok, err := querySingleParam(params, "fullText"); err != nil {
-		return err
-	} else if ok {
+	if hasFullText {
 		if err := checkText("fullText", rawFullText, maxFullTextLength); err != nil {
 			return err
 		}
 		terms := strings.FieldsFunc(strings.TrimSpace(rawFullText), unicode.IsSpace)
+		seenTerms := make(map[string]struct{}, len(terms))
 		for _, term := range terms {
+			if _, dup := seenTerms[term]; dup {
+				continue
+			}
+			seenTerms[term] = struct{}{}
 			pattern := "%" + escapeLike(term) + "%"
 			conditions = append(conditions, `(
 				q.title COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
@@ -100,6 +129,11 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 				)
 			)`)
 			filterArgs = append(filterArgs, pattern, pattern, pattern)
+		}
+	}
+	if hasVectorQuery {
+		if err := checkText("vectorQuery", rawVectorQuery, maxVectorQueryLength); err != nil {
+			return err
 		}
 	}
 
@@ -165,6 +199,10 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
+	if hasVectorQuery {
+		return h.listQuestionsByVector(c, ctx, me, strings.TrimSpace(rawVectorQuery), filter, filterArgs, sort, orderBy, page, pageSize)
+	}
+
 	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
@@ -186,6 +224,146 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
+		questionIDs := make([]int32, 0, len(rows))
+		for _, row := range rows {
+			questionIDs = append(questionIDs, row.ID)
+		}
+		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			row.Tags = tagsByQuestion[row.ID]
+			result.Items = append(result.Items, row.listItem())
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, result)
+}
+
+type vectorCandidateRow struct {
+	ID        int32     `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
+type scoredQuestionCandidate struct {
+	id        int32
+	createdAt time.Time
+	score     float64
+}
+
+func (h *Handler) listQuestionsByVector(
+	c echo.Context,
+	ctx context.Context,
+	me member,
+	query string,
+	filter string,
+	filterArgs []any,
+	sort questionSort,
+	orderBy string,
+	page, pageSize int32,
+) error {
+	if h.vectorIndex == nil || !h.vectorIndex.Available() {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Vector search is currently unavailable")
+	}
+	queryVec, err := h.vectorIndex.EmbedQuery(ctx, query)
+	if err != nil {
+		log.Printf("vector search embed query failed: %v", err)
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Vector search is currently unavailable").SetInternal(err)
+	}
+
+	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
+		if err := tx.GetContext(ctx, &result.UnansweredCount, `
+			SELECT COUNT(*) FROM qa_questions q
+			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+			return err
+		}
+
+		var candidates []vectorCandidateRow
+		if err := tx.SelectContext(ctx, &candidates, `SELECT q.id, q.created_at FROM qa_questions q`+filter, filterArgs...); err != nil {
+			return err
+		}
+		candidateIDs := make([]int32, 0, len(candidates))
+		for _, cand := range candidates {
+			candidateIDs = append(candidateIDs, cand.ID)
+		}
+		scores := h.vectorIndex.ScoreQuestions(queryVec, candidateIDs)
+		matched := make([]scoredQuestionCandidate, 0, len(scores))
+		for _, cand := range candidates {
+			if score, ok := scores[cand.ID]; ok {
+				matched = append(matched, scoredQuestionCandidate{
+					id:        cand.ID,
+					createdAt: cand.CreatedAt,
+					score:     score,
+				})
+			}
+		}
+
+		result.Total = int32(len(matched))
+		offset := (int64(page) - 1) * int64(pageSize)
+		if offset >= int64(result.Total) {
+			return nil
+		}
+
+		var rows []questionRow
+		if sort == questionSortRelevance {
+			slices.SortFunc(matched, func(a, b scoredQuestionCandidate) int {
+				if c := cmp.Compare(b.score, a.score); c != 0 {
+					return c
+				}
+				if !a.createdAt.Equal(b.createdAt) {
+					if b.createdAt.After(a.createdAt) {
+						return 1
+					}
+					return -1
+				}
+				return cmp.Compare(b.id, a.id)
+			})
+			end := min(offset+int64(pageSize), int64(len(matched)))
+			pageSlice := matched[offset:end]
+			pageIDs := make([]int32, 0, len(pageSlice))
+			for _, item := range pageSlice {
+				pageIDs = append(pageIDs, item.id)
+			}
+			inQuery, inArgs, err := sqlx.In(`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?)`, me.traqID, pageIDs)
+			if err != nil {
+				return err
+			}
+			var fetched []questionRow
+			if err := tx.SelectContext(ctx, &fetched, tx.Rebind(inQuery), inArgs...); err != nil {
+				return err
+			}
+			byID := make(map[int32]questionRow, len(fetched))
+			for _, row := range fetched {
+				byID[row.ID] = row
+			}
+			rows = make([]questionRow, 0, len(pageIDs))
+			for _, id := range pageIDs {
+				if row, ok := byID[id]; ok {
+					rows = append(rows, row)
+				}
+			}
+		} else {
+			matchedIDs := make([]int32, 0, len(matched))
+			for _, item := range matched {
+				matchedIDs = append(matchedIDs, item.id)
+			}
+			inQuery, inArgs, err := sqlx.In(
+				`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?) ORDER BY `+orderBy+` LIMIT ? OFFSET ?`,
+				me.traqID, matchedIDs, pageSize, offset,
+			)
+			if err != nil {
+				return err
+			}
+			if err := tx.SelectContext(ctx, &rows, tx.Rebind(inQuery), inArgs...); err != nil {
+				return err
+			}
+		}
+
 		questionIDs := make([]int32, 0, len(rows))
 		for _, row := range rows {
 			questionIDs = append(questionIDs, row.ID)
@@ -267,6 +445,7 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	if err != nil {
 		return err
 	}
+	h.notifyVectorIndex()
 	return c.JSON(http.StatusCreated, created.question())
 }
 
@@ -364,6 +543,7 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var saved questionRow
+	var contentChanged bool
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		var current questionRow
 		err := tx.GetContext(ctx, &current, `
@@ -385,7 +565,7 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		if req.Category != nil {
 			next.Category = *req.Category
 		}
-		contentChanged := next.Title != current.Title || next.Body != current.Body
+		contentChanged = next.Title != current.Title || next.Body != current.Body
 		categoryChanged := next.Category != current.Category
 		if contentChanged || categoryChanged {
 			now, err := dbNow(ctx, tx)
@@ -409,6 +589,9 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 	})
 	if err != nil {
 		return err
+	}
+	if contentChanged {
+		h.notifyVectorIndex()
 	}
 	return c.JSON(http.StatusOK, saved.question())
 }

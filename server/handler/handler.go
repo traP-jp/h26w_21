@@ -8,11 +8,22 @@ import (
 )
 
 type Handler struct {
-	db *sqlx.DB
+	db          *sqlx.DB
+	vectorIndex *VectorIndex
 }
 
 func New(db *sqlx.DB) *Handler {
 	return &Handler{db: db}
+}
+
+func NewWithVectorIndex(db *sqlx.DB, vectorIndex *VectorIndex) *Handler {
+	return &Handler{db: db, vectorIndex: vectorIndex}
+}
+
+func (h *Handler) notifyVectorIndex() {
+	if h.vectorIndex != nil {
+		h.vectorIndex.Notify()
+	}
 }
 
 // readSnapshot は、一覧の件数と中身、質問と回答を同じ時点の状態で読むための設定。
