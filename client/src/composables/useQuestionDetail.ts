@@ -1,8 +1,28 @@
 import { computed, ref, watch } from "vue";
 
-import { closeQuestion, getQuestionDetail } from "../lib/api";
-import type { QuestionDetail, SavedPost } from "../types/question";
+import {
+  closeQuestion,
+  getQuestionDetail,
+  replaceQuestionTags,
+  setAnswerHeart,
+  setAnswerStamp,
+  setQuestionInterest,
+} from "../lib/api";
+import type { MemberProfile, QuestionDetail, SavedPost } from "../types/question";
+import { useMe } from "./useMe";
 import { useRequestSignal } from "./useRequestSignal";
+
+function syncAuthorDisplayName(target: QuestionDetail | undefined, profile: MemberProfile | null) {
+  if (!target || !profile) return;
+  if (target.author.traqId === profile.traqId) {
+    target.author.displayName = profile.displayName;
+  }
+  for (const answer of target.answers) {
+    if (answer.author.traqId === profile.traqId) {
+      answer.author.displayName = profile.displayName;
+    }
+  }
+}
 
 export function useQuestionDetail(questionId: () => number) {
   const question = ref<QuestionDetail>();
@@ -11,7 +31,50 @@ export function useQuestionDetail(questionId: () => number) {
   const closing = ref(false);
   const writesDisabled = computed(() => closing.value || isLoading.value || !!errorMessage.value);
   const closeError = ref("");
+  const actionError = ref("");
   const reloadRequest = ref({ afterSave: false });
+  const { me } = useMe();
+  let togglingInterest = false;
+  const pendingHeartIds = new Set<number>();
+  const pendingStampKeys = new Set<string>();
+  const reactionQueues = new Map<number, Promise<void>>();
+
+  function enqueueReaction(answerId: number, task: () => Promise<void>) {
+    const previous = reactionQueues.get(answerId) ?? Promise.resolve();
+    const current = previous.then(task, task);
+    reactionQueues.set(answerId, current);
+    return current.finally(() => {
+      if (reactionQueues.get(answerId) === current) {
+        reactionQueues.delete(answerId);
+      }
+    });
+  }
+
+  function runAnswerReaction(
+    id: number,
+    answerId: number,
+    request: () => Promise<QuestionDetail["answers"][number]["reactions"]>,
+    fallbackError: string,
+  ) {
+    actionError.value = "";
+    return enqueueReaction(answerId, async () => {
+      try {
+        const reactions = await request();
+        if (questionId() === id && question.value) {
+          const target = question.value.answers.find((item) => item.id === answerId);
+          if (target) target.reactions = reactions;
+        }
+      } catch (cause) {
+        if (questionId() === id) {
+          actionError.value = cause instanceof Error ? cause.message : fallbackError;
+        }
+      }
+    });
+  }
+
+  watch([() => me.value?.traqId, () => me.value?.displayName], () => {
+    syncAuthorDisplayName(question.value, me.value);
+  });
 
   function reload() {
     reloadRequest.value = { afterSave: false };
@@ -23,6 +86,7 @@ export function useQuestionDetail(questionId: () => number) {
       if (id !== previousId) {
         question.value = undefined;
         closeError.value = "";
+        actionError.value = "";
         closing.value = false;
       }
       const signal = useRequestSignal();
@@ -75,20 +139,92 @@ export function useQuestionDetail(questionId: () => number) {
 
   async function close() {
     const current = question.value;
-    if (!current?.permissions.canClose || writesDisabled.value) return;
+    if (!current?.permissions.canClose || writesDisabled.value) return false;
     const { id } = current;
     closing.value = true;
     closeError.value = "";
     try {
       const saved = await closeQuestion(id);
       onSaved(saved);
+      return true;
     } catch (cause) {
       if (questionId() === id) {
         closeError.value = cause instanceof Error ? cause.message : "質問を閉じられませんでした。";
       }
+      return false;
     } finally {
       if (questionId() === id) closing.value = false;
     }
+  }
+
+  async function toggleInterest() {
+    const current = question.value;
+    if (!current || togglingInterest || writesDisabled.value) return;
+    const { id } = current;
+    togglingInterest = true;
+    actionError.value = "";
+    try {
+      const updated = await setQuestionInterest(id, !current.interested);
+      if (questionId() === id && question.value) {
+        question.value.interested = updated.interested;
+        question.value.interestCount = updated.interestCount;
+      }
+    } catch (cause) {
+      if (questionId() === id) {
+        actionError.value =
+          cause instanceof Error ? cause.message : "「気になる」の更新に失敗しました。";
+      }
+    } finally {
+      togglingInterest = false;
+    }
+  }
+
+  function toggleHeart(answerId: number) {
+    const current = question.value;
+    if (!current?.permissions.isAuthor || pendingHeartIds.has(answerId) || writesDisabled.value) {
+      return Promise.resolve();
+    }
+    const answer = current.answers.find((item) => item.id === answerId);
+    if (!answer) return Promise.resolve();
+    const nextHearted = !answer.reactions.hearted;
+    pendingHeartIds.add(answerId);
+    return runAnswerReaction(
+      current.id,
+      answerId,
+      () => setAnswerHeart(answerId, nextHearted),
+      "ハートの更新に失敗しました。",
+    ).finally(() => {
+      pendingHeartIds.delete(answerId);
+    });
+  }
+
+  function toggleStamp(answerId: number, stampId: string) {
+    const current = question.value;
+    if (!current || writesDisabled.value) return Promise.resolve();
+    const answer = current.answers.find((item) => item.id === answerId);
+    if (!answer) return Promise.resolve();
+    const normalizedId = stampId.toLowerCase();
+    const key = `${answerId}:${normalizedId}`;
+    if (pendingStampKeys.has(key)) return Promise.resolve();
+    const nextStamped = !answer.reactions.stamps.some(
+      (s) => s.stampId === normalizedId && s.stamped,
+    );
+    pendingStampKeys.add(key);
+    return runAnswerReaction(
+      current.id,
+      answerId,
+      () => setAnswerStamp(answerId, normalizedId, nextStamped),
+      "スタンプの更新に失敗しました。",
+    ).finally(() => {
+      pendingStampKeys.delete(key);
+    });
+  }
+
+  async function saveTags(tags: string[]) {
+    const current = question.value;
+    if (!current || writesDisabled.value) return;
+    const saved = await replaceQuestionTags(current.id, tags);
+    onSaved(saved);
   }
 
   return {
@@ -101,5 +237,10 @@ export function useQuestionDetail(questionId: () => number) {
     close,
     closing,
     closeError,
+    actionError,
+    toggleInterest,
+    toggleHeart,
+    toggleStamp,
+    saveTags,
   };
 }

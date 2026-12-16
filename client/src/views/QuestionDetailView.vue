@@ -30,37 +30,71 @@
     <template v-if="question" :key="question.id">
       <QuestionPost
         :post="question"
-        :closing="closing"
-        :close-error="closeError"
-        @close="close"
-        @edit="closeError = ''"
         :disabled="writesDisabled"
+        :save-tags="saveTags"
+        :on-copy-link="copyPostLink"
         @saved="onSaved"
+        @toggle-interest="toggleInterest"
       />
+
       <section class="answers" aria-labelledby="answers-heading">
         <h2 id="answers-heading">回答 ({{ question.answers.length }})</h2>
-        <QuestionPost
-          v-for="answer in question.answers"
-          :key="answer.id"
-          :post="answer"
+
+        <div v-if="question.answers.length" class="answers-thread">
+          <QuestionPost
+            v-for="answer in question.answers"
+            :key="answer.id"
+            :post="answer"
+            :disabled="writesDisabled"
+            :question-author="question.author"
+            :is-question-author="question.permissions.isAuthor"
+            :on-copy-link="copyPostLink"
+            @saved="onSaved"
+            @toggle-heart="toggleHeart(answer.id)"
+            @toggle-stamp="toggleStamp(answer.id, $event)"
+          />
+        </div>
+
+        <div v-else class="empty">まだ回答はありません。</div>
+      </section>
+
+      <div class="answer-form">
+        <PostEditor
+          :question-id="question.id"
           :disabled="writesDisabled"
+          :can-close="question.permissions.canClose"
+          :closing="closing"
+          @close="closeDialogOpen = true"
           @saved="onSaved"
         />
-        <v-sheet v-if="!question.answers.length" border class="empty">
-          まだ回答はありません。
-        </v-sheet>
-      </section>
-      <v-sheet border class="answer-form">
-        <PostEditor :question-id="question.id" :disabled="writesDisabled" @saved="onSaved" />
-      </v-sheet>
+      </div>
+
+      <QuestionCloseDialog
+        v-model="closeDialogOpen"
+        :closing="closing"
+        :error="closeError"
+        @confirm="confirmClose"
+      />
     </template>
   </QuestionLayout>
+
+  <v-snackbar v-model="copyNotice" timeout="2200"> リンクをコピーしました。 </v-snackbar>
+  <v-snackbar
+    :model-value="!!actionError"
+    color="error"
+    timeout="4000"
+    @update:model-value="!$event && (actionError = '')"
+  >
+    {{ actionError }}
+  </v-snackbar>
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import PostEditor from "../components/PostEditor.vue";
+import QuestionCloseDialog from "../components/QuestionCloseDialog.vue";
 import QuestionLayout from "../components/QuestionLayout.vue";
 import QuestionPost from "../components/QuestionPost.vue";
 import { useQuestionDetail } from "../composables/useQuestionDetail";
@@ -68,6 +102,9 @@ import { useScrollRestoration } from "../composables/useScrollRestoration";
 import { questionCategoryLocation } from "../lib/questionRoutes";
 
 const route = useRoute();
+const closeDialogOpen = ref(false);
+const copyNotice = ref(false);
+
 const {
   question,
   isLoading,
@@ -78,8 +115,31 @@ const {
   close,
   closing,
   closeError,
+  actionError,
+  toggleInterest,
+  toggleHeart,
+  toggleStamp,
+  saveTags,
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);
+
+async function confirmClose() {
+  const ok = await close();
+  if (ok) closeDialogOpen.value = false;
+}
+
+async function copyPostLink(hash?: string): Promise<boolean> {
+  const url = new URL(route.path, window.location.origin);
+  if (hash) url.hash = hash;
+  try {
+    await navigator.clipboard.writeText(url.href);
+    copyNotice.value = true;
+    return true;
+  } catch {
+    actionError.value = "リンクのコピーに失敗しました。";
+    return false;
+  }
+}
 </script>
 
 <style scoped>
@@ -125,18 +185,26 @@ useScrollRestoration(isLoading);
 .answers {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 h2 {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.answers-thread {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
 }
 
 .answer-form,
 .empty {
-  padding: 20px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  padding: 22px 28px;
 }
 
 .empty {
@@ -146,7 +214,8 @@ h2 {
 }
 
 @media (max-width: 599.98px) {
-  .answer-form {
+  .answer-form,
+  .empty {
     padding: 16px;
   }
 }

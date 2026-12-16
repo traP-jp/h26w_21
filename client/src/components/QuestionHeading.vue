@@ -1,20 +1,55 @@
 <template>
   <div v-if="question.status !== 'open'" class="closed-notice" role="status">
-    <span class="closed-notice-accent" aria-hidden="true" />
+    <v-icon :icon="mdiCheckCircleOutline" size="18" color="muted" aria-hidden="true" />
     <p class="closed-notice-text">
       <strong>この質問は閉じられています</strong>
-      <span>引き続き回答の投稿や、ご自身の投稿の編集ができます</span>
+      <span>引き続き回答の投稿や編集・リアクションができます</span>
     </p>
   </div>
-  <QuestionBadges :question="question" />
+
+  <div class="heading-top">
+    <QuestionBadges :question="question" />
+
+    <button
+      type="button"
+      class="interest-pill"
+      :class="{ 'is-active': question.interested }"
+      :disabled="disabled"
+      :aria-pressed="question.interested"
+      aria-label="気になる"
+      :aria-describedby="interestCountId"
+      @click="emit('toggle-interest')"
+    >
+      <v-icon
+        :icon="question.interested ? mdiStar : mdiStarOutline"
+        size="15"
+        :color="question.interested ? 'primary' : 'muted'"
+      />
+      <span>気になる</span>
+      <span :id="interestCountId" class="interest-count">
+        {{ question.interestCount }}
+        <span class="d-sr-only">件</span>
+      </span>
+    </button>
+  </div>
+
   <h1>{{ question.title }}</h1>
 </template>
 
 <script setup lang="ts">
+import { mdiCheckCircleOutline, mdiStar, mdiStarOutline } from "@mdi/js";
+import { useId } from "vue";
+
 import type { QuestionDetail } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
 
-defineProps<{ question: QuestionDetail }>();
+defineProps<{
+  question: QuestionDetail;
+  disabled?: boolean;
+}>();
+
+const emit = defineEmits<{ "toggle-interest": [] }>();
+const interestCountId = useId();
 </script>
 
 <style scoped>
@@ -22,18 +57,9 @@ defineProps<{ question: QuestionDetail }>();
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px 10px 12px;
-  border: 1px solid var(--border);
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
   background-color: var(--subtle);
-}
-
-.closed-notice-accent {
-  flex-shrink: 0;
-  width: 3px;
-  height: 20px;
-  border-radius: 2px;
-  background-color: var(--text-muted);
 }
 
 .closed-notice-text {
@@ -50,6 +76,48 @@ defineProps<{ question: QuestionDetail }>();
 .closed-notice-text strong {
   font-size: 13px;
   color: var(--text);
+}
+
+.heading-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.interest-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--subtle);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.interest-pill:hover:not(:disabled) {
+  background-color: var(--border);
+}
+
+.interest-pill.is-active {
+  background-color: var(--primary-soft);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.interest-count {
+  font-weight: 600;
 }
 
 h1 {
