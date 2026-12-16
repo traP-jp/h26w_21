@@ -1,59 +1,91 @@
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { getTags } from "../lib/api";
 import { validPostText } from "../lib/post";
 import { MAX_TAG_LENGTH, normalizeTag } from "../lib/question";
+import { useSuggestions, type SuggestionWatchOptions } from "./useSuggestions";
 
-const TAG_SUGGESTION_DEBOUNCE_MS = 200;
+export function useTagSuggestions(input: () => string, options?: SuggestionWatchOptions) {
+  return useSuggestions<string>(
+    input,
+    {
+      normalize: normalizeTag,
+      allowEmpty: true,
+      immediateFirstFetch: true,
+      validate: (query) => validPostText(query, MAX_TAG_LENGTH),
+      fetch: (query, signal) => getTags(query ? { query } : {}, signal),
+    },
+    options,
+  );
+}
 
-export function useTagSuggestions(
-  input: () => string,
-  options?: { paused?: () => boolean; enabled?: () => boolean; debounceMs?: number },
-) {
-  const tags = ref<string[]>([]);
-  let fetched = false;
+export function useTagInputSuggestions(input: () => string, options?: SuggestionWatchOptions) {
+  const catalog = ref<string[]>([]);
+  const existingTags = ref<ReadonlySet<string> | null>(null);
 
   watch(
-    [input, () => options?.paused?.() ?? false, () => options?.enabled?.() ?? true],
-    ([raw, paused, enabled], _previous, onCleanup) => {
-      if (paused || !enabled) return;
-      const query = normalizeTag(raw);
-      if (query && !validPostText(query, MAX_TAG_LENGTH)) {
-        tags.value = [];
-        return;
-      }
+    () => options?.enabled?.() ?? true,
+    (enabled, _previous, onCleanup) => {
+      if (!enabled) return;
 
-      let controller: AbortController | undefined;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const fetchTags = async () => {
-        controller = new AbortController();
-        const { signal } = controller;
+      const controller = new AbortController();
+      const { signal } = controller;
+
+      void (async () => {
         try {
-          const items = await getTags(query ? { query } : {}, signal);
-          if (!signal.aborted) tags.value = items;
+          const result = await getTags({}, signal);
+          if (!signal.aborted) {
+            catalog.value = result;
+            existingTags.value = new Set(result);
+          }
         } catch {
-          // 候補の取得に失敗しても手入力で検索・追加できる。
-          if (!signal.aborted) tags.value = [];
+          if (!signal.aborted) {
+            catalog.value = [];
+            existingTags.value = null;
+          }
         }
-      };
-
-      const delay = fetched ? (options?.debounceMs ?? TAG_SUGGESTION_DEBOUNCE_MS) : 0;
-      fetched = true;
-      if (delay <= 0) {
-        void fetchTags();
-      } else {
-        timer = setTimeout(() => {
-          void fetchTags();
-        }, delay);
-      }
+      })();
 
       onCleanup(() => {
-        if (timer !== undefined) clearTimeout(timer);
-        controller?.abort();
+        controller.abort();
       });
     },
     { immediate: true },
   );
 
-  return tags;
+  const filteredSuggestions = useSuggestions<string>(
+    input,
+    {
+      normalize: normalizeTag,
+      allowEmpty: false,
+      validate: (query) => validPostText(query, MAX_TAG_LENGTH),
+      fetch: async (query, signal) => {
+        const result = await getTags({ query }, signal);
+        if (!signal.aborted && existingTags.value !== null) {
+          const known = existingTags.value;
+          const missing = result.filter((tag) => !known.has(tag));
+          if (missing.length > 0) {
+            existingTags.value = new Set([...known, ...missing]);
+          }
+        }
+        return result;
+      },
+    },
+    options,
+  );
+
+  const suggestions = computed(() =>
+    normalizeTag(input()) ? filteredSuggestions.value : catalog.value,
+  );
+
+  function isNewTag(tag: string) {
+    if (!tag || existingTags.value === null) return false;
+    return !existingTags.value.has(tag) && !suggestions.value.includes(tag);
+  }
+
+  return {
+    suggestions,
+    existingTags,
+    isNewTag,
+  };
 }

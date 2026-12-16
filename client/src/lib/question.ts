@@ -74,6 +74,14 @@ const CATEGORIES = {
 
 export const QUESTION_CATEGORIES: readonly Category[] = Object.values(CATEGORIES);
 
+export const QUESTION_CATEGORY_OPTIONS: readonly {
+  value: Category | undefined;
+  label: string;
+}[] = [
+  { value: undefined, label: "すべて" },
+  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
+];
+
 export function isCategory(value: unknown): value is Category {
   return QUESTION_CATEGORIES.some((category) => category === value);
 }
@@ -90,6 +98,23 @@ export function updateTags(current: readonly string[], values: readonly string[]
 }
 
 export const MAX_SEARCH_LENGTH = 120;
+export const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+export function normalizeAuthor(input: string) {
+  return input.trim().replace(/^@+/, "");
+}
+
+export function isValidAuthor(value: unknown): value is string {
+  return typeof value === "string" && TRAQ_ID_PATTERN.test(value);
+}
+
+export function authorValidationError(author: string) {
+  if (!author) return "";
+  return isValidAuthor(author)
+    ? ""
+    : "traQ ID は半角英数字・ハイフン・アンダースコアの1〜32文字で入力してください。";
+}
+
 export const QUESTION_TABS = [
   { value: "timeline", label: "タイムライン" },
   { value: "unresolved", label: "未解決" },
