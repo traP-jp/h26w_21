@@ -2,7 +2,7 @@
   <PostDialog
     v-model="open"
     title="新しく質問する"
-    :busy="navigation === 'pending'"
+    :busy="navigating"
     :close-on-back="!direct"
     max-width="720"
   >
@@ -20,17 +20,11 @@
     </template>
 
     <template #default="{ requestClose }">
-      <div v-if="created" role="status">
-        質問を投稿しました。
-        <span v-if="navigation === 'pending'">詳細画面に移動しています。</span>
-        <template v-if="navigation === 'failed'">
-          詳細画面に移動できませんでした。
-          <a :href="router.resolve(created).href" @click.prevent="showQuestion"
-            >投稿した質問を見る</a
-          >
-        </template>
+      <div v-if="created && navigationFailed" role="status">
+        質問を投稿しました。詳細画面に移動できませんでした。
+        <a :href="router.resolve(created).href" @click.prevent="showQuestion">投稿した質問を見る</a>
       </div>
-      <QuestionCreateForm v-else @cancel="requestClose" @saved="onSaved" />
+      <QuestionCreateForm v-else :busy="navigating" @cancel="requestClose" @saved="onSaved" />
     </template>
   </PostDialog>
 </template>
@@ -62,32 +56,43 @@ const open = computed({
   },
 });
 const created = ref<RouteLocationRaw>();
-const navigation = ref<"pending" | "failed">();
+const navigating = ref(false);
+const navigationFailed = ref(false);
 
 watch(open, (value) => {
-  if (value) created.value = undefined;
+  if (value) {
+    created.value = undefined;
+    navigationFailed.value = false;
+  }
 });
 
 function onSaved({ id }: SavedQuestion) {
   // 再試行するのは詳細への遷移だけにして、投稿済みの質問を再送信させない。
-  created.value = { name: "question-detail", params: { id }, replace: direct.value };
+  created.value = {
+    name: "question-detail",
+    params: { id },
+    replace: direct.value,
+    state: { questionCreated: true },
+  };
   void showQuestion();
 }
 
 async function showQuestion() {
-  if (!created.value || navigation.value === "pending") return;
-  navigation.value = "pending";
+  if (!created.value || navigating.value) return;
+  navigating.value = true;
   try {
     const failure = await router.push(created.value);
     if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) {
-      navigation.value = "failed";
+      navigationFailed.value = true;
       return;
     }
   } catch {
-    navigation.value = "failed";
+    navigationFailed.value = true;
     return;
+  } finally {
+    navigating.value = false;
   }
-  navigation.value = undefined;
+  navigationFailed.value = false;
   activated.value = false;
 }
 </script>

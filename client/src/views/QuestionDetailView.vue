@@ -78,6 +78,7 @@
     </template>
   </QuestionLayout>
 
+  <v-snackbar v-model="createdNotice" timeout="3000"> 質問を投稿しました。 </v-snackbar>
   <v-snackbar v-model="copyNotice" timeout="2200"> リンクをコピーしました。 </v-snackbar>
   <v-snackbar
     :model-value="!!actionError"
@@ -90,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import PostEditor from "../components/PostEditor.vue";
@@ -103,7 +104,20 @@ import { questionCategoryLocation } from "../lib/questionRoutes";
 
 const route = useRoute();
 const closeDialogOpen = ref(false);
+const createdNotice = ref(false);
 const copyNotice = ref(false);
+
+watch(
+  () => route.params.id,
+  () => {
+    const state = window.history.state as Record<string, unknown> | null;
+    if (!state?.questionCreated) return;
+    createdNotice.value = true;
+    const { questionCreated: _consumed, ...rest } = state;
+    window.history.replaceState(rest, "");
+  },
+  { immediate: true },
+);
 
 const {
   question,

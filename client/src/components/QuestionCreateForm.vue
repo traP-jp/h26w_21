@@ -2,6 +2,7 @@
   <PostForm
     v-model="body"
     v-bind="formProps"
+    :saving="locked"
     mode="create-question"
     placeholder="本文を入力"
     @cancel="emit('cancel')"
@@ -11,7 +12,7 @@
       v-model="draft"
       v-model:tag-input-error="tagInputError"
       creating
-      :disabled="saving"
+      :disabled="locked"
       :title-error="titleError"
       :tags-error="tagsError"
     />
@@ -29,6 +30,7 @@ import type { QuestionDraft, SavedQuestion } from "../types/question";
 import PostForm from "./PostForm.vue";
 import QuestionFields from "./QuestionFields.vue";
 
+const props = defineProps<{ busy?: boolean }>();
 const draft = ref<QuestionDraft>({ title: "", tags: [] });
 const tagInputError = ref("");
 const emit = defineEmits<{
@@ -39,12 +41,14 @@ const titleError = computed(() => draft.value.title && questionTitleError(draft.
 const tagsError = computed(() => questionTagsError(draft.value.tags));
 const { body, saving, formProps, save } = usePostEditor(
   () =>
+    !props.busy &&
     !!draft.value.title &&
     !titleError.value &&
     !tagsError.value &&
     !tagInputError.value &&
     !!draft.value.category,
 );
+const locked = computed(() => saving.value || !!props.busy);
 
 const dialogDirty = inject(postDirtyKey, undefined);
 const isDirty = computed(
