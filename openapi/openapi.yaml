@@ -686,9 +686,9 @@ components:
     SearchText:
       type: string
       minLength: 1
-      maxLength: 120
+      maxLength: 500
       pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
-      description: 前後の空白を含めて 120 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。
+      description: 前後の空白を含めて 500 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。
     PageNumber:
       type: integer
       format: int32

@@ -18,7 +18,7 @@ const (
 	questionSortUpdated  questionSort = "updated"
 	questionSortInterest questionSort = "interest"
 	questionSortAnswers  questionSort = "answers"
-	maxFullTextLength                 = 120
+	maxFullTextLength                 = 500
 )
 
 func validQuestionCategory(category string) bool {
