@@ -17,6 +17,12 @@ const router = createRouter({
       component: HomeView,
     },
     {
+      path: "/profile",
+      name: "profile",
+      component: PlaceholderView,
+      meta: { title: "プロフィール" },
+    },
+    {
       path: "/ranking",
       name: "ranking",
       component: PlaceholderView,
