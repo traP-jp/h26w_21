@@ -13,7 +13,7 @@ import (
 
 const (
 	// DefaultVectorSearchMinScore はベクトル検索でヒット扱いとする類似度の下限既定値（緩め）。
-	DefaultVectorSearchMinScore = 0.2
+	DefaultVectorSearchMinScore = 0.4
 
 	defaultVectorRequestInterval = 250 * time.Millisecond
 	defaultVectorPollInterval    = 30 * time.Second

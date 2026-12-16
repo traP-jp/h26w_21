@@ -402,7 +402,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | `EMBEDDING_PROVIDER` | `fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`http` または省略時は `EMBEDDING_API_BASE_URL` の設定に従う。 |
 | `EMBEDDING_API_BASE_URL` | 外部のテキスト埋め込み API を使う場合のベース URL |
 | `EMBEDDING_API_KEY` | 外部のテキスト埋め込み API の認証キー |
-| `VECTOR_SEARCH_MIN_SCORE` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定し、省略時は `0.2` になる。 |
+| `VECTOR_SEARCH_MIN_SCORE` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定し、省略時は `0.4` になる。 |
 
 Vite の開発用プロキシは `/api` をバックエンドに転送し、次の環境変数で動作を変更できます。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
 
