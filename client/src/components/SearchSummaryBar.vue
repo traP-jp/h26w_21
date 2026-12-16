@@ -1,0 +1,179 @@
+<template>
+  <div class="summary-bar">
+    <div class="summary-left">
+      <span class="result-count">検索結果 {{ total.toLocaleString("ja-JP") }}件</span>
+      <span class="summary-divider" aria-hidden="true" />
+
+      <div class="chip-list">
+        <span v-for="chip in chips" :key="chip.key" class="filter-chip">
+          <v-icon v-if="chip.icon" :icon="chip.icon" size="13" color="primary" />
+          <span v-if="chip.label" class="chip-key">{{ chip.label }}</span>
+          <span class="chip-value">{{ chip.value }}</span>
+          <button
+            type="button"
+            class="chip-remove"
+            :aria-label="chip.removeLabel"
+            @click="emit('remove', chip.key)"
+          >
+            <v-icon :icon="mdiClose" size="13" />
+          </button>
+        </span>
+      </div>
+    </div>
+
+    <v-btn variant="text" size="small" class="clear-all-btn" @click="emit('clear-all')">
+      条件をすべてクリア
+    </v-btn>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { mdiClose, mdiMagnify } from "@mdi/js";
+import { computed } from "vue";
+
+import type { Category } from "../types/question";
+
+type FilterKey = "fullText" | "category" | "tag" | "author";
+
+const props = defineProps<{
+  total: number;
+  fullText?: string;
+  category?: Category;
+  tag?: string;
+  author?: string;
+}>();
+
+const emit = defineEmits<{
+  remove: [key: FilterKey];
+  "clear-all": [];
+}>();
+
+const chips = computed(() => {
+  const list: {
+    key: FilterKey;
+    icon?: string;
+    label?: string;
+    value: string;
+    removeLabel: string;
+  }[] = [];
+
+  if (props.fullText) {
+    list.push({
+      key: "fullText",
+      icon: mdiMagnify,
+      value: props.fullText,
+      removeLabel: "検索語を解除",
+    });
+  }
+  if (props.category) {
+    list.push({
+      key: "category",
+      label: "カテゴリ:",
+      value: props.category,
+      removeLabel: "カテゴリ絞り込みを解除",
+    });
+  }
+  if (props.tag) {
+    list.push({
+      key: "tag",
+      label: "タグ:",
+      value: `#${props.tag}`,
+      removeLabel: "タグ絞り込みを解除",
+    });
+  }
+  if (props.author) {
+    list.push({
+      key: "author",
+      label: "質問者:",
+      value: `@${props.author}`,
+      removeLabel: "質問者絞り込みを解除",
+    });
+  }
+  return list;
+});
+</script>
+
+<style scoped>
+.summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-block: 4px;
+}
+
+.summary-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.result-count {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.summary-divider {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border);
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 6px 3px 8px;
+  border-radius: 9999px;
+  background-color: var(--primary-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chip-key {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.chip-value {
+  font-weight: 700;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  background-color: rgba(0, 91, 172, 0.12);
+}
+
+.clear-all-btn {
+  padding-inline: 8px;
+  color: var(--text-secondary);
+}
+</style>

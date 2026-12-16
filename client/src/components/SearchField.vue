@@ -1,106 +1,278 @@
 <template>
-  <form role="search" @submit.prevent="search">
-    <v-text-field
-      v-model="input"
-      :list="tagSearch ? listId : undefined"
-      type="search"
-      :label="tagSearch ? 'タグで検索（完全一致）' : '質問・回答を全文検索'"
-      :error="!!errorMessage"
-      :aria-describedby="errorMessage ? errorId : undefined"
-      hide-details
-      single-line
-      :prepend-inner-icon="mdiMagnify"
-      @compositionstart="composing = true"
-      @compositionend="composing = false"
-      @blur="composing = false"
-    />
-    <v-tooltip
-      :model-value="!!errorMessage"
-      activator="parent"
-      location="bottom start"
-      :open-on-hover="false"
-      :open-on-focus="false"
-      :open-on-click="false"
-      content-class="bg-error text-white"
-    >
-      <span aria-hidden="true">{{ errorMessage }}</span>
-    </v-tooltip>
-    <p v-if="errorMessage" :id="errorId" role="alert" class="d-sr-only">
-      {{ errorMessage }}
+  <div class="search-wrapper">
+    <form role="search" class="search-form" @submit.prevent="submitFullText">
+      <div class="search-box" :class="{ 'is-focused': focused, 'is-error': !!fullTextError }">
+        <v-icon :icon="mdiMagnify" size="18" :color="focused ? 'primary' : 'muted'" />
+
+        <input
+          v-model="input"
+          type="search"
+          class="search-input"
+          placeholder="質問を検索"
+          aria-label="質問を検索"
+          :aria-invalid="!!fullTextError"
+          :aria-describedby="fullTextError ? errorId : undefined"
+          @focus="focused = true"
+          @blur="
+            focused = false;
+            composing = false;
+          "
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
+        />
+
+        <v-btn
+          v-if="input"
+          icon
+          variant="text"
+          size="24"
+          rounded="sm"
+          aria-label="検索語をクリア"
+          class="clear-btn"
+          @click="clearFullText"
+        >
+          <v-icon :icon="mdiClose" size="16" />
+        </v-btn>
+
+        <span class="box-divider" aria-hidden="true" />
+
+        <v-menu
+          v-model="filterMenuOpen"
+          :close-on-content-click="false"
+          location="bottom end"
+          :offset="8"
+        >
+          <template #activator="{ props: menuProps }">
+            <v-badge
+              :model-value="activeFilterCount > 0"
+              :content="activeFilterCount"
+              color="primary"
+              bordered
+              class="filter-badge"
+            >
+              <button
+                v-bind="menuProps"
+                type="button"
+                class="filter-btn"
+                :class="{ 'is-active': activeFilterCount > 0 || filterMenuOpen }"
+                aria-label="絞り込み条件を開く"
+              >
+                <v-icon
+                  :icon="mdiTune"
+                  size="16"
+                  :color="activeFilterCount > 0 ? 'primary' : 'secondary'"
+                />
+                <span>絞り込み</span>
+              </button>
+            </v-badge>
+          </template>
+
+          <SearchFilterPanel
+            :open="filterMenuOpen"
+            :category="appliedCategory"
+            :tag="appliedTag"
+            :author="appliedAuthor"
+            @close="filterMenuOpen = false"
+            @apply="applyFilters"
+          />
+        </v-menu>
+      </div>
+    </form>
+
+    <p v-if="fullTextError" :id="errorId" role="alert" class="search-error">
+      {{ fullTextError }}
     </p>
-    <datalist v-if="tagSearch" :id="listId">
-      <option v-for="tag in tags" :key="tag" :value="tag" />
-    </datalist>
-  </form>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { mdiMagnify } from "@mdi/js";
+import { mdiClose, mdiMagnify, mdiTune } from "@mdi/js";
 import { computed, ref, useId, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { useTagSuggestions } from "../composables/useTagSuggestions";
 import { hasPostText, postTextLength } from "../lib/post";
-import { MAX_SEARCH_LENGTH, normalizeTag, tagValidationError } from "../lib/question";
-import { questionTagLocation } from "../lib/questionRoutes";
+import { MAX_SEARCH_LENGTH } from "../lib/question";
+import { parseQuestionSearchQuery } from "../lib/questionRoutes";
+import type { Category } from "../types/question";
+import SearchFilterPanel from "./SearchFilterPanel.vue";
 
-const props = defineProps<{ tagSearch?: boolean }>();
 const route = useRoute();
 const router = useRouter();
-const listId = useId();
+
 const errorId = useId();
-const applied = computed(() => {
-  const value = props.tagSearch ? route.query.tag : route.query.fullText;
-  return route.name === "home" && typeof value === "string" ? value : "";
-});
-const input = ref(applied.value);
+
+const appliedQuery = computed(() =>
+  route.name === "home" ? parseQuestionSearchQuery(route.query) : {},
+);
+const appliedFullText = computed(() => appliedQuery.value.fullText ?? "");
+const appliedCategory = computed(() => appliedQuery.value.category);
+const appliedTag = computed(() => appliedQuery.value.tag ?? "");
+const appliedAuthor = computed(() => appliedQuery.value.author ?? "");
+
+const activeFilterCount = computed(
+  () =>
+    (appliedCategory.value ? 1 : 0) + (appliedTag.value ? 1 : 0) + (appliedAuthor.value ? 1 : 0),
+);
+
+const input = ref(appliedFullText.value);
+const focused = ref(false);
 const composing = ref(false);
-const normalized = computed(() => {
-  if (props.tagSearch) return normalizeTag(input.value);
+const filterMenuOpen = ref(false);
+
+const normalizedFullText = computed(() => {
   const trimmed = input.value.trim();
   return hasPostText(trimmed) ? trimmed : "";
 });
-const errorMessage = computed(() => {
-  const value = normalized.value;
+const fullTextError = computed(() => {
+  const value = normalizedFullText.value;
   if (!value) return "";
-  if (props.tagSearch) return tagValidationError(value);
   return postTextLength(value) > MAX_SEARCH_LENGTH
-    ? `検索キーワードは${MAX_SEARCH_LENGTH}文字以内で入力してください。`
+    ? `${MAX_SEARCH_LENGTH}文字以内で入力してください。`
     : "";
 });
-const tags = useTagSuggestions(() => input.value, {
-  paused: () => composing.value,
-  enabled: () => !!props.tagSearch,
+
+watch(appliedFullText, (value) => {
+  input.value = value;
 });
 
-function search() {
-  if (composing.value || errorMessage.value) return;
-  const value = normalized.value;
-  const query = route.name === "home" ? route.query : {};
-  const location = props.tagSearch
-    ? questionTagLocation(value, query)
-    : { name: "home", query: { ...query, fullText: value || undefined } };
+function navigateHome(nextQuery: Record<string, string | undefined>) {
+  const baseQuery = route.name === "home" ? { ...route.query } : {};
+  const location = { name: "home", query: { ...baseQuery, ...nextQuery } };
   if (route.name !== "home") {
     void router.push(location);
-  } else if (value !== applied.value) {
+  } else {
     void router.replace(location);
   }
 }
 
-watch(applied, (value) => {
-  input.value = value;
-});
-watch(
-  () => route.fullPath,
-  () => {
-    if (errorMessage.value && input.value !== applied.value) {
-      input.value = applied.value;
-    }
-  },
-);
-watch([input, composing], (_, __, onCleanup) => {
-  if (route.name !== "home" || composing.value || errorMessage.value) return;
-  const timer = setTimeout(search, 300);
-  onCleanup(() => clearTimeout(timer));
-});
+function submitFullText() {
+  if (composing.value || fullTextError.value) return;
+  const value = normalizedFullText.value;
+  if (route.name === "home" && value === appliedFullText.value) return;
+  navigateHome({ fullText: value || undefined });
+}
+
+function clearFullText() {
+  input.value = "";
+  if (route.name === "home" && appliedFullText.value) {
+    navigateHome({ fullText: undefined });
+  }
+}
+
+function applyFilters(filters: { category?: Category; tag?: string; author?: string }) {
+  filterMenuOpen.value = false;
+  navigateHome(filters);
+}
 </script>
+
+<style scoped>
+.search-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.search-form {
+  width: 100%;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  transition: border-color 0.15s ease;
+}
+
+.search-box.is-focused {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 0.5px var(--primary);
+}
+
+.search-box.is-error {
+  border-color: rgb(var(--v-theme-error));
+}
+
+.search-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text);
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* ブラウザ標準の type="search" クリアボタンは自前ボタンに統一するため隠す */
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear-btn {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.box-divider {
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  background-color: var(--border);
+}
+
+.filter-badge {
+  flex-shrink: 0;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 89px;
+  height: 28px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.filter-btn:hover {
+  background-color: var(--subtle);
+}
+
+.filter-btn.is-active {
+  background-color: var(--primary-soft);
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+.search-error {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(var(--v-theme-error));
+}
+</style>

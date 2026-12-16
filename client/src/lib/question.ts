@@ -11,10 +11,10 @@ export const QUESTION_STATUS_LABELS = {
 } satisfies Record<QuestionSummary["status"], string>;
 
 export const QUESTION_SORTS = [
-  { value: "updated", label: "更新順" },
-  { value: "answers", label: "回答数順" },
+  { value: "updated", label: "最終更新順" },
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
+  { value: "answers", label: "回答数順" },
 ] satisfies { value: QuestionSort; label: string }[];
 
 const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;
@@ -116,16 +116,9 @@ export function authorValidationError(author: string) {
 }
 
 export const QUESTION_TABS = [
-  { value: "timeline", label: "タイムライン" },
-  { value: "unresolved", label: "未解決" },
+  { value: "all", label: "すべて" },
+  { value: "open", label: "受付中" },
+  { value: "unanswered", label: "未回答" },
+  { value: "closed", label: "クローズ済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
-
-export const QUESTION_STATUS_FILTERS = [
-  { value: "all", label: "すべてのステータス" },
-  { value: "open", label: QUESTION_STATUS_LABELS.open },
-  { value: "closed", label: QUESTION_STATUS_LABELS.closed },
-  { value: "unanswered", label: "未回答" },
-  { value: "answered", label: "回答あり" },
-] as const;
-export type QuestionStatusFilter = (typeof QUESTION_STATUS_FILTERS)[number]["value"];

@@ -74,10 +74,6 @@ export async function getQuestions(query: QuestionsQuery, signal: AbortSignal) {
   return unwrap(await api.GET("/api/questions", { params: { query }, signal }));
 }
 
-export async function getUnansweredCount(signal: AbortSignal) {
-  return (await getQuestions({ pageSize: 1 }, signal)).unansweredCount;
-}
-
 export async function setQuestionInterest(questionId: number, interested: boolean) {
   const params = { path: { questionId } };
   return unwrap(

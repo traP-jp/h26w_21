@@ -9,7 +9,6 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   const page = ref(1);
   const questions = ref<QuestionSummary[]>([]);
   const totalQuestions = ref(0);
-  const unansweredCount = ref<number | null>(null);
   const isLoading = ref(false);
   const errorMessage = ref("");
   const showInterestError = ref(false);
@@ -57,7 +56,6 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
           return update ? { ...question, ...update } : question;
         });
         totalQuestions.value = result.total;
-        unansweredCount.value = result.unansweredCount;
       } catch (cause) {
         if (!signal.aborted) {
           errorMessage.value =
@@ -97,7 +95,6 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
     page,
     questions,
     totalQuestions,
-    unansweredCount,
     isLoading,
     errorMessage,
     showInterestError,

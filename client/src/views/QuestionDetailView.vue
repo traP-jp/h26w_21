@@ -1,5 +1,5 @@
 <template>
-  <QuestionLayout detail :unanswered-count="unansweredCount">
+  <QuestionLayout detail>
     <nav class="breadcrumbs" aria-label="パンくず">
       <RouterLink to="/">ホーム</RouterLink>
       <template v-if="question">
@@ -70,7 +70,6 @@ import { questionCategoryLocation } from "../lib/questionRoutes";
 const route = useRoute();
 const {
   question,
-  unansweredCount,
   isLoading,
   errorMessage,
   writesDisabled,

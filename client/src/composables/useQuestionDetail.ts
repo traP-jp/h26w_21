@@ -1,6 +1,6 @@
 import { computed, ref, watch } from "vue";
 
-import { closeQuestion, getQuestionDetail, getUnansweredCount } from "../lib/api";
+import { closeQuestion, getQuestionDetail } from "../lib/api";
 import type { QuestionDetail, SavedPost } from "../types/question";
 import { useRequestSignal } from "./useRequestSignal";
 
@@ -45,23 +45,6 @@ export function useQuestionDetail(questionId: () => number) {
     { immediate: true },
   );
 
-  // 件数の取得は、詳細の読み込みが失敗しても独立して完了させる。
-  const unansweredCount = ref<number | null>(null);
-  const countReloadKey = ref(0);
-  watch(
-    [questionId, countReloadKey],
-    async () => {
-      const signal = useRequestSignal();
-      try {
-        const count = await getUnansweredCount(signal);
-        if (!signal.aborted) unansweredCount.value = count;
-      } catch {
-        if (!signal.aborted) unansweredCount.value = null;
-      }
-    },
-    { immediate: true },
-  );
-
   function onSaved(saved: SavedPost) {
     const current = question.value;
     const id = "questionId" in saved ? saved.questionId : saved.id;
@@ -79,11 +62,9 @@ export function useQuestionDetail(questionId: () => number) {
           permissions: { isAuthor: true },
         });
         current.answerCount = current.answers.length;
-        if (current.status === "open" && current.answerCount === 1) countReloadKey.value++;
         needsReload = true;
       }
     } else {
-      if (current.status !== saved.status && current.answerCount === 0) countReloadKey.value++;
       Object.assign(current, saved);
       if (saved.status === "closed" && !("permissions" in saved)) {
         current.permissions = { ...current.permissions, canClose: false };
@@ -112,7 +93,6 @@ export function useQuestionDetail(questionId: () => number) {
 
   return {
     question,
-    unansweredCount,
     isLoading,
     errorMessage,
     writesDisabled,

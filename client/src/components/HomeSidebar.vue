@@ -8,25 +8,16 @@
             nav
             :prepend-gap="10"
             :active="item.active"
+            :disabled="item.disabled"
             :aria-current="item.active ? 'page' : undefined"
             color="primary"
             class="nav-item"
+            @click="emit('navigate')"
           >
             <template #prepend>
               <v-icon :icon="item.icon" size="18" />
             </template>
             <v-list-item-title class="nav-title">{{ item.label }}</v-list-item-title>
-            <template v-if="item.badge !== undefined" #append>
-              <v-chip
-                size="x-small"
-                border
-                :color="item.active ? 'primary' : 'subtle'"
-                variant="flat"
-                class="count-chip"
-              >
-                {{ item.badge }}
-              </v-chip>
-            </template>
           </v-list-item>
         </li>
       </ul>
@@ -44,13 +35,14 @@
         class="categories pa-0"
       >
         <v-list-item
-          v-for="item in categoryItems"
+          v-for="item in QUESTION_CATEGORY_OPTIONS"
           :key="item.value ?? 'all'"
-          :active="route.name === 'home' && category === item.value"
-          :aria-current="route.name === 'home' && category === item.value ? 'true' : undefined"
+          :active="isCategoryActive(item.value)"
+          :aria-current="isCategoryActive(item.value) ? 'true' : undefined"
           class="category-item"
           :to="questionCategoryLocation(item.value, homeQuery)"
           :replace="route.name === 'home'"
+          @click="emit('navigate')"
         >
           <template #prepend>
             <span class="category-dot" aria-hidden="true" />
@@ -63,66 +55,75 @@
 </template>
 
 <script setup lang="ts">
-import { mdiHelpCircleOutline, mdiHomeOutline, mdiTrophyOutline } from "@mdi/js";
-import { computed } from "vue";
+import { mdiAccountOutline, mdiHomeOutline } from "@mdi/js";
+import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
-import { QUESTION_CATEGORIES } from "../lib/question";
-import { questionCategoryLocation } from "../lib/questionRoutes";
+import { useMe } from "../composables/useMe";
+import { QUESTION_CATEGORY_OPTIONS } from "../lib/question";
+import {
+  parseQuestionSearchQuery,
+  questionAuthorLocation,
+  questionCategoryLocation,
+} from "../lib/questionRoutes";
 import type { Category } from "../types/question";
 
 const props = defineProps<{
   category?: Category;
   tag?: string;
-  unansweredCount: number | null;
+  author?: string;
 }>();
 
-const categoryItems = [
-  { value: undefined, label: "すべて" },
-  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
-];
+const emit = defineEmits<{ navigate: [] }>();
+
+const { me, loadMe } = useMe();
+onMounted(() => {
+  void loadMe();
+});
 
 const route = useRoute();
 const homeQuery = computed(() => (route.name === "home" ? route.query : undefined));
 
-const unansweredActive = computed(
+const mineActive = computed(
   () =>
     route.name === "home" &&
-    route.query.tab === "unresolved" &&
-    route.query.status === "unanswered" &&
-    !props.tag &&
+    !!me.value &&
+    props.author === me.value.traqId &&
     !props.category &&
-    !route.query.fullText,
+    !props.tag &&
+    !parseQuestionSearchQuery(route.query).fullText,
 );
+
 const navItems = computed(() => [
   {
     key: "home",
     to: { name: "home" },
     icon: mdiHomeOutline,
     label: "ホーム",
-    active: route.name === "home" && !unansweredActive.value && !props.tag && !props.category,
+    disabled: false,
+    active:
+      route.name === "home" && !mineActive.value && !props.category && !props.tag && !props.author,
   },
   {
-    key: "unanswered",
-    to: { name: "home", query: { tab: "unresolved", status: "unanswered" } },
-    icon: mdiHelpCircleOutline,
-    label: "未回答の質問（全体）",
-    active: unansweredActive.value,
-    badge: props.unansweredCount ?? undefined,
-  },
-  {
-    key: "ranking",
-    to: { name: "ranking" },
-    icon: mdiTrophyOutline,
-    label: "ランキング / マスター",
-    active: false,
+    key: "mine",
+    to: me.value ? questionAuthorLocation(me.value.traqId) : { name: "home" },
+    icon: mdiAccountOutline,
+    label: "自分の質問",
+    disabled: !me.value,
+    active: mineActive.value,
   },
 ]);
+
+function isCategoryActive(value: Category | undefined) {
+  if (route.name !== "home") return false;
+  if (value === undefined) return props.category === undefined && !mineActive.value;
+  return props.category === value;
+}
 </script>
 
 <style scoped>
 .sidebar {
-  padding: 20px 16px;
+  padding: 16px 12px;
 }
 
 .nav-list {
@@ -148,27 +149,23 @@ const navItems = computed(() => [
   font-weight: 700;
 }
 
-.count-chip {
-  min-width: 24px;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.nav-item.v-list-item--active .count-chip {
-  border-color: transparent;
+.nav-title {
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .section-title {
   margin: 0 0 6px;
   padding: 0 10px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
 .category-item {
+  min-height: 32px;
   padding-inline: 10px;
+  border-radius: var(--radius-sm);
 }
 
 .category-dot {
@@ -184,29 +181,20 @@ const navItems = computed(() => [
   color: var(--text-secondary);
 }
 
+.category-item.v-list-item--active {
+  background-color: var(--primary-soft);
+}
+
+.category-item.v-list-item--active :deep(.v-list-item__overlay) {
+  opacity: 0;
+}
+
 .category-item.v-list-item--active .category-label {
   font-weight: 700;
-  color: var(--text);
+  color: var(--primary);
 }
 
 .category-item.v-list-item--active .category-dot {
   background-color: var(--primary);
-}
-
-@media (max-width: 959.98px) {
-  .sidebar {
-    padding: 0;
-  }
-
-  .categories {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .category-item {
-    max-width: 100%;
-    border-radius: var(--radius-sm);
-  }
 }
 </style>
