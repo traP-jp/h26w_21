@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"slices"
@@ -98,12 +99,23 @@ func NewStampStore(fetcher StampFetcher, cfg StampStoreConfig) *StampStore {
 	}
 }
 
+func (s *StampStore) hasUsableCacheLocked() bool {
+	if !s.loaded {
+		return false
+	}
+	now := s.now()
+	if now.Sub(s.fetchedAt) < s.ttl {
+		return true
+	}
+	// TTL 超過後に直近の更新試行が失敗した直後は、クールダウン中は stale キャッシュを返す。
+	return !s.lastAttemptAt.IsZero() && now.Sub(s.lastAttemptAt) < s.missCooldown
+}
+
 func (s *StampStore) ensureFresh(ctx context.Context) error {
 	s.mu.RLock()
-	loaded := s.loaded
-	fresh := loaded && s.now().Sub(s.fetchedAt) < s.ttl
+	usable := s.hasUsableCacheLocked()
 	s.mu.RUnlock()
-	if fresh {
+	if usable {
 		return nil
 	}
 
@@ -111,10 +123,9 @@ func (s *StampStore) ensureFresh(ctx context.Context) error {
 	defer s.refreshMu.Unlock()
 
 	s.mu.RLock()
-	loaded = s.loaded
-	fresh = loaded && s.now().Sub(s.fetchedAt) < s.ttl
+	usable = s.hasUsableCacheLocked()
 	s.mu.RUnlock()
-	if fresh {
+	if usable {
 		return nil
 	}
 
@@ -144,7 +155,11 @@ func (s *StampStore) refreshOnMiss(ctx context.Context) {
 
 func (s *StampStore) refreshLocked(ctx context.Context) error {
 	attemptAt := s.now()
-	raw, err := s.fetcher.FetchStamps(ctx)
+	// 1 リクエストの切断で共有キャッシュ更新や後続リクエストが道連れにならないよう、
+	// キャンセルを切り離しつつ明示的なタイムアウトを付ける。
+	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultStampHTTPTimeout)
+	defer cancel()
+	raw, err := s.fetcher.FetchStamps(fetchCtx)
 
 	s.mu.Lock()
 	s.lastAttemptAt = attemptAt
@@ -190,13 +205,13 @@ func (s *StampStore) refreshLocked(ctx context.Context) error {
 	return nil
 }
 
-// List はキャッシュ済みの全スタンプ一覧（name 昇順）を返す。
+// List はキャッシュ済みの全スタンプ一覧（name 昇順）のコピーを返す。
 func (s *StampStore) List(ctx context.Context) ([]Stamp, error) {
 	if err := s.ensureFresh(ctx); err != nil {
 		return nil, err
 	}
 	s.mu.RLock()
-	stamps := s.stamps
+	stamps := slices.Clone(s.stamps)
 	s.mu.RUnlock()
 	return stamps, nil
 }
@@ -247,8 +262,8 @@ func NewHTTPTraQStampFetcher(baseURL, token string, client *http.Client) *HTTPTr
 		client = &http.Client{Timeout: defaultStampHTTPTimeout}
 	}
 	return &HTTPTraQStampFetcher{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		token:   token,
+		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		token:   strings.TrimSpace(token),
 		client:  client,
 	}
 }
@@ -316,15 +331,24 @@ func (f *HTTPTraQStampFetcher) FetchStampImage(ctx context.Context, stampID stri
 	if err != nil {
 		return StampImage{}, err
 	}
+	if len(body) == 0 {
+		return StampImage{}, fmt.Errorf("traQ stamp image %s returned empty body", stampID)
+	}
 	if len(body) > maxStampImageBytes {
 		return StampImage{}, fmt.Errorf("traQ stamp image %s exceeds %d bytes", stampID, maxStampImageBytes)
 	}
-	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
-	if contentType == "" {
-		contentType = http.DetectContentType(body)
+	rawContentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	if rawContentType == "" {
+		rawContentType = http.DetectContentType(body)
+	}
+	mediaType, _, err := mime.ParseMediaType(rawContentType)
+	// traQ の Unicode スタンプは image/svg+xml で返るため image/* を許可し、
+	// GetStampImage 側の CSP (default-src 'none'; sandbox) と nosniff でスクリプト実行を防ぐ。
+	if err != nil || !strings.HasPrefix(mediaType, "image/") {
+		return StampImage{}, fmt.Errorf("traQ stamp image %s returned disallowed Content-Type %q", stampID, rawContentType)
 	}
 	return StampImage{
-		ContentType: contentType,
+		ContentType: mediaType,
 		Body:        body,
 	}, nil
 }
@@ -487,5 +511,6 @@ func (h *Handler) GetStampImage(c echo.Context) error {
 	}
 	c.Response().Header().Set(echo.HeaderCacheControl, stampImageCacheControl)
 	c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+	c.Response().Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	return c.Blob(http.StatusOK, img.ContentType, img.Body)
 }

@@ -252,7 +252,8 @@ func TestTraQStampFetcherAndCacheBehavior(t *testing.T) {
 		t.Fatalf("exists after cooldown = (%v, %v), calls = %d", exists, err, calls.Load())
 	}
 
-	// 4. TTL 経過後に traQ API が 500 になっても、取得済みキャッシュ（stale）を返して継続する
+	// 4. TTL 経過後に traQ API が 500 になっても、取得済みキャッシュ（stale）を返して継続し、
+	//    クールダウン中は後続リクエストで再フェッチを繰り返さない
 	mu.Lock()
 	statusCode = http.StatusInternalServerError
 	mu.Unlock()
@@ -261,11 +262,76 @@ func TestTraQStampFetcherAndCacheBehavior(t *testing.T) {
 	if len(stale.Items) != 2 || calls.Load() != 3 {
 		t.Fatalf("stale fallback = %+v, calls = %d", stale.Items, calls.Load())
 	}
+	clock.Advance(10 * time.Second)
+	staleAgain := decodeResponse[handler.StampList](t, apiRequest(t, e, http.MethodGet, "/api/stamps", alice, "", http.StatusOK))
+	if len(staleAgain.Items) != 2 || calls.Load() != 3 {
+		t.Fatalf("stale during cooldown should not refetch: items = %+v, calls = %d", staleAgain.Items, calls.Load())
+	}
+	// クールダウン経過後は再びリフレッシュを試みる
+	clock.Advance(25 * time.Second)
+	staleAfterCooldown := decodeResponse[handler.StampList](t, apiRequest(t, e, http.MethodGet, "/api/stamps", alice, "", http.StatusOK))
+	if len(staleAfterCooldown.Items) != 2 || calls.Load() != 4 {
+		t.Fatalf("stale after cooldown should retry once: items = %+v, calls = %d", staleAfterCooldown.Items, calls.Load())
+	}
 
 	// 5. キャッシュが一度も取得できていない状態で traQ API が失敗した場合は 503
 	freshStore := handler.NewStampStore(fetcher, handler.StampStoreConfig{Now: clock.Now})
 	freshRouter := testRouterWithStamps(nil, freshStore)
 	apiRequest(t, freshRouter, http.MethodGet, "/api/stamps", alice, "", http.StatusServiceUnavailable)
+}
+
+func TestStampStoreConcurrencyAndNormalization(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		time.Sleep(20 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode([]handler.Stamp{
+			{ID: "", Name: "empty_id"},
+			{ID: "00000000-0000-4000-8000-000000000001", Name: ""},
+			{ID: stampBLower, Name: "same"},
+			{ID: stampAUpper, Name: "same"},
+			{ID: stampALower, Name: "duplicate_ignored"},
+		})
+	}))
+	defer traqServer.Close()
+
+	fetcher := handler.NewHTTPTraQStampFetcher(" "+traqServer.URL+" ", " tok ", traqServer.Client())
+	store := handler.NewStampStore(fetcher, handler.StampStoreConfig{})
+
+	const workers = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			items, err := store.List(context.Background())
+			if err != nil {
+				errs <- err
+				return
+			}
+			if len(items) != 2 || items[0].ID != stampALower || items[1].ID != stampBLower {
+				errs <- fmt.Errorf("unexpected items: %+v", items)
+				return
+			}
+			// 返却スライスの破壊がキャッシュ本体に影響しないことを確認
+			items[0].Name = "mutated"
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("concurrent fetch calls = %d, want 1", calls.Load())
+	}
+	after, err := store.List(context.Background())
+	if err != nil || after[0].Name != "same" {
+		t.Fatalf("cache mutated or err = (%+v, %v)", after, err)
+	}
 }
 
 func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
@@ -352,10 +418,15 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 
 func TestGetStampImage(t *testing.T) {
 	t.Parallel()
-	imageBytes := []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03}
+	imageBytes := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	}
 	var (
-		mu         sync.Mutex
-		statusCode = http.StatusOK
+		mu          sync.Mutex
+		statusCode  = http.StatusOK
+		contentType = "image/png"
+		bodyBytes   = imageBytes
 	)
 	traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer img-token" {
@@ -364,14 +435,21 @@ func TestGetStampImage(t *testing.T) {
 		}
 		mu.Lock()
 		code := statusCode
+		ct := contentType
+		body := bodyBytes
 		mu.Unlock()
 		if code != http.StatusOK {
 			http.Error(w, "upstream error", code)
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v3/stamps/"+stampALower+"/image" {
-			w.Header().Set("Content-Type", "image/png")
-			_, _ = w.Write(imageBytes)
+			if ct != "" {
+				w.Header().Set("Content-Type", ct)
+			} else {
+				// Go の自動 Content-Type 検出を止めてヘッダー欠落を再現する
+				w.Header()["Content-Type"] = nil
+			}
+			_, _ = w.Write(body)
 			return
 		}
 		http.Error(w, "not found", http.StatusNotFound)
@@ -392,7 +470,7 @@ func TestGetStampImage(t *testing.T) {
 	disabledRouter := testRouter(nil)
 	apiRequest(t, disabledRouter, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
 
-	// 200: 大文字 UUID でも小文字正規化して中継し、ブラウザキャッシュヘッダーを返す
+	// 200: 大文字 UUID でも小文字正規化して中継し、キャッシュ・セキュリティヘッダーを返す
 	req := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampAUpper+"/image", nil)
 	req.Header.Set(handler.HeaderForwardedUser, alice)
 	res := httptest.NewRecorder()
@@ -406,6 +484,9 @@ func TestGetStampImage(t *testing.T) {
 	if got := res.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
 	}
+	if got := res.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+		t.Fatalf("Content-Security-Policy = %q", got)
+	}
 	if got := res.Header().Get(echo.HeaderContentType); got != "image/png" {
 		t.Fatalf("Content-Type = %q, want image/png", got)
 	}
@@ -413,8 +494,57 @@ func TestGetStampImage(t *testing.T) {
 		t.Fatalf("body = %x, want %x", res.Body.Bytes(), imageBytes)
 	}
 
-	// 404: 存在しないスタンプ
-	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampBLower+"/image", alice, "", http.StatusNotFound)
+	// 200: Content-Type 欠落時はバイナリから PNG を検出して返す
+	mu.Lock()
+	contentType = ""
+	mu.Unlock()
+	resNoCT := httptest.NewRecorder()
+	e.ServeHTTP(resNoCT, req)
+	if resNoCT.Code != http.StatusOK || resNoCT.Header().Get(echo.HeaderContentType) != "image/png" {
+		t.Fatalf("missing Content-Type fallback = (%d, %q)", resNoCT.Code, resNoCT.Header().Get(echo.HeaderContentType))
+	}
+
+	// 200: Unicode スタンプ等で traQ が返す image/svg+xml も CSP sandbox 付きで中継できる
+	mu.Lock()
+	contentType = "image/svg+xml"
+	bodyBytes = []byte("<svg></svg>")
+	mu.Unlock()
+	resSVG := httptest.NewRecorder()
+	e.ServeHTTP(resSVG, req)
+	if resSVG.Code != http.StatusOK || resSVG.Header().Get(echo.HeaderContentType) != "image/svg+xml" ||
+		resSVG.Header().Get("Content-Security-Policy") != "default-src 'none'; sandbox" {
+		t.Fatalf("svg response = (%d, %q, csp=%q)", resSVG.Code, resSVG.Header().Get(echo.HeaderContentType), resSVG.Header().Get("Content-Security-Policy"))
+	}
+
+	// 503: 非許可 Content-Type（HTML）、空ボディ、4 MiB 超過は拒否され、エラー時は no-store を維持
+	for _, tc := range []struct {
+		name string
+		ct   string
+		body []byte
+	}{
+		{name: "html", ct: "text/html; charset=utf-8", body: []byte("<html></html>")},
+		{name: "empty", ct: "image/png", body: nil},
+		{name: "too_large", ct: "image/png", body: bytes.Repeat([]byte{0x01}, (4<<20)+1)},
+	} {
+		mu.Lock()
+		contentType = tc.ct
+		bodyBytes = tc.body
+		mu.Unlock()
+		errRes := apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
+		if got := errRes.Header().Get(echo.HeaderCacheControl); got != "private, no-store" {
+			t.Fatalf("%s Cache-Control = %q, want private, no-store", tc.name, got)
+		}
+	}
+
+	// 状態を戻して 404: 存在しないスタンプ（エラー時は no-store）
+	mu.Lock()
+	contentType = "image/png"
+	bodyBytes = imageBytes
+	mu.Unlock()
+	notFoundRes := apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampBLower+"/image", alice, "", http.StatusNotFound)
+	if got := notFoundRes.Header().Get(echo.HeaderCacheControl); got != "private, no-store" {
+		t.Fatalf("404 Cache-Control = %q, want private, no-store", got)
+	}
 
 	// 503: traQ 側エラー
 	mu.Lock()

@@ -34,9 +34,20 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
 
 ## 環境変数
 
-- `API_ADDR` (default: `:8080`)
-- `DB_DSN` (default: `app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true`)
-- `ASSETS_DIR` (指定時は静的配信)
+| 環境変数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `API_ADDR` | `:8080` | サーバーのリッスンアドレス |
+| `DB_DSN` | `app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true` | MySQL の接続先 DSN |
+| `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ |
+| `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
+| `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
+| `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
+
+既定では `TRAQ_BOT_ACCESS_TOKEN` が必須のため、ローカルで BOT トークンを用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` または `disabled` を指定します。
+
+```bash
+TRAQ_STAMP_PROVIDER=fake mise run server
+```
 
 ## 主なディレクトリ
 
@@ -46,6 +57,7 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
   - `auth.go`: `X-Forwarded-User` による部員の識別
   - `request.go`: リクエストの読み取りと入力チェック
   - `models.go`: レスポンスの型と DB の行からの変換
+  - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
   - `profile.go` / `questions.go` / `tags.go` / `question_interests.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続
