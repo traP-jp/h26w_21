@@ -69,3 +69,28 @@ CREATE TABLE qa_answer_stamp_members (
   PRIMARY KEY (answer_id, stamp_id, traq_id),
   FOREIGN KEY (answer_id, stamp_id) REFERENCES qa_answer_stamps (answer_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_question_embeddings (
+  question_id INT PRIMARY KEY,
+  embedder_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  source_updated_at DATETIME(6) NOT NULL,
+  content_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  dimensions SMALLINT UNSIGNED NOT NULL,
+  embedding BLOB NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_answer_embeddings (
+  answer_id INT PRIMARY KEY,
+  question_id INT NOT NULL,
+  embedder_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  source_updated_at DATETIME(6) NOT NULL,
+  content_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  dimensions SMALLINT UNSIGNED NOT NULL,
+  embedding BLOB NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  INDEX qa_answer_embeddings_question (question_id),
+  FOREIGN KEY (answer_id) REFERENCES qa_answers (id) ON DELETE RESTRICT,
+  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
