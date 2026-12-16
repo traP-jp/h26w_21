@@ -27,12 +27,17 @@
       <v-divider class="my-1" />
 
       <v-list density="compact" class="pa-1" bg-color="transparent">
-        <v-list-item :to="{ name: 'profile' }" :prepend-icon="mdiAccountCircleOutline">
+        <v-list-item
+          :to="{ name: 'profile' }"
+          :active="false"
+          :prepend-icon="mdiAccountCircleOutline"
+        >
           <v-list-item-title class="menu-label">プロフィール</v-list-item-title>
         </v-list-item>
         <v-list-item
           v-if="me"
           :to="questionAuthorLocation(me.traqId)"
+          :active="false"
           :prepend-icon="mdiForumOutline"
         >
           <v-list-item-title class="menu-label">自分の質問</v-list-item-title>
