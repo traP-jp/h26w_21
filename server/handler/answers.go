@@ -68,6 +68,7 @@ func (h *Handler) CreateAnswer(c echo.Context) error {
 	if err != nil {
 		return err
 	}
+	h.notifyVectorIndex()
 	return c.JSON(http.StatusCreated, created.answer())
 }
 
@@ -93,6 +94,7 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 
 	var saved answerRow
 	var stampsByAnswer map[int32][]AnswerStamp
+	var bodyChanged bool
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &questionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
 			return notFoundIfNoRows(err, "Question not found")
@@ -105,6 +107,7 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this answer")
 		}
 		if body != current.Body {
+			bodyChanged = true
 			now, err := dbNow(ctx, tx)
 			if err != nil {
 				return err
@@ -127,6 +130,9 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 	})
 	if err != nil {
 		return err
+	}
+	if bodyChanged {
+		h.notifyVectorIndex()
 	}
 	res := saved.answer()
 	if stamps := stampsByAnswer[id]; stamps != nil {
