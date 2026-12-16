@@ -29,6 +29,9 @@ services:
       API_ADDR: ":8080"
       DB_DSN: app:app@tcp(mysql:3306)/app?parseTime=true&multiStatements=true
       ASSETS_DIR: ""
+      TRAQ_STAMP_PROVIDER: ${TRAQ_STAMP_PROVIDER:-}
+      TRAQ_BOT_ACCESS_TOKEN: ${TRAQ_BOT_ACCESS_TOKEN:-}
+      TRAQ_API_BASE_URL: ${TRAQ_API_BASE_URL:-}
     depends_on:
       mysql:
         condition: service_healthy

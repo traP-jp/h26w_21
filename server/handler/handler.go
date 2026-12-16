@@ -8,13 +8,18 @@ import (
 )
 
 type Handler struct {
-	db *sqlx.DB
+	db         *sqlx.DB
+	stampStore *StampStore
 }
 
 func New(db *sqlx.DB) *Handler {
 	return &Handler{db: db}
 }
 
+func (h *Handler) WithStampStore(store *StampStore) *Handler {
+	h.stampStore = store
+	return h
+}
 // readSnapshot は、一覧の件数と中身、質問と回答を同じ時点の状態で読むための設定。
 var readSnapshot = &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead}
 

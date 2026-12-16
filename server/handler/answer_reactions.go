@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -88,6 +89,18 @@ func (h *Handler) setAnswerStamp(c echo.Context, stamped bool) error {
 	}
 
 	ctx := c.Request().Context()
+	if stamped && h.stampStore != nil {
+		exists, err := h.stampStore.Exists(ctx, stampID)
+		if err != nil {
+			if errors.Is(err, ErrStampServiceUnavailable) {
+				return echo.NewHTTPError(http.StatusServiceUnavailable, "Stamp service is unavailable")
+			}
+			return err
+		}
+		if !exists {
+			return echo.NewHTTPError(http.StatusNotFound, "Stamp not found")
+		}
+	}
 	me := currentMember(c)
 	var reactions AnswerReactions
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
