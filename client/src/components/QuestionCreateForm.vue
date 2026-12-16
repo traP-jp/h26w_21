@@ -19,9 +19,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, inject, ref, watch } from "vue";
 
-import { usePostEditor } from "../composables/usePostEditor";
+import { postDirtyKey, usePostEditor } from "../composables/usePostEditor";
 import { createQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
 import { questionTagsError } from "../lib/question";
@@ -46,10 +46,31 @@ const { body, saving, formProps, save } = usePostEditor(
     !!draft.value.category,
 );
 
+const dialogDirty = inject(postDirtyKey, undefined);
+const isDirty = computed(
+  () =>
+    !!(
+      draft.value.title ||
+      draft.value.category !== undefined ||
+      draft.value.tags.length > 0 ||
+      body.value
+    ),
+);
+watch(
+  isDirty,
+  (value) => {
+    if (dialogDirty) dialogDirty.value = value;
+  },
+  { immediate: true },
+);
+
 async function submit() {
   const { title, category, tags } = draft.value;
   if (!category) return;
   const saved = await save(() => createQuestion({ title, category, tags, body: body.value }));
-  if (saved) emit("saved", saved);
+  if (saved) {
+    if (dialogDirty) dialogDirty.value = false;
+    emit("saved", saved);
+  }
 }
 </script>

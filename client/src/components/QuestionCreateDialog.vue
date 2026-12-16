@@ -4,7 +4,7 @@
     title="新しく質問する"
     :busy="navigation === 'pending'"
     :close-on-back="!direct"
-    max-width="760"
+    max-width="720"
   >
     <template #activator="{ props }">
       <v-btn
@@ -19,15 +19,19 @@
       </v-btn>
     </template>
 
-    <div v-if="created" role="status">
-      質問を投稿しました。
-      <span v-if="navigation === 'pending'">詳細画面に移動しています。</span>
-      <template v-if="navigation === 'failed'">
-        詳細画面に移動できませんでした。
-        <a :href="router.resolve(created).href" @click.prevent="showQuestion">投稿した質問を見る</a>
-      </template>
-    </div>
-    <QuestionCreateForm v-else @cancel="open = false" @saved="onSaved" />
+    <template #default="{ requestClose }">
+      <div v-if="created" role="status">
+        質問を投稿しました。
+        <span v-if="navigation === 'pending'">詳細画面に移動しています。</span>
+        <template v-if="navigation === 'failed'">
+          詳細画面に移動できませんでした。
+          <a :href="router.resolve(created).href" @click.prevent="showQuestion"
+            >投稿した質問を見る</a
+          >
+        </template>
+      </div>
+      <QuestionCreateForm v-else @cancel="requestClose" @saved="onSaved" />
+    </template>
   </PostDialog>
 </template>
 

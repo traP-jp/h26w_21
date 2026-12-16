@@ -1,8 +1,11 @@
 <template>
   <div class="field-section">
-    <label v-if="label" :for="id">
-      {{ label }}<span v-if="required" class="required">必須</span>
-    </label>
+    <div v-if="label || counter" class="label-row">
+      <label v-if="label" :for="id">
+        {{ label }}<span v-if="required" class="required">必須</span>
+      </label>
+      <span v-if="counter" class="counter">{{ counter }}</span>
+    </div>
     <slot :id="id" />
   </div>
 </template>
@@ -10,7 +13,7 @@
 <script setup lang="ts">
 import { useId } from "vue";
 
-defineProps<{ label?: string; required?: boolean }>();
+defineProps<{ label?: string; required?: boolean; counter?: string }>();
 const id = useId();
 </script>
 
@@ -19,6 +22,13 @@ const id = useId();
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 label {
@@ -31,5 +41,12 @@ label {
   margin-left: 7px;
   font-size: 11px;
   color: var(--text-secondary);
+}
+
+.counter {
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
 }
 </style>
