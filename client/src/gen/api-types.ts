@@ -77,6 +77,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/stamps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * traQ スタンプの一覧または入力補完候補を取得する
+     * @description traQ に登録されているスタンプの一覧または入力補完候補を返す。
+     *     query と limit をどちらも省略すると全件を name の Unicode コードポイント昇順（同順位は id 昇順）で返す。
+     *     query を省略して limit だけを指定すると先頭から指定件数まで返す。
+     *     query を指定すると既定で 10 件まで返す。照合時は大文字と小文字を区別せず、先頭の : などの記号は自動除去せずそのまま照合する。
+     *     match は query 指定時のみ指定でき、query なしで match を指定すると 400 になる。
+     *     match=prefix は前方一致のみを name 昇順で返す。
+     *     match=partial（省略時の既定値）は部分一致する候補を完全一致、前方一致、部分一致の優先順（同順位内は name 昇順）で返す。
+     *     該当なしなら 200 で items は空配列。
+     */
+    get: operations["listStamps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/stamps/{stampId}/image": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * traQ スタンプの画像を取得する
+     * @description 指定されたスタンプ ID の画像を traQ から中継して返す。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     */
+    get: operations["getStampImage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/questions": {
     parameters: {
       query?: never;
@@ -301,6 +352,7 @@ export interface paths {
     /**
      * 回答にスタンプを付ける
      * @description 同じ部員が同じ回答に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+     *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
      *     同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
      *     対象の stamped は true になり、他のスタンプやハートには影響しない。
      */
@@ -308,6 +360,7 @@ export interface paths {
     /**
      * 回答に自分が付けたスタンプを取り消す
      * @description 指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+     *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
      *     他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
      *     他のスタンプやハートには影響しない。
      */
@@ -483,6 +536,19 @@ export interface components {
      * @description traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
      */
     StampId: string;
+    /**
+     * @description スタンプ補完時の一致方式。prefix は前方一致のみ、partial は部分一致で完全一致・前方一致・部分一致の順に返す。
+     * @enum {string}
+     */
+    StampMatchMode: "prefix" | "partial";
+    Stamp: {
+      id: components["schemas"]["StampId"];
+      /** @description traQ 上のスタンプ名。前後のコロンは含まない。 */
+      name: string;
+    };
+    StampList: {
+      items: components["schemas"]["Stamp"][];
+    };
     AnswerStamp: {
       stampId: components["schemas"]["StampId"];
       /**
@@ -604,7 +670,7 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description 指定された質問または回答が存在しない */
+    /** @description 指定された質問、回答、またはスタンプが存在しない */
     NotFound: {
       headers: {
         [name: string]: unknown;
@@ -631,7 +697,7 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description ベクトル検索などの依存機能が一時的に利用できない、または未設定 */
+    /** @description ベクトル検索やスタンプ連携などの依存機能が一時的に利用できない、または未設定 */
     ServiceUnavailable: {
       headers: {
         [name: string]: unknown;
@@ -777,6 +843,88 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
+    };
+  };
+  listStamps: {
+    parameters: {
+      query?: {
+        /**
+         * @description スタンプ名の一部。先頭の : などの記号は自動除去せずそのまま照合する。
+         * @example go
+         */
+        query?: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description query の一致方式。query 指定時のみ使用でき、省略時は partial。
+         *     query を指定せずに match を指定した場合や、空文字・未定義の値・複数指定は 400 になる。
+         */
+        match?: components["schemas"]["StampMatchMode"];
+        /**
+         * @description 返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description traQ スタンプの一覧または入力補完候補 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         {
+           *           "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+           *           "name": "thumbsup"
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["StampList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getStampImage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description スタンプの画像バイナリ */
+      200: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
     };
   };
   listQuestions: {
@@ -1176,6 +1324,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
     };
   };
   removeAnswerStamp: {

@@ -43,11 +43,14 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
 | `EMBEDDING_API_BASE_URL` | なし | 外部のテキスト埋め込み API を使う場合のベース URL。`EMBEDDING_PROVIDER` が `fake` 以外で未設定のときはベクトル検索を無効にする。 |
 | `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー |
 | `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
+| `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
+| `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
+| `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
 
-既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索を試す場合は、`EMBEDDING_PROVIDER=fake` を指定して起動します。
+既定では `TRAQ_BOT_ACCESS_TOKEN` が必須のため、ローカルで BOT トークンを用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` または `disabled` を指定します。また、既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索とスタンプ連携の両方を外部 API なしで試す場合は次のように起動します。
 
 ```bash
-EMBEDDING_PROVIDER=fake mise run server
+TRAQ_STAMP_PROVIDER=fake EMBEDDING_PROVIDER=fake mise run server
 ```
 
 起動後は `vectorQuery` を付けて質問一覧を取得できます。
@@ -67,6 +70,7 @@ curl -H 'X-Forwarded-User: mock-alice' \
   - `models.go`: レスポンスの型と DB の行からの変換
   - `embedding.go`: 埋め込み API クライアント、`FakeEmbedder`、および float16 変換
   - `vector_index.go`: ベクトルのインメモリ保持、類似度検索、およびバックグラウンド同期ワーカー
+  - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
   - `profile.go` / `questions.go` / `tags.go` / `question_interests.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

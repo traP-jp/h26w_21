@@ -43,13 +43,13 @@ func main() {
 	defer cancelWorker()
 
 	vectorIndex := buildVectorIndex(workerCtx, db)
-
+	stampStore := buildStampStore()
 	e := echo.New()
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 
-	h := handler.NewWithVectorIndex(db, vectorIndex)
+	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore)
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
@@ -116,6 +116,35 @@ func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
 	return index
 }
 
+func buildStampStore() *handler.StampStore {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("TRAQ_STAMP_PROVIDER")))
+	switch provider {
+	case "", "traq":
+		token := strings.TrimSpace(os.Getenv("TRAQ_BOT_ACCESS_TOKEN"))
+		if token == "" {
+			log.Fatalf("TRAQ_BOT_ACCESS_TOKEN is required when TRAQ_STAMP_PROVIDER is traq (or unset); set TRAQ_STAMP_PROVIDER=fake or disabled for local development without a token")
+		}
+		baseURL := strings.TrimSpace(os.Getenv("TRAQ_API_BASE_URL"))
+		if baseURL == "" {
+			baseURL = handler.DefaultTraQAPIBaseURL
+		}
+		parsed, err := url.Parse(baseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Fatalf("invalid TRAQ_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+		}
+		log.Printf("traQ stamp store enabled (%s)", parsed.Redacted())
+		return handler.NewStampStore(handler.NewHTTPTraQStampFetcher(baseURL, token, nil), handler.StampStoreConfig{})
+	case "fake":
+		log.Printf("traQ stamp store enabled with fake provider")
+		return handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{})
+	case "disabled":
+		log.Printf("traQ stamp store disabled (TRAQ_STAMP_PROVIDER=disabled)")
+		return nil
+	default:
+		log.Fatalf("invalid TRAQ_STAMP_PROVIDER %q: must be traq, fake, or disabled", provider)
+		return nil
+	}
+}
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
