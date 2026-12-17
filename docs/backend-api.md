@@ -33,28 +33,28 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 
 ## エンドポイント一覧
 
-| メソッド | パス | 概要 | 成功時 |
-| --- | --- | --- | --- |
-| `GET` | [`/api/tags`](#get-apitags) | 使用中のタグ一覧・入力補完候補を取得する | `200` |
-| `GET` | [`/api/authors`](#get-apiauthors) | 質問者の入力補完候補を取得する | `200` |
-| `GET` | [`/api/stamps`](#get-apistamps) | traQ スタンプの一覧・入力補完候補を取得する | `200` |
-| `GET` | [`/api/stamps/{stampId}/image`](#get-apistampsstampidimage) | traQ スタンプの画像を取得する | `200` |
-| `GET` | [`/api/questions`](#get-apiquestions) | 質問を検索する | `200` |
-| `POST` | [`/api/questions`](#post-apiquestions) | 質問を投稿する | `201` |
-| `GET` | [`/api/questions/{questionId}`](#get-apiquestionsquestionid) | 質問詳細と回答を取得する | `200` |
-| `PATCH` | [`/api/questions/{questionId}`](#patch-apiquestionsquestionid) | 自分の質問を編集する | `200` |
-| `PUT` | [`/api/questions/{questionId}/tags`](#put-apiquestionsquestionidtags) | 質問のタグを置き換える | `200` |
-| `POST` | [`/api/questions/{questionId}/close`](#post-apiquestionsquestionidclose) | 自分の質問を閉じる | `200` |
-| `POST` | [`/api/questions/{questionId}/interest`](#post-apiquestionsquestionidinterest) | 自分の「気になる」を付ける | `200` |
-| `DELETE` | [`/api/questions/{questionId}/interest`](#delete-apiquestionsquestionidinterest) | 自分の「気になる」を外す | `200` |
-| `POST` | [`/api/questions/{questionId}/answers`](#post-apiquestionsquestionidanswers) | 質問に回答を投稿する | `201` |
-| `PATCH` | [`/api/answers/{answerId}`](#patch-apianswersanswerid) | 自分の回答を編集する | `200` |
-| `POST` | [`/api/answers/{answerId}/heart`](#post-apianswersansweridheart) | 質問者が回答にハートを付ける | `200` |
-| `DELETE` | [`/api/answers/{answerId}/heart`](#delete-apianswersansweridheart) | 質問者が回答のハートを取り消す | `200` |
-| `POST` | [`/api/answers/{answerId}/stamps/{stampId}`](#post-apianswersansweridstampsstampid) | 回答にスタンプを付ける | `200` |
-| `DELETE` | [`/api/answers/{answerId}/stamps/{stampId}`](#delete-apianswersansweridstampsstampid) | 回答に自分が付けたスタンプを取り消す | `200` |
-| `GET` | [`/api/me`](#get-apime) | 自分のプロフィールを取得する | `200` |
-| `PATCH` | [`/api/me`](#patch-apime) | 自分の表示名を変更する | `200` |
+| メソッド | パス | 概要 | 成功時 | レスポンス型 |
+| --- | --- | --- | --- | --- |
+| `GET` | [`/api/tags`](#get-apitags) | 使用中のタグ一覧・入力補完候補を取得する | `200` | `TagList` |
+| `GET` | [`/api/authors`](#get-apiauthors) | 質問者の入力補完候補を取得する | `200` | `AuthorList` |
+| `GET` | [`/api/stamps`](#get-apistamps) | traQ スタンプの一覧・入力補完候補を取得する | `200` | `StampList` |
+| `GET` | [`/api/stamps/{stampId}/image`](#get-apistampsstampidimage) | traQ スタンプの画像を取得する | `200` | 画像バイナリ（`image/*`） |
+| `GET` | [`/api/questions`](#get-apiquestions) | 質問を検索する | `200` | `QuestionPage` |
+| `POST` | [`/api/questions`](#post-apiquestions) | 質問を投稿する | `201` | `Question` |
+| `GET` | [`/api/questions/{questionId}`](#get-apiquestionsquestionid) | 質問詳細と回答を取得する | `200` | `QuestionDetail` |
+| `PATCH` | [`/api/questions/{questionId}`](#patch-apiquestionsquestionid) | 自分の質問を編集する | `200` | `Question` |
+| `PUT` | [`/api/questions/{questionId}/tags`](#put-apiquestionsquestionidtags) | 質問のタグを置き換える | `200` | `Question` |
+| `POST` | [`/api/questions/{questionId}/close`](#post-apiquestionsquestionidclose) | 自分の質問を閉じる | `200` | `ClosedQuestion` |
+| `POST` | [`/api/questions/{questionId}/interest`](#post-apiquestionsquestionidinterest) | 自分の「気になる」を付ける | `200` | `QuestionInterest` |
+| `DELETE` | [`/api/questions/{questionId}/interest`](#delete-apiquestionsquestionidinterest) | 自分の「気になる」を外す | `200` | `QuestionInterest` |
+| `POST` | [`/api/questions/{questionId}/answers`](#post-apiquestionsquestionidanswers) | 質問に回答を投稿する | `201` | `Answer` |
+| `PATCH` | [`/api/answers/{answerId}`](#patch-apianswersanswerid) | 自分の回答を編集する | `200` | `Answer` |
+| `POST` | [`/api/answers/{answerId}/heart`](#post-apianswersansweridheart) | 質問者が回答にハートを付ける | `200` | `AnswerReactions` |
+| `DELETE` | [`/api/answers/{answerId}/heart`](#delete-apianswersansweridheart) | 質問者が回答のハートを取り消す | `200` | `AnswerReactions` |
+| `POST` | [`/api/answers/{answerId}/stamps/{stampId}`](#post-apianswersansweridstampsstampid) | 回答にスタンプを付ける | `200` | `AnswerReactions` |
+| `DELETE` | [`/api/answers/{answerId}/stamps/{stampId}`](#delete-apianswersansweridstampsstampid) | 回答に自分が付けたスタンプを取り消す | `200` | `AnswerReactions` |
+| `GET` | [`/api/me`](#get-apime) | 自分のプロフィールを取得する | `200` | `MemberProfile` |
+| `PATCH` | [`/api/me`](#patch-apime) | 自分の表示名を変更する | `200` | `MemberProfile` |
 
 ## API リファレンス
 
@@ -68,7 +68,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 
 ### `GET /api/tags`
 
-質問に付いているタグを重複なく、タグ名の昇順（Unicode コードポイント順、大文字と小文字を区別）で返します。引数なしでは全件、`limit` だけを指定すると先頭から指定件数まで返します。未登録の名前も投稿時や編集時に指定できます。
+質問に付いているタグを重複なく、タグ名の昇順（Unicode コードポイント順、大文字と小文字を区別）で `TagList` として返します。引数なしでは全件、`limit` だけを指定すると先頭から指定件数まで返します。未登録の名前も投稿時や編集時に指定できます。
 
 補完時は表示用の `#` を除いて `GET /api/tags?query=vu` のように指定します。次の例で Vue を選択したら `GET /api/questions?tag=Vue` で絞り込みます。
 
@@ -80,7 +80,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 
 ### `GET /api/authors`
 
-質問の開閉を問わず、質問を投稿した部員の traQ ID（先頭の `@` を除く）と現在の表示名を検索します。回答だけを投稿した部員は含めません。traQ ID ごとに 1 件にまとめ、ID の Unicode コードポイント昇順で返します。
+質問の開閉を問わず、質問を投稿した部員の traQ ID（先頭の `@` を除く）と現在の表示名を検索します。回答だけを投稿した部員は含めません。traQ ID ごとに 1 件にまとめ、ID の Unicode コードポイント昇順で `AuthorList` として返します。
 
 `GET /api/authors?query=ali&limit=5` の例です。表示名が同じ場合も ID で区別できます。
 
@@ -104,7 +104,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で `items` 配列を含むオブジェクトを返します。該当なしの場合は空配列です。
+成功時は `200 OK` で `items` 配列を含む `StampList` を返します。該当なしの場合は空配列です。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -131,7 +131,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で画像のバイナリと `Content-Type` を返します。ブラウザーキャッシュを有効にするため `Cache-Control: private, max-age=86400` を付与します。
+成功時は `200 OK` で画像バイナリ（`image/*`）と `Content-Type` を返します。ブラウザーキャッシュを有効にするため `Cache-Control: private, max-age=86400` を付与します。
 
 #### 補足
 
@@ -206,6 +206,8 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
+成功時は `200` で `QuestionPage` を返します。
+
 | レスポンス | 内容 |
 | --- | --- |
 | `items` | `QuestionListItem` の配列。各要素は `id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`lastActivityAt`、`interested`、`interestCount` を含む |
@@ -236,7 +238,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 ### `GET /api/questions/{questionId}`
 
-`Question` に `permissions` と `answers`（`AnswerDetail` の配列）を加えた詳細を返します。各回答は `Answer` にその回答の `permissions` を加えたものです。クローズ後の回答も含め、作成日時、回答 ID の順に昇順で全件を返します。回答がない場合は空配列です。
+`Question` に `permissions` と `answers`（`AnswerDetail` の配列）を加えた `QuestionDetail` を返します。各回答は `Answer` にその回答の `permissions` を加えたものです。クローズ後の回答も含め、作成日時、回答 ID の順に昇順で全件を返します。回答がない場合は空配列です。
 
 画面では次の 4 区分で操作を表示します。全部員が行える操作には個別のフラグを設けません。サーバーは各操作の実行時に権限を検査します。
 
@@ -277,7 +279,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で次の項目を返します。
+成功時は `200 OK` で次の項目を含む `QuestionInterest` を返します。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -303,7 +305,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で次の項目を返します。
+成功時は `200 OK` で次の項目を含む `QuestionInterest` を返します。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -339,13 +341,13 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 ### `POST /api/answers/{answerId}/stamps/{stampId}`
 
-同じ部員が同じ回答に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。サーバーは `stampId` が traQ に存在するスタンプかを確認し、存在しなければ `404 Not Found` を返します。同じ `stampId` を再送しても人数は増えず、`200` で対象の `stamped` が `true` の状態を返します。他のスタンプやハートは変わりません。
+同じ部員が同じ回答に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。サーバーは `stampId` が traQ に存在するスタンプかを確認し、存在しなければ `404 Not Found` を返します。同じ `stampId` を再送しても人数は増えず、`200` で対象の `stamped` が `true` の `AnswerReactions` を返します。他のスタンプやハートは変わりません。
 
 キャッシュ未取得の状態で traQ API に接続できない場合は `503 Service Unavailable` を返します。
 
 ### `DELETE /api/answers/{answerId}/stamps/{stampId}`
 
-指定したスタンプの自分の分だけを取り消します。自分が付けていない場合も `200` を返します。traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行いません。他の部員のスタンプ、他の種類のスタンプ、ハートには影響しません。
+指定したスタンプの自分の分だけを取り消し、操作後の `AnswerReactions` を返します。自分が付けていない場合も `200` を返します。traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行いません。他の部員のスタンプ、他の種類のスタンプ、ハートには影響しません。
 
 | 取り消し前の状態 | 操作後の `stamps` |
 | --- | --- |
@@ -379,7 +381,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` でプロフィールを返します。含まれる項目は `displayName` と `traqId` です。
+成功時は `200 OK` で `MemberProfile` を返します。含まれる項目は `displayName` と `traqId` です。
 
 #### 補足
 
@@ -397,7 +399,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で更新後のプロフィールを返します。含まれる項目は `displayName` と `traqId` です。
+成功時は `200 OK` で更新後の `MemberProfile` を返します。含まれる項目は `displayName` と `traqId` です。
 
 #### 補足
 
