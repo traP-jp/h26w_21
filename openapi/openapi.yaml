@@ -364,7 +364,7 @@ paths:
               tags: [Vue, TypeScript]
       responses:
         '201':
-          description: 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0。
+          description: 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0、stamps は空配列。
           content:
             application/json:
               schema:
@@ -383,6 +383,7 @@ paths:
                 lastActivityAt: '2026-12-15T01:00:00.000000Z'
                 interested: false
                 interestCount: 0
+                stamps: []
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -515,10 +516,10 @@ paths:
     post:
       operationId: addQuestionInterest
       summary: 質問に「気になる」を付ける
-      description: 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+      description: 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
       responses:
         '200':
-          $ref: '#/components/responses/UpdatedQuestionInterest'
+          $ref: '#/components/responses/UpdatedQuestionReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -532,10 +533,64 @@ paths:
     delete:
       operationId: removeQuestionInterest
       summary: 質問の「気になる」を外す
-      description: 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+      description: 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。スタンプには影響しない。
       responses:
         '200':
-          $ref: '#/components/responses/UpdatedQuestionInterest'
+          $ref: '#/components/responses/UpdatedQuestionReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/stamps/{stampId}:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
+    post:
+      operationId: addQuestionStamp
+      summary: 質問にスタンプを付ける
+      description: |
+        同じ部員が同じ質問に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+        質問者自身も、質問の開閉を問わず操作できる。
+        サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+        同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
+        対象の stamped は true になり、他のスタンプや「気になる」には影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: removeQuestionStamp
+      summary: 質問に自分が付けたスタンプを取り消す
+      description: |
+        指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+        traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+        他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+        他のスタンプや「気になる」には影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -732,12 +787,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Question'
-    UpdatedQuestionInterest:
-      description: 操作後の「気になる」の状態と人数
+    UpdatedQuestionReactions:
+      description: 操作後の質問のリアクション
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/QuestionInterest'
+            $ref: '#/components/schemas/QuestionReactions'
     UpdatedAnswerReactions:
       description: 操作後の回答のリアクション
       content:
@@ -972,7 +1027,7 @@ components:
           description: |
             質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
             質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-            カテゴリ・タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
+            カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
@@ -981,10 +1036,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/QuestionListItem'
         - type: object
-          required: [body]
+          required: [body, stamps]
           properties:
             body:
               $ref: '#/components/schemas/PostBody'
+            stamps:
+              type: array
+              description: 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+              items:
+                $ref: '#/components/schemas/StampReaction'
     ClosedQuestion:
       allOf:
         - $ref: '#/components/schemas/Question'
@@ -1074,16 +1134,27 @@ components:
       format: int32
       minimum: 0
       description: この質問に「気になる」を付けている部員の人数。
-    QuestionInterest:
+    QuestionReactions:
       type: object
-      required: [id, interested, interestCount]
+      required: [interested, interestCount, stamps]
+      examples:
+        - interested: true
+          interestCount: 3
+          stamps:
+            - stampId: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+              count: 2
+              stamped: true
+              createdAt: '2026-12-15T01:05:00.000000Z'
       properties:
-        id:
-          $ref: '#/components/schemas/PostId'
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
+        stamps:
+          type: array
+          description: 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          items:
+            $ref: '#/components/schemas/StampReaction'
     StampId:
       type: string
       format: uuid
@@ -1111,7 +1182,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Stamp'
-    AnswerStamp:
+    StampReaction:
       type: object
       required: [stampId, count, stamped, createdAt]
       properties:
@@ -1124,10 +1195,10 @@ components:
           description: このスタンプを付けた部員の人数。
         stamped:
           type: boolean
-          description: 閲覧者自身がこのスタンプを付けているか。同じ回答で複数のスタンプが true になり得る。
+          description: 閲覧者自身がこのスタンプを付けているか。同じ投稿で複数のスタンプが true になり得る。
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
-          description: この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
+          description: この投稿でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
     AnswerReactions:
       type: object
       required: [hearted, stamps]
@@ -1150,7 +1221,7 @@ components:
           type: array
           description: 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
-            $ref: '#/components/schemas/AnswerStamp'
+            $ref: '#/components/schemas/StampReaction'
     Answer:
       type: object
       required: [id, questionId, body, author, createdAt, updatedAt, reactions]

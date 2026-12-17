@@ -11,7 +11,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | 質問・回答 | 画面と MSW は質問・回答の投稿と編集、質問の手動クローズに対応しています。編集とクローズの操作は `permissions.isAuthor` と `permissions.canClose` に応じて表示します。 |
 | タグ | 画面と MSW はタグ候補の取得、質問作成時のタグ指定、作成後の専用 `PUT` による更新に対応しています。 |
 | 質問一覧 | 画面と MSW は全文検索、カテゴリ・タグ・開閉状態・回答の有無での絞り込み、更新順・新着順・回答数順・気になる順に対応しています。質問者による絞り込みは Go サーバーと MSW のみ、質問者の入力補完とベクトル検索・関連度順は Go サーバーのみ対応しています。 |
-| リアクション | 画面と MSW は質問への「気になる」の付与・取り消しに対応しています。回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継は Go サーバーのみ対応しています。「気になる」を付けた部員の一覧は公開していません。 |
+| リアクション | 画面と MSW は質問への「気になる」の付与・取り消しに対応しています。質問へのスタンプ、回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継は Go サーバーのみ対応しています。「気になる」を付けた部員の一覧は公開していません。 |
 | 自動クローズ・回答通知 | どちらも未実装です。自動クローズは期間と起点、質問者への回答通知は通知方法が決まり次第追加します。 |
 
 カテゴリは Go サーバー、DB、フロントエンド、MSW で共通の 10 種類です。`algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others` を使い、大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
@@ -20,7 +20,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 
 - **分類と検索**　カテゴリは班名に限定せず、「役員会」は設けません。すべての質問にカテゴリが 1 つ必要です。タグは全部員が編集できます。字句による全文検索とベクトル検索を併存させ、どちらもカテゴリ・タグ・質問者・開閉状態・回答の有無での絞り込みと併用できます。
 - **質問の開閉**　手動で閉じられるのは質問者だけです。自動クローズも予定しています。クローズ後は再開できません。`closed` でも回答の投稿、質問・回答・タグの編集、リアクションができます。回答の有無は開閉状態とは別に絞り込めます。
-- **リアクション**　質問への「気になる」、質問者から回答へのハート、部員から回答へのスタンプを扱います。いずれも付与と取り消しができ、同じ操作を再送しても重複しません。
+- **リアクション**　質問への「気になる」・スタンプ、質問者から回答へのハート、部員から回答へのスタンプを扱います。いずれも付与と取り消しができ、同じ操作を再送しても重複しません。
 - **編集と通知**　質問・回答は後から編集できます。編集履歴は残さず、作成日時と更新日時を保持します。質問者への回答通知はサーバーが担い、通知方法に依存する API は設けません。
 
 ### 保留事項
@@ -28,7 +28,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 - 投稿期間による絞り込み、複数タグの指定。
 - サービスの正式名称。
 - 自動クローズの期間と起点、お礼コメントとクローズ通知。
-- 質問へのスタンプ、回答へのグッド、リアクションした人の公開範囲。
+- 回答へのグッド、リアクションした人の公開範囲。
 - 通知方法・設定・購読、カテゴリマスター、レベル、個人指定、類似質問、「解決済み」などの追加ステータス。
 
 ## エンドポイント一覧
@@ -45,8 +45,10 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | `PATCH` | [`/api/questions/{questionId}`](#patch-apiquestionsquestionid) | 自分の質問を編集する | `200` | `Question` |
 | `PUT` | [`/api/questions/{questionId}/tags`](#put-apiquestionsquestionidtags) | 質問のタグを置き換える | `200` | `Question` |
 | `POST` | [`/api/questions/{questionId}/close`](#post-apiquestionsquestionidclose) | 自分の質問を閉じる | `200` | `ClosedQuestion` |
-| `POST` | [`/api/questions/{questionId}/interest`](#post-apiquestionsquestionidinterest) | 自分の「気になる」を付ける | `200` | `QuestionInterest` |
-| `DELETE` | [`/api/questions/{questionId}/interest`](#delete-apiquestionsquestionidinterest) | 自分の「気になる」を外す | `200` | `QuestionInterest` |
+| `POST` | [`/api/questions/{questionId}/interest`](#post-apiquestionsquestionidinterest) | 自分の「気になる」を付ける | `200` | `QuestionReactions` |
+| `DELETE` | [`/api/questions/{questionId}/interest`](#delete-apiquestionsquestionidinterest) | 自分の「気になる」を外す | `200` | `QuestionReactions` |
+| `POST` | [`/api/questions/{questionId}/stamps/{stampId}`](#post-apiquestionsquestionidstampsstampid) | 質問にスタンプを付ける | `200` | `QuestionReactions` |
+| `DELETE` | [`/api/questions/{questionId}/stamps/{stampId}`](#delete-apiquestionsquestionidstampsstampid) | 質問に自分が付けたスタンプを取り消す | `200` | `QuestionReactions` |
 | `POST` | [`/api/questions/{questionId}/answers`](#post-apiquestionsquestionidanswers) | 質問に回答を投稿する | `201` | `Answer` |
 | `PATCH` | [`/api/answers/{answerId}`](#patch-apianswersanswerid) | 自分の回答を編集する | `200` | `Answer` |
 | `POST` | [`/api/answers/{answerId}/heart`](#post-apianswersansweridheart) | 質問者が回答にハートを付ける | `200` | `AnswerReactions` |
@@ -210,7 +212,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 | レスポンス | 内容 |
 | --- | --- |
-| `items` | `QuestionListItem` の配列。各要素は `id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`lastActivityAt`、`interested`、`interestCount` を含む |
+| `items` | `QuestionListItem` の配列。各要素は `id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`lastActivityAt`、`interested`、`interestCount` を含む。スタンプ（`stamps`）は一覧には含めず、`Question` を返す各エンドポイント（投稿・詳細・編集・タグ置換・クローズ）に含める |
 | `page`、`pageSize` | ページ番号と 1 ページの件数 |
 | `total` | 検索条件に一致した質問の総数。ページ分割前に集計 |
 | `unansweredCount` | 全体の未回答件数。検索条件やページにかかわらず、`status=open` かつ `answerCount` が 0 の質問を集計 |
@@ -232,7 +234,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 {"title":"Vue の型定義について","body":"型を共有する方法を教えてください。","category":"SysAd","tags":["Vue","TypeScript"]}
 ```
 
-成功すると `201` で、一覧の項目に `body` を加えた `Question` を返します。初期状態は `open`、`answerCount` と `interestCount` は 0 で、`createdAt`、`updatedAt`、`lastActivityAt` は同じです。
+成功すると `201` で、一覧の項目に `body` と `stamps` を加えた `Question` を返します。初期状態は `open`、`answerCount` と `interestCount` は 0、`stamps` は `[]` で、`createdAt`、`updatedAt`、`lastActivityAt` は同じです。
 
 投稿後は返された `id` で詳細画面に移動します。再送すると別の質問が作成されるため、画面遷移に失敗した場合は遷移だけを再試行します。
 
@@ -279,18 +281,18 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で次の項目を含む `QuestionInterest` を返します。
+成功時は `200 OK` で操作後の `QuestionReactions` を返します。
 
 | 項目 | 内容 |
 | --- | --- |
-| `id` | 質問 ID |
 | `interested` | 操作後に閲覧者自身が「気になる」を付けているか |
 | `interestCount` | 操作後に「気になる」を付けている部員の合計人数 |
+| `stamps` | 操作後に質問に付いているスタンプの一覧（`StampReaction` の配列） |
 
 #### 補足
 
 - リクエストボディなしで送ります。
-- 既に付けている状態で再送しても、「気になる」は部員ごとに 1 つまでで、`200 OK` と操作後の状態および人数を返します。
+- 既に付けている状態で再送しても、「気になる」は部員ごとに 1 つまでで、`200 OK` と操作後の `QuestionReactions` を返します。スタンプには影響しません。
 - 質問が存在しない場合は `404 Not Found` を返します。
 
 ### `DELETE /api/questions/{questionId}/interest`
@@ -305,19 +307,53 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 #### レスポンス
 
-成功時は `200 OK` で次の項目を含む `QuestionInterest` を返します。
+成功時は `200 OK` で操作後の `QuestionReactions` を返します。
 
 | 項目 | 内容 |
 | --- | --- |
-| `id` | 質問 ID |
 | `interested` | 操作後に閲覧者自身が「気になる」を付けているか |
 | `interestCount` | 操作後に「気になる」を付けている部員の合計人数 |
+| `stamps` | 操作後に質問に付いているスタンプの一覧（`StampReaction` の配列） |
 
 #### 補足
 
 - リクエストボディなしで送ります。
-- 付けていない状態で送っても、`200 OK` と操作後の状態および人数を返します。
+- 付けていない状態で送っても、`200 OK` と操作後の `QuestionReactions` を返します。スタンプには影響しません。
 - 質問が存在しない場合は `404 Not Found` を返します。
+
+### `POST /api/questions/{questionId}/stamps/{stampId}`
+
+同じ部員が同じ質問に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。質問者本人も操作でき、閉じた質問にも付けられます。サーバーは `stampId` が traQ に存在するスタンプかを確認し、存在しなければ `404 Not Found` を返します。同じ `stampId` を再送しても人数は増えず、`200` で対象の `stamped` が `true` の `QuestionReactions` を返します。他のスタンプや「気になる」は変わりません。
+
+キャッシュ未取得の状態で traQ API に接続できない場合は `503 Service Unavailable` を返します。なお、traQ で新規追加された直後のスタンプは、サーバー側のスタンプ一覧キャッシュの再取得間隔により一時的に `404 Not Found` になることがあります。
+
+### `DELETE /api/questions/{questionId}/stamps/{stampId}`
+
+指定したスタンプの自分の分だけを取り消し、操作後の `QuestionReactions` を返します。自分が付けていない場合も `200` を返します。traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行いません。他の部員のスタンプ、他の種類のスタンプ、「気になる」には影響しません。
+
+| 取り消し前の状態 | 操作後の `stamps` |
+| --- | --- |
+| 自分と他の部員が付けている | 対象の `count` が 1 減り、`stamped` は `false` になる |
+| 自分だけが付けている | 対象の要素を配列から除く。残りがなければ `[]` を返す |
+| 自分は付けていない | 変化なし |
+
+スタンプの付与・取り消しはどちらもボディ不要です。サーバーは `stampId` がハイフン付き 36 文字の UUID 形式か検証し、不正な形式なら `400` を返します。大文字は小文字に正規化します。
+
+### 質問へのリアクションのレスポンス
+
+「気になる」とスタンプの付与・取り消しでは、操作後の `QuestionReactions` を返します。
+
+```json
+{
+  "interested": true,
+  "interestCount": 3,
+  "stamps": [
+    {"stampId":"56bc4c03-1650-4c1a-8db3-879cf11c14be","count":2,"stamped":true,"createdAt":"2026-12-15T01:05:00.000000Z"}
+  ]
+}
+```
+
+`stamps` の各要素（`StampReaction`）はスタンプ ID ごとに集計し、`createdAt` の昇順、同時刻なら `stampId` の昇順で返します。`count` はそのスタンプを付けている人数（1 以上）、`stamped` は閲覧者自身が付けているかどうかを表します。最初に付けた人が取り消しても、1 人以上残っている間は `createdAt` と表示順を維持します。全員が取り消した後に付け直すと、その時点が新しい `createdAt` になります。
 
 ### `POST /api/questions/{questionId}/answers`
 
@@ -343,7 +379,7 @@ traQ に登録されているスタンプの一覧または入力補完候補を
 
 同じ部員が同じ回答に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。サーバーは `stampId` が traQ に存在するスタンプかを確認し、存在しなければ `404 Not Found` を返します。同じ `stampId` を再送しても人数は増えず、`200` で対象の `stamped` が `true` の `AnswerReactions` を返します。他のスタンプやハートは変わりません。
 
-キャッシュ未取得の状態で traQ API に接続できない場合は `503 Service Unavailable` を返します。
+キャッシュ未取得の状態で traQ API に接続できない場合は `503 Service Unavailable` を返します。なお、traQ で新規追加された直後のスタンプは、サーバー側のスタンプ一覧キャッシュの再取得間隔により一時的に `404 Not Found` になることがあります。
 
 ### `DELETE /api/answers/{answerId}/stamps/{stampId}`
 
