@@ -71,6 +71,6 @@ curl -H 'X-Forwarded-User: mock-alice' \
   - `embedding.go`: 埋め込み API クライアント、`FakeEmbedder`、および float16 変換
   - `vector_index.go`: ベクトルのインメモリ保持、類似度検索、およびバックグラウンド同期ワーカー
   - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
-  - `profile.go` / `questions.go` / `tags.go` / `question_interests.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
+  - `profile.go` / `questions.go` / `tags.go` / `question_reactions.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

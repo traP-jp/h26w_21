@@ -254,12 +254,12 @@ export interface paths {
     put?: never;
     /**
      * 質問に「気になる」を付ける
-     * @description 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+     * @description 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
      */
     post: operations["addQuestionInterest"];
     /**
      * 質問の「気になる」を外す
-     * @description 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+     * @description 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。スタンプには影響しない。
      */
     delete: operations["removeQuestionInterest"];
     options?: never;
@@ -282,16 +282,19 @@ export interface paths {
     put?: never;
     /**
      * 質問にスタンプを付ける
-     * @description 質問の開閉を問わず、質問者を含む全部員が複数種類のスタンプを付けられる。1 回につき 1 種類を指定する。
-     *     同じ部員が同じスタンプを再送しても人数は増えず、stamped が true の状態を返す。
-     *     質問の updatedAt と lastActivityAt は変わらない。
+     * @description 同じ部員が同じ質問に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+     *     質問者自身も、質問の開閉を問わず操作できる。
+     *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+     *     同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
+     *     対象の stamped は true になり、他のスタンプや「気になる」には影響しない。
      */
     post: operations["addQuestionStamp"];
     /**
      * 質問に自分が付けたスタンプを取り消す
-     * @description 自分の分だけを取り消す。付けていない場合も人数を変えず 200 を返す。
-     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば一覧から除く。
-     *     traQ から削除されたスタンプも取り消せる。質問の updatedAt と lastActivityAt は変わらない。
+     * @description 指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+     *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+     *     他のスタンプや「気になる」には影響しない。
      */
     delete: operations["removeQuestionStamp"];
     options?: never;
@@ -507,7 +510,7 @@ export interface components {
       /**
        * @description 質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
        *     質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-       *     カテゴリ・タグの変更、手動・自動クローズ、「気になる」、質問・回答へのリアクション、同じ内容の再送では変わらない。
+       *     カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
        */
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
@@ -517,6 +520,8 @@ export interface components {
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
+      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      stamps: components["schemas"]["StampReaction"][];
     };
     ClosedQuestion: components["schemas"]["Question"] & {
       /** @constant */
@@ -560,10 +565,25 @@ export interface components {
      * @description この質問に「気になる」を付けている部員の人数。
      */
     InterestCount: number;
-    QuestionInterest: {
-      id: components["schemas"]["PostId"];
+    /**
+     * @example {
+     *       "interested": true,
+     *       "interestCount": 3,
+     *       "stamps": [
+     *         {
+     *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *           "count": 2,
+     *           "stamped": true,
+     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *         }
+     *       ]
+     *     }
+     */
+    QuestionReactions: {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      stamps: components["schemas"]["StampReaction"][];
     };
     /**
      * Format: uuid
@@ -583,9 +603,6 @@ export interface components {
     StampList: {
       items: components["schemas"]["Stamp"][];
     };
-    /** @description 質問に付いたスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。 */
-    QuestionStamps: components["schemas"]["StampReaction"][];
-    AnswerStamp: components["schemas"]["StampReaction"];
     StampReaction: {
       stampId: components["schemas"]["StampId"];
       /**
@@ -621,7 +638,7 @@ export interface components {
       /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
       hearted: boolean;
       /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
-      stamps: components["schemas"]["AnswerStamp"][];
+      stamps: components["schemas"]["StampReaction"][];
     };
     Answer: {
       id: components["schemas"]["PostId"];
@@ -662,13 +679,13 @@ export interface components {
         "application/json": components["schemas"]["Question"];
       };
     };
-    /** @description 操作後の「気になる」の状態と人数 */
-    UpdatedQuestionInterest: {
+    /** @description 操作後の質問のリアクション */
+    UpdatedQuestionReactions: {
       headers: {
         [name: string]: unknown;
       };
       content: {
-        "application/json": components["schemas"]["QuestionInterest"];
+        "application/json": components["schemas"]["QuestionReactions"];
       };
     };
     /** @description 操作後の質問スタンプ一覧 */
@@ -1070,7 +1087,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0。 */
+      /** @description 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0、stamps は空配列。 */
       201: {
         headers: {
           [name: string]: unknown;
@@ -1096,7 +1113,8 @@ export interface operations {
            *       "updatedAt": "2026-12-15T01:00:00.000000Z",
            *       "lastActivityAt": "2026-12-15T01:00:00.000000Z",
            *       "interested": false,
-           *       "interestCount": 0
+           *       "interestCount": 0,
+           *       "stamps": []
            *     }
            */
           "application/json": components["schemas"]["Question"];
@@ -1222,7 +1240,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["UpdatedQuestionInterest"];
+      200: components["responses"]["UpdatedQuestionReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
@@ -1241,7 +1259,50 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["UpdatedQuestionInterest"];
+      200: components["responses"]["UpdatedQuestionReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  removeQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];

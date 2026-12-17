@@ -93,7 +93,7 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 	}
 
 	var saved answerRow
-	var stampsByAnswer map[int32][]AnswerStamp
+	var stampsByAnswer map[int32][]StampReaction
 	var bodyChanged bool
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &questionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
