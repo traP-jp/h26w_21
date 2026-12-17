@@ -24,6 +24,14 @@ export const QUESTION_SORTS = [
 
 const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;
 
+/** MySQL の utf8mb4_0900_as_ci 相当の照合向けに全角半角・ひらがなカタカナ・大小文字を正規化する。 */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(/[\u30A1-\u30F6]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60))
+    .toLowerCase();
+}
+
 export function normalizeTag(input: string) {
   return input.replace(/^[#\s\u0085]+/, "").replace(/[\s\u0085]+$/, "");
 }
@@ -48,6 +56,22 @@ export function tagValidationError(tag: string) {
     return "タグに改行は使えません。";
   }
   return "タグの形式が不正です。";
+}
+
+export function tagChoices(
+  suggestions: readonly string[],
+  selected: readonly string[],
+  query: string,
+) {
+  const items = suggestions.filter((tag) => !selected.includes(tag));
+  if (!query || selected.includes(query) || items.includes(query)) return { items };
+  return { items: [...items, query], creation: query };
+}
+
+export function moveTagSelection(key: string, shift: boolean, index: number, count: number) {
+  if (count < 2 || !["Tab", "ArrowUp", "ArrowDown"].includes(key)) return;
+  const step = key === "ArrowUp" || (key === "Tab" && shift) ? -1 : 1;
+  return (index + step + count) % count;
 }
 
 export function questionTagsError(tags: readonly string[]) {
@@ -97,7 +121,7 @@ export function sameTags(a: readonly string[], b: readonly string[]) {
 
 export function updateTags(current: readonly string[], values: readonly string[]) {
   const next = new Set(values.map(normalizeTag).filter(Boolean));
-  // VCombobox は既存のタグを再入力すると末尾に移すため、残すタグは元の順序を保つ。
+  // 再入力したタグも含め、残すタグは元の順序を保つ。
   const retained = current.filter((tag) => next.delete(tag));
   return [...retained, ...next];
 }

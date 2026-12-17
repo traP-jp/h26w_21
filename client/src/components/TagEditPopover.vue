@@ -29,6 +29,7 @@
 
       <form class="popover-form" @submit.prevent="submit">
         <QuestionTagInput
+          inline
           v-model="draftTags"
           v-model:input-error="tagInputError"
           :input-id="inputId"
@@ -36,9 +37,9 @@
           :active="open"
           :error-message="tagsError || saveError"
         />
-        <p class="hint">Enterで追加・最大{{ MAX_TAG_COUNT }}件</p>
 
         <div class="popover-footer">
+          <span class="hint">最大{{ MAX_TAG_COUNT }}件</span>
           <v-btn variant="text" size="small" :disabled="saving" @click="open = false">
             キャンセル
           </v-btn>
@@ -114,8 +115,8 @@ async function submit() {
 
 <style scoped>
 .tag-edit-card {
-  width: min(420px, calc(100vw - 24px));
-  padding: 16px 18px;
+  width: min(424px, calc(100vw - 24px));
+  padding: 18px 19px;
   border-color: var(--border);
 }
 
@@ -144,15 +145,16 @@ async function submit() {
 }
 
 .hint {
-  margin: 0;
-  font-size: 11px;
+  margin-right: auto;
+  font-size: 12px;
   line-height: 16px;
   color: var(--text-muted);
 }
 
 .popover-footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
 }

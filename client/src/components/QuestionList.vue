@@ -12,12 +12,12 @@
         <div class="skeleton-badges">
           <span class="skel skel-badge-sm" />
           <span class="skel skel-badge-md" />
-          <span class="skel skel-badge-lg" />
         </div>
         <div class="skeleton-title">
           <span class="skel skel-line-long" />
           <span class="skel skel-line-short" />
         </div>
+        <span class="skel skel-badge-lg" />
         <div class="skeleton-footer">
           <div class="skeleton-author">
             <span class="skel skel-avatar" />
@@ -108,10 +108,15 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 152px;
+  height: 208px;
+  border: 1px solid var(--border-card);
   padding: 18px 20px 16px;
   border-radius: var(--radius-md);
   background-color: var(--surface);
+}
+
+.skeleton-badges {
+  justify-content: space-between;
 }
 
 .skeleton-badges,

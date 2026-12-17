@@ -69,12 +69,12 @@
           :class="{ 'is-mine': stamp.stamped }"
           :disabled="disabled"
           :aria-pressed="stamp.stamped"
-          :title="`:${stampName(stamp.stampId)}:`"
           :aria-label="`:${stampName(stamp.stampId)}: ${stamp.count}件`"
           @click="emit('toggle-stamp', stamp.stampId)"
         >
           <StampImage :id="stamp.stampId" :size="16" />
           <span class="stamp-count">{{ stamp.count }}</span>
+          <ReactionPreview :reaction="stamp" />
         </button>
 
         <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('toggle-stamp', $event)">
@@ -131,6 +131,7 @@ import MarkdownBody from "./MarkdownBody.vue";
 import PostAuthor from "./PostAuthor.vue";
 import PostEditDialog from "./PostEditDialog.vue";
 import QuestionHeading from "./QuestionHeading.vue";
+import ReactionPreview from "./ReactionPreview.vue";
 import StampImage from "./StampImage.vue";
 import StampPickerMenu from "./StampPickerMenu.vue";
 

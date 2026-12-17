@@ -7,6 +7,7 @@ import {
   isCategory,
   isValidTag,
   MAX_TAG_LENGTH,
+  normalizeForSearch,
   MAX_SEARCH_LENGTH,
   QUESTION_SORTS,
 } from "../../lib/question";
@@ -16,7 +17,6 @@ import {
   type Schemas,
   findQuestion,
   invalid,
-  normalizeForSearch,
   parseRawSearchParams,
   positiveInt,
   trimUnicodeWhitespace,

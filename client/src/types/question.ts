@@ -3,6 +3,7 @@ import type { components, operations } from "../gen/api-types";
 type Schemas = components["schemas"];
 export type Category = Schemas["Category"];
 // 現行の Go API では省略されるプレビュー用の情報。
+export type StampReaction = Schemas["StampReaction"] & { memberPreview?: MemberProfile[] };
 export type QuestionExtras = { bodyPreview?: string; interestPreview?: MemberProfile[] };
 export type QuestionSummary = Schemas["QuestionListItem"] & QuestionExtras;
 export type QuestionDetail = Schemas["QuestionDetail"] & QuestionExtras;

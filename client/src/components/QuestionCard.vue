@@ -1,6 +1,6 @@
 <template>
   <article ref="card" class="card" @click="navigateToDetail">
-    <QuestionBadges :question="question" :max-tags="3" />
+    <QuestionBadges :question="question" card />
 
     <h2 class="card-title">
       <RouterLink :to="detailLocation" class="card-title-link" @click.stop>
@@ -9,6 +9,9 @@
     </h2>
 
     <p class="body-preview">{{ question.bodyPreview ?? preview }}</p>
+    <div v-if="question.tags.length" class="card-tags">
+      <QuestionTags :tags="question.tags" :max-tags="3" />
+    </div>
     <div class="card-footer" :class="{ 'with-stamps': question.stamps?.length }">
       <div class="author-meta">
         <v-avatar size="20" color="border" class="mini-avatar" aria-hidden="true">
@@ -26,8 +29,12 @@
           v-for="s in question.stamps.slice(0, 3)"
           :key="s.stampId"
           :class="{ 'is-mine': s.stamped }"
-          ><StampImage :id="s.stampId" :size="16" />{{ s.count }}</span
+          tabindex="0"
+          :aria-label="`スタンプ ${s.count}件`"
         >
+          <StampImage :id="s.stampId" :size="16" />{{ s.count }}
+          <ReactionPreview :reaction="s" />
+        </span>
         <small v-if="question.stamps.length > 3">+{{ question.stamps.length - 3 }}</small>
       </div>
       <div class="metrics">
@@ -59,6 +66,8 @@ import { bodyPreview } from "../lib/question";
 import type { QuestionSummary } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
 import QuestionInterestButton from "./QuestionInterestButton.vue";
+import QuestionTags from "./QuestionTags.vue";
+import ReactionPreview from "./ReactionPreview.vue";
 import StampImage from "./StampImage.vue";
 
 const props = defineProps<{
@@ -114,7 +123,7 @@ function navigateToDetail(event: MouseEvent) {
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   height: 100%;
   min-height: 136px;
   padding: 18px 20px 16px;
@@ -131,9 +140,12 @@ function navigateToDetail(event: MouseEvent) {
 
 .card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 18px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
   font-weight: 700;
-  line-height: 23px;
+  line-height: 27px;
 }
 
 .card-title-link {
@@ -155,10 +167,16 @@ function navigateToDetail(event: MouseEvent) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
-  line-height: 20px;
+  line-height: 21px;
   margin: 0;
+}
+.card-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 .card-stamps {
   flex-wrap: wrap;
@@ -180,13 +198,11 @@ function navigateToDetail(event: MouseEvent) {
   background: var(--primary-soft);
   color: var(--primary);
 }
-.card-footer.with-stamps {
-  flex-wrap: wrap;
-}
 .with-stamps .author-meta {
   flex-basis: 100%;
 }
 .card-footer {
+  flex-wrap: wrap;
   margin-top: auto;
   display: flex;
   align-items: center;
@@ -226,6 +242,7 @@ function navigateToDetail(event: MouseEvent) {
 }
 
 .metrics {
+  margin-left: auto;
   display: flex;
   flex-shrink: 0;
   align-items: center;

@@ -58,14 +58,6 @@ export function trimUnicodeWhitespace(text: string): string {
   return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 }
 
-/** MySQL の utf8mb4_0900_as_ci 相当の照合向けに全角半角・ひらがなカタカナ・大小文字を正規化する。 */
-export function normalizeForSearch(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[\u30A1-\u30F6]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60))
-    .toLowerCase();
-}
-
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

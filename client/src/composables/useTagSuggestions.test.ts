@@ -58,6 +58,24 @@ describe("useTagInputSuggestions", () => {
     }
   });
 
+  test("一覧取得後は入力直後に候補を返し、10件を超えても完全一致を優先する", async () => {
+    const scope = effectScope();
+    const items = [...Array.from({ length: 12 }, (_, i) => i + "Go"), "Go", "シェーダー"];
+    server.use(http.get(`${API_BASE}/api/tags`, () => HttpResponse.json({ items })));
+    try {
+      const search = ref("");
+      const result = scope.run(() => useTagInputSuggestions(() => search.value))!;
+      await vi.waitFor(() => expect(result.existingTags.value).not.toBeNull());
+      search.value = "#Go";
+      expect(result.suggestions.value).toHaveLength(10);
+      expect(result.suggestions.value[0]).toBe("Go");
+      search.value = "しぇ";
+      expect(result.suggestions.value).toEqual(["シェーダー"]);
+    } finally {
+      scope.stop();
+    }
+  });
+
   test("初期カタログの読み込み完了前は isNewTag が false を返す", async () => {
     let resolveFetch!: () => void;
     const gate = new Promise<void>((resolve) => {

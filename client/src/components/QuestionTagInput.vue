@@ -1,10 +1,18 @@
 <template>
-  <v-combobox
+  <v-autocomplete
     :id="inputId"
-    ref="comboboxRef"
+    :search="search"
+    :aria-activedescendant="activeTag ? optionId(activeIndex) : undefined"
+    :menu-props="menuProps"
+    variant="outlined"
+    density="compact"
+    bg-color="surface"
+    base-color="border"
+    color="primary"
+    menu-icon=""
     v-model:menu="menuOpen"
     :model-value="tags"
-    :items="suggestions"
+    :items="options"
     autocomplete="suppress"
     name="tag-entry"
     :disabled="disabled"
@@ -12,65 +20,47 @@
     :messages="newTagNotice"
     :class="{ 'has-new-tags': !!newTagNotice }"
     hide-details="auto"
-    :hide-no-data="!canCreateCandidate"
+    hide-no-data
     multiple
     no-filter
-    trim-values
+    chips
     closable-chips
     placeholder="タグを追加..."
-    @keydown.tab.capture="completeTag"
+    @keydown.capture="onKeydown"
     @compositionstart="composing = true"
     @compositionend="composing = false"
     @blur="composing = false"
-    @update:search="search = $event"
-    @update:focused="focused = $event"
+    @update:search="onSearch"
+    @update:focused="onFocus"
     @update:model-value="setTags"
   >
     <template #prepend-item>
-      <template v-if="canCreateCandidate">
-        <v-list-item
-          link
-          slim
-          class="create-tag-item"
-          :aria-label="`新しいタグ「#${candidateTag}」を追加`"
-          @click.stop="addCandidateTag"
-        >
-          <template #prepend>
-            <v-icon :icon="mdiPlusCircleOutline" size="18" color="primary" />
-          </template>
-          <v-list-item-title class="create-tag-title">#{{ candidateTag }}</v-list-item-title>
-          <v-list-item-subtitle class="create-tag-subtitle">
-            新しいタグとして追加（Enter）
-          </v-list-item-subtitle>
-          <template #append>
-            <span class="new-tag-badge">新規</span>
-          </template>
-        </v-list-item>
-        <v-divider v-if="suggestions.length > 0" class="create-tag-divider" />
-      </template>
+      <p v-if="onlyNew" class="empty-tags">一致するタグがありません</p>
     </template>
-
-    <template #no-data />
-
-    <template #item="{ props: itemProps, item }">
+    <template #item="{ props: itemProps, item, index }">
       <v-list-item
         v-bind="itemProps"
-        :title="`#${item}`"
-        :class="{ 'tab-target': item === tabTarget }"
+        :id="optionId(index)"
+        class="tag-option"
+        :class="{ 'is-current': item === activeTag, 'is-create': item === creation }"
+        :title="
+          item === creation
+            ? '「' + item + '」を' + (isNewTag(item) ? '新規追加' : '追加')
+            : '#' + item
+        "
+        :aria-selected="item === activeTag"
+        @mousemove="activeIndex = index"
       >
-        <template #append v-if="item === tabTarget"
-          ><span class="tab-hint">Tab で選択</span></template
-        >
-        <template #prepend="{ isSelected }">
-          <v-checkbox-btn
-            :model-value="isSelected"
-            :ripple="false"
-            tabindex="-1"
-            aria-hidden="true"
-            @click.prevent
-          />
+        <template v-if="item === creation" #prepend>
+          <v-icon :icon="mdiPlusCircleOutline" size="18" />
         </template>
       </v-list-item>
+    </template>
+    <template #menu-footer v-if="activeTag">
+      <div class="keys" aria-hidden="true">
+        <span v-if="options.length > 1"><kbd>Tab</kbd> / <kbd>↑</kbd><kbd>↓</kbd> 選択</span>
+        <span><kbd>Enter</kbd> 確定</span>
+      </div>
     </template>
 
     <template #chip="{ props, item }">
@@ -87,19 +77,21 @@
         <span v-if="isNewTag(item)" class="chip-new-badge">新規</span>
       </v-chip>
     </template>
-  </v-combobox>
+  </v-autocomplete>
+  <div v-if="inline" ref="menuHost" class="tag-menu-host" />
 </template>
 
 <script setup lang="ts">
 import { mdiPlusCircleOutline } from "@mdi/js";
 import { computed, nextTick, ref, watch } from "vue";
-import type { VCombobox } from "vuetify/components";
 
 import { useTagInputSuggestions } from "../composables/useTagSuggestions";
 import {
   MAX_TAG_COUNT,
+  moveTagSelection,
   normalizeTag,
   sameTags,
+  tagChoices,
   tagValidationError,
   updateTags,
 } from "../lib/question";
@@ -107,11 +99,28 @@ import {
 const tags = defineModel<string[]>({ required: true });
 const inputError = defineModel<string>("inputError", { default: "" });
 const fieldProps = withDefaults(
-  defineProps<{ inputId: string; disabled: boolean; active?: boolean; errorMessage?: string }>(),
+  defineProps<{
+    inputId: string;
+    disabled: boolean;
+    inline?: boolean;
+    active?: boolean;
+    errorMessage?: string;
+  }>(),
   { active: true },
 );
 
-const comboboxRef = ref<VCombobox | null>(null);
+const menuHost = ref<HTMLElement>();
+const menuProps = computed(() =>
+  menuHost.value
+    ? {
+        attach: menuHost.value,
+        locationStrategy: "static" as const,
+        scrollStrategy: "none" as const,
+        transition: false as const,
+        maxHeight: 260,
+      }
+    : { offset: 5, maxHeight: 320 },
+);
 const menuOpen = ref(false);
 const focused = ref(false);
 const search = ref("");
@@ -134,14 +143,22 @@ const searchError = computed(() => {
 const combinedError = computed(() => searchError.value || fieldProps.errorMessage || "");
 
 const candidateTag = computed(() => normalizeTag(search.value));
-const canCreateCandidate = computed(
-  () =>
-    !composing.value &&
-    !!candidateTag.value &&
-    !searchError.value &&
-    !tags.value.includes(candidateTag.value) &&
-    isNewTag(candidateTag.value),
+const choices = computed(() => {
+  if (composing.value || searchError.value || tags.value.length >= MAX_TAG_COUNT)
+    return { items: [] };
+  return tagChoices(suggestions.value, tags.value, candidateTag.value);
+});
+const options = computed(() => choices.value.items);
+const creation = computed(() => choices.value.creation);
+const onlyNew = computed(
+  () => creation.value && options.value.length === 1 && isNewTag(creation.value),
 );
+const activeIndex = ref(0);
+const activeTag = computed(() =>
+  menuOpen.value && candidateTag.value ? options.value[activeIndex.value] : undefined,
+);
+const optionId = (index: number) => fieldProps.inputId + "-option-" + index;
+
 const newSelectedTagCount = computed(() => tags.value.filter((tag) => isNewTag(tag)).length);
 const newTagNotice = computed(() =>
   !combinedError.value && newSelectedTagCount.value > 0
@@ -164,95 +181,131 @@ watch(
   },
 );
 
-watch(canCreateCandidate, async (canCreate) => {
-  if (!canCreate || !focused.value || menuOpen.value) return;
-  await nextTick();
-  if (canCreateCandidate.value && focused.value) {
-    menuOpen.value = true;
-  }
+watch(options, (items, previous) => {
+  // 通信中の候補更新でも手動で移動した行を維持する。
+  if (activeIndex.value)
+    activeIndex.value = Math.max(0, items.indexOf(previous[activeIndex.value]));
+});
+watch([search, menuOpen], () => {
+  activeIndex.value = 0;
 });
 
+function onFocus(value: boolean) {
+  focused.value = value;
+  if (value && candidateTag.value && options.value.length) menuOpen.value = true;
+}
+
+function onSearch(value: string) {
+  // フォーカス移動時に Vuetify が送るリセットで下書きを消さない。
+  if (focused.value) search.value = value;
+}
+
 function setTags(values: string[]) {
+  if (values.length > tags.value.length) {
+    search.value = "";
+    void nextTick(() => {
+      menuOpen.value = false;
+    });
+  }
   const next = updateTags(tags.value, values);
   if (!sameTags(tags.value, next)) tags.value = next;
 }
 
-const tabTarget = computed(() =>
-  candidateTag.value && !searchError.value && !composing.value
-    ? suggestions.value.find((t) => !tags.value.includes(t))
-    : undefined,
-);
-function completeTag(e: KeyboardEvent) {
-  const tag = tabTarget.value;
-  if (composing.value || e.altKey || e.metaKey || e.ctrlKey || e.isComposing || e.keyCode === 229)
+function onKeydown(event: KeyboardEvent) {
+  if (
+    !(event.target instanceof HTMLInputElement) ||
+    composing.value ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
     return;
-  // VCombobox はフォーカスを失うと自由入力を確定する。Tab では新規タグを作らない。
-  if (!menuOpen.value || !tag || e.shiftKey) {
-    if (search.value) clearSearch();
+  const { key } = event;
+  if (!candidateTag.value) return;
+  if (key === "Escape" && menuOpen.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    menuOpen.value = false;
     return;
   }
-  e.preventDefault();
-  e.stopPropagation();
-  addTag(tag);
-  menuOpen.value = false;
-}
-function addCandidateTag() {
-  const candidate = candidateTag.value;
-  if (!canCreateCandidate.value || !candidate) return;
-  addTag(candidate);
-}
-function addTag(candidate: string) {
-  setTags([...tags.value, candidate]);
-  clearSearch();
-}
-
-function clearSearch() {
-  if (comboboxRef.value) {
-    comboboxRef.value.search = "";
+  if (!menuOpen.value) return;
+  if (key === "Enter") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && activeTag.value) setTags([...tags.value, activeTag.value]);
+    return;
   }
-  search.value = "";
+  const next = moveTagSelection(key, event.shiftKey, activeIndex.value, options.value.length);
+  if (next === undefined) return;
+  event.preventDefault();
+  event.stopPropagation();
+  activeIndex.value = next;
+  void nextTick(() =>
+    document.getElementById(optionId(activeIndex.value))?.scrollIntoView({ block: "nearest" }),
+  );
 }
 </script>
 
 <style scoped>
-.tab-hint {
-  font-size: 12px;
+.tag-menu-host:empty {
+  display: none;
+}
+.tag-menu-host :deep(.v-overlay),
+.tag-menu-host :deep(.v-overlay__content) {
+  position: static;
+  width: 100%;
+}
+.tag-menu-host :deep(.v-overlay__content) {
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+.tag-option {
+  margin-inline: 5px;
+  padding-inline: 12px;
+  min-height: 40px;
+}
+.tag-option.is-current {
+  background: var(--primary-soft);
   color: var(--primary);
 }
-.tab-target {
-  background-color: var(--primary-soft);
-  border-radius: var(--radius-sm);
-  margin-inline: 4px;
-}
-
-.create-tag-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.create-tag-subtitle {
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 1;
-}
-
-.new-tag-badge {
-  flex-shrink: 0;
-  margin-left: 8px;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  background-color: var(--primary);
-  color: rgb(var(--v-theme-on-primary));
-  font-size: 10px;
+.is-current :deep(.v-list-item-title) {
   font-weight: 700;
-  line-height: 16px;
 }
-
-.create-tag-divider {
-  margin-block: 4px;
+.tag-option.is-create {
+  color: var(--primary);
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
 }
-
+.is-create :deep(.v-list-item-spacer) {
+  width: 8px;
+}
+.empty-tags {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+kbd {
+  display: inline-block;
+  font: inherit;
+  border: 1px solid var(--border-card);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 2px;
+}
 .v-chip.is-new-tag-chip {
   border-color: var(--primary-border);
   border-style: dashed;
