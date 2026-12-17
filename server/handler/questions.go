@@ -460,7 +460,7 @@ func (h *Handler) GetQuestion(c echo.Context) error {
 	me := currentMember(c)
 	var question questionRow
 	var answers []answerRow
-	var stampsByAnswer map[int32][]AnswerStamp
+	var stampsByAnswer map[int32][]StampReaction
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		question, err = readQuestion(ctx, tx, id, me.traqID)
 		if err != nil {

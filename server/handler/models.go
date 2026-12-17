@@ -36,7 +36,8 @@ type QuestionListItem struct {
 
 type Question struct {
 	QuestionListItem
-	Body string `json:"body"`
+	Body   string          `json:"body"`
+	Stamps []StampReaction `json:"stamps"`
 }
 
 type QuestionDetail struct {
@@ -63,13 +64,13 @@ type QuestionPage struct {
 	UnansweredCount int32              `json:"unansweredCount"`
 }
 
-type QuestionInterest struct {
-	ID            int32 `json:"id"`
-	Interested    bool  `json:"interested"`
-	InterestCount int32 `json:"interestCount"`
+type QuestionReactions struct {
+	Interested    bool            `json:"interested"`
+	InterestCount int32           `json:"interestCount"`
+	Stamps        []StampReaction `json:"stamps"`
 }
 
-type AnswerStamp struct {
+type StampReaction struct {
 	StampID   string `json:"stampId"`
 	Count     int32  `json:"count"`
 	Stamped   bool   `json:"stamped"`
@@ -77,8 +78,8 @@ type AnswerStamp struct {
 }
 
 type AnswerReactions struct {
-	Hearted bool          `json:"hearted"`
-	Stamps  []AnswerStamp `json:"stamps"`
+	Hearted bool            `json:"hearted"`
+	Stamps  []StampReaction `json:"stamps"`
 }
 
 type Answer struct {
@@ -115,20 +116,21 @@ func formatTimestamp(t time.Time) string {
 // DB から読んだ行。表示名は qa_profiles に未登録なら traQ ID になる。
 
 type questionRow struct {
-	ID             int32     `db:"id"`
-	AuthorID       string    `db:"author_id"`
-	DisplayName    string    `db:"display_name"`
-	Title          string    `db:"title"`
-	Body           string    `db:"body"`
-	Category       string    `db:"category"`
-	Status         string    `db:"status"`
-	CreatedAt      time.Time `db:"created_at"`
-	UpdatedAt      time.Time `db:"updated_at"`
-	LastActivityAt time.Time `db:"last_activity_at"`
-	AnswerCount    int32     `db:"answer_count"`
-	Interested     bool      `db:"interested"`
-	InterestCount  int32     `db:"interest_count"`
-	Tags           []string  `db:"-"`
+	ID             int32           `db:"id"`
+	AuthorID       string          `db:"author_id"`
+	DisplayName    string          `db:"display_name"`
+	Title          string          `db:"title"`
+	Body           string          `db:"body"`
+	Category       string          `db:"category"`
+	Status         string          `db:"status"`
+	CreatedAt      time.Time       `db:"created_at"`
+	UpdatedAt      time.Time       `db:"updated_at"`
+	LastActivityAt time.Time       `db:"last_activity_at"`
+	AnswerCount    int32           `db:"answer_count"`
+	Interested     bool            `db:"interested"`
+	InterestCount  int32           `db:"interest_count"`
+	Tags           []string        `db:"-"`
+	Stamps         []StampReaction `db:"-"`
 }
 
 func (q questionRow) listItem() QuestionListItem {
@@ -153,7 +155,11 @@ func (q questionRow) listItem() QuestionListItem {
 }
 
 func (q questionRow) question() Question {
-	return Question{QuestionListItem: q.listItem(), Body: q.Body}
+	stamps := q.Stamps
+	if stamps == nil {
+		stamps = []StampReaction{}
+	}
+	return Question{QuestionListItem: q.listItem(), Body: q.Body, Stamps: stamps}
 }
 
 type answerRow struct {
@@ -175,7 +181,7 @@ func (a answerRow) answer() Answer {
 		Author:     MemberProfile{DisplayName: a.DisplayName, TraqID: a.AuthorID},
 		CreatedAt:  formatTimestamp(a.CreatedAt),
 		UpdatedAt:  formatTimestamp(a.UpdatedAt),
-		Reactions:  AnswerReactions{Hearted: a.Hearted, Stamps: []AnswerStamp{}},
+		Reactions:  AnswerReactions{Hearted: a.Hearted, Stamps: []StampReaction{}},
 	}
 }
 
@@ -210,6 +216,11 @@ func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32, viewerID string) (
 		return row, err
 	}
 	row.Tags = tagsByQuestion[id]
+	stampsByQuestion, err := loadQuestionStamps(ctx, tx, []int32{id}, viewerID)
+	if err != nil {
+		return row, err
+	}
+	row.Stamps = stampsByQuestion[id]
 	return row, nil
 }
 

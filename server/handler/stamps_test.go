@@ -416,6 +416,87 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 	}
 }
 
+func TestQuestionStampsExistenceCheckWithMySQL(t *testing.T) {
+	db, _ := startTestDatabase(t)
+
+	var (
+		mu         sync.Mutex
+		statusCode = http.StatusOK
+		payload    = []handler.Stamp{
+			{ID: stampALower, Name: "thumbsup"},
+		}
+	)
+	traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		code := statusCode
+		items := slices.Clone(payload)
+		mu.Unlock()
+		if code != http.StatusOK {
+			http.Error(w, "upstream error", code)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(items)
+	}))
+	defer traqServer.Close()
+
+	clock := newFakeClock(time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC))
+	fetcher := handler.NewHTTPTraQStampFetcher(traqServer.URL, "token", traqServer.Client())
+	store := handler.NewStampStore(fetcher, handler.StampStoreConfig{
+		TTL:          10 * time.Minute,
+		MissCooldown: 30 * time.Second,
+		Now:          clock.Now,
+	})
+	e := testRouterWithStamps(db, store)
+
+	q := postQuestion(t, e, alice, `{"title":"質問スタンプ確認","body":"本文","category":"SysAd"}`)
+
+	// 存在するスタンプ（大文字 UUID）は 200
+	added := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampAUpper), alice, "", http.StatusOK))
+	if len(added.Stamps) != 1 || added.Stamps[0].StampID != stampALower {
+		t.Fatalf("added = %+v", added)
+	}
+
+	// UUID 形式は正しいが traQ に存在しないスタンプは 404
+	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampBLower), alice, "", http.StatusNotFound)
+
+	// traQ 側にスタンプが追加された後、クールダウン経過すれば POST が 200 になる
+	mu.Lock()
+	payload = append(payload, handler.Stamp{
+		ID: stampBLower, Name: "tada",
+	})
+	mu.Unlock()
+	clock.Advance(31 * time.Second)
+	addedB := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampBLower), alice, "", http.StatusOK))
+	if len(addedB.Stamps) != 2 {
+		t.Fatalf("addedB = %+v", addedB)
+	}
+
+	// traQ 側でスタンプが削除されても DELETE は存在確認を行わず 200 で取り消せる
+	mu.Lock()
+	payload = []handler.Stamp{
+		{ID: stampALower, Name: "thumbsup"},
+	}
+	mu.Unlock()
+	clock.Advance(11 * time.Minute)
+	removedB := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampBLower), alice, "", http.StatusOK))
+	if len(removedB.Stamps) != 1 || removedB.Stamps[0].StampID != stampALower {
+		t.Fatalf("removedB = %+v", removedB)
+	}
+
+	// キャッシュ未取得かつ traQ 障害時: POST は 503、DELETE は存在確認しないため 200
+	mu.Lock()
+	statusCode = http.StatusServiceUnavailable
+	mu.Unlock()
+	brokenStore := handler.NewStampStore(fetcher, handler.StampStoreConfig{Now: clock.Now})
+	brokenRouter := testRouterWithStamps(db, brokenStore)
+	apiRequest(t, brokenRouter, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampALower), bob, "", http.StatusServiceUnavailable)
+	removedA := decodeResponse[handler.QuestionReactions](t, apiRequest(t, brokenRouter, http.MethodDelete, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampALower), alice, "", http.StatusOK))
+	if len(removedA.Stamps) != 0 {
+		t.Fatalf("removedA = %+v", removedA)
+	}
+}
+
 func TestGetStampImage(t *testing.T) {
 	t.Parallel()
 	imageBytes := []byte{

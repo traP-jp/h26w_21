@@ -147,8 +147,8 @@ func (h *Handler) setAnswerStamp(c echo.Context, stamped bool) error {
 	return c.JSON(http.StatusOK, reactions)
 }
 
-func loadAnswerStamps(ctx context.Context, tx *sqlx.Tx, answerIDs []int32, viewerID string) (map[int32][]AnswerStamp, error) {
-	result := make(map[int32][]AnswerStamp, len(answerIDs))
+func loadAnswerStamps(ctx context.Context, tx *sqlx.Tx, answerIDs []int32, viewerID string) (map[int32][]StampReaction, error) {
+	result := make(map[int32][]StampReaction, len(answerIDs))
 	if len(answerIDs) == 0 {
 		return result, nil
 	}
@@ -176,7 +176,7 @@ func loadAnswerStamps(ctx context.Context, tx *sqlx.Tx, answerIDs []int32, viewe
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.AnswerID] = append(result[row.AnswerID], AnswerStamp{
+		result[row.AnswerID] = append(result[row.AnswerID], StampReaction{
 			StampID:   row.StampID,
 			Count:     row.Count,
 			Stamped:   row.Stamped,
@@ -197,7 +197,7 @@ func readAnswerReactions(ctx context.Context, tx *sqlx.Tx, answerID int32, viewe
 	}
 	stamps := stampsByAnswer[answerID]
 	if stamps == nil {
-		stamps = []AnswerStamp{}
+		stamps = []StampReaction{}
 	}
 	return AnswerReactions{Hearted: hearted, Stamps: stamps}, nil
 }

@@ -36,6 +36,8 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.POST("/questions/:questionId/close", h.CloseQuestion)
 	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
 	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
+	api.POST("/questions/:questionId/stamps/:stampId", h.AddQuestionStamp)
+	api.DELETE("/questions/:questionId/stamps/:stampId", h.RemoveQuestionStamp)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)
