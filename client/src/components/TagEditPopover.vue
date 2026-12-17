@@ -1,5 +1,11 @@
 <template>
-  <v-menu v-model="open" :close-on-content-click="false" location="top end" :offset="8">
+  <v-menu
+    v-model="open"
+    :transition="false"
+    :close-on-content-click="false"
+    location="top end"
+    :offset="8"
+  >
     <template #activator="{ props: menuProps }">
       <slot name="activator" :props="menuProps" />
     </template>

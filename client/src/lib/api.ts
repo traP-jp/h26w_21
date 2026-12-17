@@ -1,8 +1,10 @@
 import createClient from "openapi-fetch";
 
-import type { paths } from "../gen/api-types";
+import type { paths, components } from "../gen/api-types";
 import type {
   AuthorsQuery,
+  QuestionSummary,
+  QuestionDetail,
   NewQuestion,
   QuestionChanges,
   QuestionsQuery,
@@ -10,7 +12,13 @@ import type {
 } from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
-const api = createClient<paths>({ baseUrl: apiBase });
+// このブランチの OpenAPI にまだないスタンプ一覧の型を補う。
+export type Stamp = { id: string; name: string; emoji?: string };
+type StampResponse<T> = { responses: { 200: { content: { "application/json": T } } } };
+type StampPaths = {
+  "/api/stamps": { get: StampResponse<{ items: Stamp[] }> };
+};
+const api = createClient<paths & StampPaths>({ baseUrl: apiBase });
 
 export class ApiError extends Error {
   readonly status: number;
@@ -70,7 +78,10 @@ export async function updateMe(displayName: string) {
   return unwrap(await api.PATCH("/api/me", { body: { displayName } }));
 }
 
-export async function getQuestions(query: QuestionsQuery, signal: AbortSignal) {
+export async function getQuestions(
+  query: QuestionsQuery,
+  signal: AbortSignal,
+): Promise<Omit<components["schemas"]["QuestionPage"], "items"> & { items: QuestionSummary[] }> {
   return unwrap(await api.GET("/api/questions", { params: { query }, signal }));
 }
 
@@ -83,7 +94,10 @@ export async function setQuestionInterest(questionId: number, interested: boolea
   );
 }
 
-export async function getQuestionDetail(questionId: number, signal: AbortSignal) {
+export async function getQuestionDetail(
+  questionId: number,
+  signal: AbortSignal,
+): Promise<QuestionDetail> {
   return unwrap(
     await api.GET("/api/questions/{questionId}", { params: { path: { questionId } }, signal }),
   );
@@ -131,5 +145,18 @@ export async function setAnswerStamp(answerId: number, stampId: string, stamped:
     stamped
       ? await api.POST("/api/answers/{answerId}/stamps/{stampId}", { params })
       : await api.DELETE("/api/answers/{answerId}/stamps/{stampId}", { params }),
+  );
+}
+
+export async function getStamps() {
+  return unwrap(await api.GET("/api/stamps")).items;
+}
+
+export async function setQuestionStamp(questionId: number, stampId: string, stamped: boolean) {
+  const params = { path: { questionId, stampId } };
+  return unwrap(
+    stamped
+      ? await api.POST("/api/questions/{questionId}/stamps/{stampId}", { params })
+      : await api.DELETE("/api/questions/{questionId}/stamps/{stampId}", { params }),
   );
 }

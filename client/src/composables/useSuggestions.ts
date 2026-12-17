@@ -27,10 +27,10 @@ export function useSuggestions<T>(
   watch(
     [input, () => options?.paused?.() ?? false, () => options?.enabled?.() ?? true],
     ([raw, paused, enabled], _previous, onCleanup) => {
+      items.value = [];
       if (paused || !enabled) return;
       const query = config.normalize(raw);
       if ((!query && !config.allowEmpty) || (query && config.validate && !config.validate(query))) {
-        items.value = [];
         return;
       }
 

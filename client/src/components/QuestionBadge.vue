@@ -16,7 +16,7 @@ defineProps<{
   align-items: center;
   height: 22px;
   padding-inline: 8px;
-  border-radius: var(--radius-sm);
+  border-radius: 9999px;
   font-size: 11px;
   line-height: 16px;
   font-weight: 700;
@@ -39,7 +39,9 @@ defineProps<{
 }
 
 .badge.is-category {
-  background-color: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
   color: var(--text-secondary);
   font-weight: 500;
 }

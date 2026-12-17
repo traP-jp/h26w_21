@@ -276,3 +276,51 @@ test("formatRelativeOrDate は24時間未満を相対時間、24時間以上を�
   expect(formatRelativeOrDate("2026-12-15T22:00:00Z", base)).toBe("2時間前");
   expect(formatRelativeOrDate("2026-12-15T00:00:00Z", base)).toBe("2026/12/15");
 });
+
+test("スタンプ一覧 API がない場合は従来の回答用プリセットを使う", async () => {
+  server.use(
+    http.get("http://localhost:8080/api/stamps", () =>
+      HttpResponse.json({ message: "not found" }, { status: 404 }),
+    ),
+  );
+  const { loadCatalog, catalog, stampEmoji } = await import("./stamps");
+  await loadCatalog();
+  expect(catalog.value).toHaveLength(6);
+  expect(stampEmoji("56bc4c03-1650-4c1a-8db3-879cf11c14be")).toBe("👍");
+});
+
+test("質問スタンプを一覧と詳細に反映し、再送と取り消しを処理する", async () => {
+  const stamps = await api.getStamps();
+  const id = stamps.find((s) => s.name === "heart")!.id;
+  const before = await api.getQuestionDetail(42, signal);
+  for (const value of [id.toUpperCase(), id]) {
+    const added = await api.setQuestionStamp(42, value, true);
+    expect(added).toMatchObject([{ stampId: id, count: 1, stamped: true }]);
+  }
+  const after = await api.getQuestionDetail(42, signal);
+  expect(after.answers).toEqual(before.answers);
+  expect(after.lastActivityAt).toEqual(before.lastActivityAt);
+  const page = await api.getQuestions({}, signal);
+  expect(page.items.find((q) => q.id === 42)?.stamps).toEqual(after.stamps);
+  expect(await api.setQuestionStamp(42, id, false)).toEqual([]);
+  expect(await api.setQuestionStamp(42, id, false)).toEqual([]);
+  await expectApiError(api.setQuestionStamp(42, "invalid", true), 400);
+  await expectApiError(api.setQuestionStamp(42, "ffffffff-ffff-ffff-ffff-ffffffffffff", true), 404);
+});
+
+test("本文プレビューは改行をまとめ、30文字を超えた場合だけピリオド3つで省略する", async () => {
+  const prefix = "あ".repeat(28) + " 😀";
+  const { bodyPreview } = await import("./question");
+  expect(bodyPreview("あ".repeat(28) + "\n  😀続き")).toBe(prefix + "...");
+  expect(bodyPreview(prefix)).toBe(prefix);
+});
+test("スタンプ検索では完全一致、前方一致、部分一致の順に並べる", async () => {
+  const { matchStamps } = await import("./stamps");
+  const stamps = await api.getStamps();
+  expect(
+    matchStamps(stamps, " HEART ")
+      .slice(0, 2)
+      .map((s) => s.name),
+  ).toEqual(["heart", "heart_eyes"]);
+  expect(matchStamps(stamps, "missing")).toEqual([]);
+});

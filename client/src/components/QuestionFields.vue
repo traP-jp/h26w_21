@@ -12,7 +12,7 @@
     />
   </PostField>
 
-  <div :class="{ 'meta-row': creating }">
+  <div :class="creating ? 'meta-row' : 'meta-stack'">
     <PostField v-slot="{ id }" label="カテゴリ" :required="creating" class="category-field">
       <v-select
         :id="id"
@@ -58,6 +58,10 @@ const titleCounter = computed(() => `${postTextLength(draft.value.title)} / ${MA
 </script>
 
 <style scoped>
+.meta-stack {
+  display: contents;
+}
+
 .meta-row {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);

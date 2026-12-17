@@ -16,6 +16,7 @@ import {
   mockQuestions,
   viewer,
 } from "../data/questions";
+import { stampData } from "../data/stamps";
 import {
   type Schemas,
   findQuestion,
@@ -95,6 +96,26 @@ async function readAnswer(request: Request): Promise<string | Response | undefin
   return data.body;
 }
 
+function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, add: boolean) {
+  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) return invalid();
+  const stampId = raw.toLowerCase();
+  if (add && !stampData.some((s) => s.id === stampId)) return missing();
+  const found = kind === "questions" ? findQuestion(id) : findAnswerRecord(id);
+  if (found instanceof Response) return found;
+  const stamps = "answer" in found ? found.answer.reactions.stamps : found.stamps;
+  const existing = stamps.find((s) => s.stampId === stampId);
+  if (add && !existing)
+    stamps.push({ stampId, stamped: true, count: 1, createdAt: new Date().toISOString() });
+  if (existing && existing.stamped !== add) {
+    existing.stamped = add;
+    existing.count += add ? 1 : -1;
+    if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
+  }
+  stamps.sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.stampId.localeCompare(b.stampId),
+  );
+  return HttpResponse.json("answer" in found ? found.answer.reactions : stamps);
+}
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {
     const data = await readJsonBody(request);
@@ -232,51 +253,23 @@ export const questionDetailHandlers = [
     updateAnswerHeart(params.id, false),
   ),
 
-  http.post(`${apiBase}/api/answers/:id/stamps/:stampId`, ({ params }) => {
-    if (typeof params.stampId !== "string" || !UUID_PATTERN.test(params.stampId)) {
-      return invalid();
-    }
-    const found = findAnswerRecord(params.id);
-    if (found instanceof Response) return found;
-    const stampId = params.stampId.toLowerCase();
-    const stamps = found.answer.reactions.stamps;
-    const existing = stamps.find((s) => s.stampId === stampId);
-    if (existing) {
-      if (!existing.stamped) {
-        existing.count += 1;
-        existing.stamped = true;
-      }
-    } else {
-      stamps.push({
-        stampId,
-        count: 1,
-        stamped: true,
-        createdAt: new Date().toISOString(),
-      });
-      stamps.sort(
-        (a, b) => a.createdAt.localeCompare(b.createdAt) || a.stampId.localeCompare(b.stampId),
-      );
-    }
-    return HttpResponse.json<Schemas["AnswerReactions"]>(found.answer.reactions);
+  http.get(`${apiBase}/api/stamps`, () =>
+    HttpResponse.json({
+      items: stampData
+        .map(({ id, name }) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }),
+  ),
+  http.get(`${apiBase}/api/stamps/:id/image`, ({ params }) => {
+    const stamp = stampData.find((s) => s.id === params.id);
+    if (!stamp) return missing();
+    return new HttpResponse(stamp.svg, { headers: { "Content-Type": "image/svg+xml" } });
   }),
-
-  http.delete(`${apiBase}/api/answers/:id/stamps/:stampId`, ({ params }) => {
-    if (typeof params.stampId !== "string" || !UUID_PATTERN.test(params.stampId)) {
-      return invalid();
-    }
-    const found = findAnswerRecord(params.id);
-    if (found instanceof Response) return found;
-    const stampId = params.stampId.toLowerCase();
-    const stamps = found.answer.reactions.stamps;
-    const index = stamps.findIndex((s) => s.stampId === stampId);
-    if (index !== -1) {
-      const target = stamps[index];
-      if (target.stamped) {
-        target.count -= 1;
-        target.stamped = false;
-        if (target.count <= 0) stamps.splice(index, 1);
-      }
-    }
-    return HttpResponse.json<Schemas["AnswerReactions"]>(found.answer.reactions);
+  ...(["questions", "answers"] as const).flatMap((kind) => {
+    const path = `${apiBase}/api/${kind}/:id/stamps/:stampId`;
+    return [
+      http.post(path, ({ params }) => updateStamp(kind, params.id, params.stampId, true)),
+      http.delete(path, ({ params }) => updateStamp(kind, params.id, params.stampId, false)),
+    ];
   }),
 ];

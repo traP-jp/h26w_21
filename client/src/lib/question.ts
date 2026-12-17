@@ -1,6 +1,11 @@
 import type { Category, QuestionSort, QuestionSummary } from "../types/question";
 import { postTextLength } from "./post";
 
+export function bodyPreview(body: string) {
+  const chars = Array.from(body.trim().replace(/\s+/gu, " "));
+  return chars.slice(0, 30).join("") + (chars.length > 30 ? "..." : "");
+}
+
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
 export const MAX_TAG_LENGTH = 32;
 export const MAX_TAG_COUNT = 50;
@@ -117,8 +122,8 @@ export function authorValidationError(author: string) {
 
 export const QUESTION_TABS = [
   { value: "all", label: "すべて" },
-  { value: "open", label: "受付中" },
   { value: "unanswered", label: "未回答" },
+  { value: "open", label: "受付中" },
   { value: "closed", label: "クローズ済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];

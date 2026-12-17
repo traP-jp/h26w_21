@@ -44,6 +44,18 @@ html {
   font-size: 13px;
 }
 
+/* VListItemTitle の既定値 1rem (16px) を選択肢・メニューに合わせて抑える */
+.v-list-item-title {
+  font-size: 14px;
+}
+
+/* VAutocomplete の入力領域はクリック選択ではなくテキスト入力カーソルにする */
+.v-autocomplete .v-field,
+.v-autocomplete .v-field__input,
+.v-autocomplete .v-field__input input {
+  cursor: text;
+}
+
 .v-field--variant-outlined .v-field__outline {
   --v-field-border-opacity: 1;
 }

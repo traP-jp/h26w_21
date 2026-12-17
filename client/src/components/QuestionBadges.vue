@@ -1,9 +1,12 @@
 <template>
   <div class="badge-row">
-    <QuestionBadge :type="question.status">
+    <QuestionBadge v-if="question.status === 'open' && question.answerCount === 0" type="unanswered"
+      >未回答</QuestionBadge
+    >
+    <QuestionBadge v-else :type="question.status">
       {{ QUESTION_STATUS_LABELS[question.status] }}
     </QuestionBadge>
-    <QuestionBadge v-if="question.answerCount === 0" type="unanswered">未回答</QuestionBadge>
+
     <QuestionBadge type="category">{{ question.category }}</QuestionBadge>
 
     <RouterLink

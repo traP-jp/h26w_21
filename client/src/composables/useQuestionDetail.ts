@@ -6,8 +6,10 @@ import {
   replaceQuestionTags,
   setAnswerHeart,
   setAnswerStamp,
+  setQuestionStamp,
   setQuestionInterest,
 } from "../lib/api";
+import { rememberStamp } from "../lib/stamps";
 import type { MemberProfile, QuestionDetail, SavedPost } from "../types/question";
 import { useMe } from "./useMe";
 import { useRequestSignal } from "./useRequestSignal";
@@ -37,15 +39,15 @@ export function useQuestionDetail(questionId: () => number) {
   let togglingInterest = false;
   const pendingHeartIds = new Set<number>();
   const pendingStampKeys = new Set<string>();
-  const reactionQueues = new Map<number, Promise<void>>();
+  const reactionQueues = new Map<string, Promise<void>>();
 
-  function enqueueReaction(answerId: number, task: () => Promise<void>) {
-    const previous = reactionQueues.get(answerId) ?? Promise.resolve();
+  function enqueueReaction(key: string, task: () => Promise<void>) {
+    const previous = reactionQueues.get(key) ?? Promise.resolve();
     const current = previous.then(task, task);
-    reactionQueues.set(answerId, current);
+    reactionQueues.set(key, current);
     return current.finally(() => {
-      if (reactionQueues.get(answerId) === current) {
-        reactionQueues.delete(answerId);
+      if (reactionQueues.get(key) === current) {
+        reactionQueues.delete(key);
       }
     });
   }
@@ -57,7 +59,7 @@ export function useQuestionDetail(questionId: () => number) {
     fallbackError: string,
   ) {
     actionError.value = "";
-    return enqueueReaction(answerId, async () => {
+    return enqueueReaction(`answer:${answerId}`, async () => {
       try {
         const reactions = await request();
         if (questionId() === id && question.value) {
@@ -198,28 +200,40 @@ export function useQuestionDetail(questionId: () => number) {
     });
   }
 
-  function toggleStamp(answerId: number, stampId: string) {
+  async function toggleStamp(answerId: number | null, stampId: string) {
     const current = question.value;
-    if (!current || writesDisabled.value) return Promise.resolve();
-    const answer = current.answers.find((item) => item.id === answerId);
-    if (!answer) return Promise.resolve();
-    const normalizedId = stampId.toLowerCase();
-    const key = `${answerId}:${normalizedId}`;
-    if (pendingStampKeys.has(key)) return Promise.resolve();
-    const nextStamped = !answer.reactions.stamps.some(
-      (s) => s.stampId === normalizedId && s.stamped,
-    );
+    if (!current || writesDisabled.value) return;
+    const id = current.id;
+    const stamps =
+      answerId === null
+        ? current.stamps
+        : current.answers.find((a) => a.id === answerId)?.reactions.stamps;
+    if (!stamps) return;
+    const normalized = stampId.toLowerCase();
+    const target = answerId === null ? "question:" + id : "answer:" + answerId;
+    const key = target + ":" + normalized;
+    if (pendingStampKeys.has(key)) return;
     pendingStampKeys.add(key);
-    return runAnswerReaction(
-      current.id,
-      answerId,
-      () => setAnswerStamp(answerId, normalizedId, nextStamped),
-      "スタンプの更新に失敗しました。",
-    ).finally(() => {
+    const next = !stamps.some((s) => s.stampId === normalized && s.stamped);
+    actionError.value = "";
+    try {
+      await enqueueReaction(target, async () => {
+        if (answerId === null) {
+          const updated = await setQuestionStamp(id, normalized, next);
+          if (question.value?.id === id) question.value.stamps = updated;
+        } else {
+          const updated = await setAnswerStamp(answerId, normalized, next);
+          const answer = question.value?.answers.find((a) => a.id === answerId);
+          if (answer && question.value?.id === id) answer.reactions = updated;
+        }
+        if (next) rememberStamp(normalized);
+      });
+    } catch {
+      if (questionId() === id) actionError.value = "スタンプの更新に失敗しました。";
+    } finally {
       pendingStampKeys.delete(key);
-    });
+    }
   }
-
   async function saveTags(tags: string[]) {
     const current = question.value;
     if (!current || writesDisabled.value) return;

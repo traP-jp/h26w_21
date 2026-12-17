@@ -25,12 +25,24 @@
           item-title="label"
           item-value="value"
           :menu-icon="mdiChevronDown"
-          :menu-props="{ attach: true }"
           single-line
           hide-details
         />
       </div>
 
+      <div class="panel-field">
+        <label :for="tabId" class="field-label">ステータス</label>
+        <v-select
+          :id="tabId"
+          v-model="draftTab"
+          :items="QUESTION_TABS"
+          item-title="label"
+          item-value="value"
+          :menu-icon="mdiChevronDown"
+          single-line
+          hide-details
+        />
+      </div>
       <div class="panel-field">
         <div class="label-row">
           <label :for="tagFieldId" class="field-label">タグ</label>
@@ -46,7 +58,6 @@
           prefix="#"
           placeholder="タグ名で絞り込む…"
           :error-messages="tagError"
-          :menu-props="{ attach: true }"
           hide-details="auto"
           clearable
           hide-no-data
@@ -81,7 +92,6 @@
           prefix="@"
           placeholder="traQ ID または表示名で検索…"
           :error-messages="authorError"
-          :menu-props="{ attach: true }"
           hide-details="auto"
           clearable
           hide-no-data
@@ -136,12 +146,15 @@ import {
   normalizeAuthor,
   normalizeTag,
   QUESTION_CATEGORY_OPTIONS,
+  QUESTION_TABS,
+  type QuestionTab,
   tagValidationError,
 } from "../lib/question";
 import type { Category } from "../types/question";
 
 const props = defineProps<{
   open: boolean;
+  tab: QuestionTab;
   category?: Category;
   tag: string;
   author: string;
@@ -149,9 +162,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  apply: [filters: { category?: Category; tag?: string; author?: string }];
+  apply: [filters: { tab?: QuestionTab; category?: Category; tag?: string; author?: string }];
 }>();
 
+const tabId = useId();
+const draftTab = ref(props.tab);
 const categoryFieldId = useId();
 const tagFieldId = useId();
 const authorFieldId = useId();
@@ -169,6 +184,7 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      draftTab.value = props.tab;
       draftCategory.value = props.category;
       draftTag.value = props.tag;
       selectedTag.value = props.tag || null;
@@ -217,6 +233,7 @@ function onAuthorSearch(value: string | null) {
 }
 
 function resetDraftFilters() {
+  draftTab.value = "all";
   draftCategory.value = undefined;
   draftTag.value = "";
   selectedTag.value = null;
@@ -229,6 +246,7 @@ function applyFilters() {
   const tag = normalizeTag(draftTag.value);
   const author = normalizeAuthor(draftAuthor.value);
   emit("apply", {
+    tab: draftTab.value === "all" ? undefined : draftTab.value,
     category: draftCategory.value || undefined,
     tag: tag || undefined,
     author: author || undefined,
@@ -238,6 +256,8 @@ function applyFilters() {
 
 <style scoped>
 .filter-panel {
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
   width: min(480px, calc(100vw - 24px));
   padding: 18px 20px;
   border-color: var(--border);

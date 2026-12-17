@@ -14,7 +14,6 @@
             class="action-btn"
             :disabled="disabled"
             aria-label="タグを編集"
-            title="タグを編集"
           >
             <v-icon :icon="mdiTagMultipleOutline" size="16" />
           </button>
@@ -23,17 +22,11 @@
       <span class="bar-divider" aria-hidden="true" />
     </template>
 
-    <button
-      v-if="kind === 'question'"
-      type="button"
-      class="action-btn is-disabled"
-      aria-disabled="true"
-      aria-label="質問へのスタンプは準備中です"
-      title="質問へのスタンプは準備中です"
+    <StampPickerMenu
+      v-if="canStamp"
+      v-model:open="stampOpen"
+      @select="emit('select-stamp', $event)"
     >
-      <v-icon :icon="mdiEmoticonPlusOutline" size="16" />
-    </button>
-    <StampPickerMenu v-else v-model:open="stampOpen" @select="emit('select-stamp', $event)">
       <template #activator="{ props: stampProps }">
         <button
           v-bind="stampProps"
@@ -41,7 +34,6 @@
           class="action-btn"
           :disabled="disabled"
           aria-label="スタンプを追加"
-          title="スタンプを追加"
         >
           <v-icon :icon="mdiEmoticonPlusOutline" size="16" />
         </button>
@@ -54,23 +46,37 @@
       class="action-btn"
       :disabled="disabled"
       :aria-label="kind === 'question' ? '質問を編集' : '回答を編集'"
-      title="編集"
       @click="emit('edit')"
     >
       <v-icon :icon="mdiPencilOutline" size="16" />
     </button>
 
     <button
+      v-if="onCopyMarkdown"
+      type="button"
+      class="action-btn"
+      aria-label="Markdown をコピー"
+      :class="{ copied: copiedTarget === 'markdown' }"
+      @click="copyMarkdown"
+    >
+      <v-icon
+        :icon="copiedTarget === 'markdown' ? mdiCheck : mdiContentCopy"
+        size="16"
+        :color="copiedTarget === 'markdown' ? 'primary' : undefined"
+      />
+    </button>
+
+    <button
       type="button"
       class="action-btn"
       aria-label="リンクをコピー"
-      title="リンクをコピー"
+      :class="{ copied: copiedTarget === 'link' }"
       @click="copyLink"
     >
       <v-icon
-        :icon="copied ? mdiCheck : mdiLinkVariant"
+        :icon="copiedTarget === 'link' ? mdiCheck : mdiLinkVariant"
         size="16"
-        :color="copied ? 'primary' : undefined"
+        :color="copiedTarget === 'link' ? 'primary' : undefined"
       />
     </button>
   </div>
@@ -79,6 +85,7 @@
 <script setup lang="ts">
 import {
   mdiCheck,
+  mdiContentCopy,
   mdiEmoticonPlusOutline,
   mdiLinkVariant,
   mdiPencilOutline,
@@ -92,10 +99,12 @@ import TagEditPopover from "./TagEditPopover.vue";
 const props = defineProps<{
   kind: "question" | "answer";
   canEdit: boolean;
+  canStamp: boolean;
   disabled?: boolean;
   tags?: readonly string[];
   onSaveTags?: (tags: string[]) => Promise<void>;
   onCopyLink?: () => Promise<boolean>;
+  onCopyMarkdown?: () => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -106,7 +115,7 @@ const emit = defineEmits<{
 
 const tagOpen = ref(false);
 const stampOpen = ref(false);
-const copied = ref(false);
+const copiedTarget = ref<"link" | "markdown" | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch([tagOpen, stampOpen], ([t, s]) => {
@@ -117,15 +126,23 @@ onBeforeUnmount(() => {
   if (copiedTimer !== undefined) clearTimeout(copiedTimer);
 });
 
-async function copyLink() {
-  const ok = (await props.onCopyLink?.()) ?? false;
+async function runCopy(target: "link" | "markdown", action?: () => Promise<boolean>) {
+  const ok = (await action?.()) ?? false;
   if (!ok) return;
-  copied.value = true;
+  copiedTarget.value = target;
   if (copiedTimer !== undefined) clearTimeout(copiedTimer);
   copiedTimer = setTimeout(() => {
-    copied.value = false;
+    copiedTarget.value = null;
     copiedTimer = undefined;
   }, 1500);
+}
+
+function copyLink() {
+  return runCopy("link", props.onCopyLink);
+}
+
+function copyMarkdown() {
+  return runCopy("markdown", props.onCopyMarkdown);
 }
 </script>
 
@@ -160,15 +177,32 @@ async function copyLink() {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+  position: relative;
+}
+.action-btn:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+@media (hover: hover) {
+  .hover-bar:not(:has([aria-expanded="true"]))
+    .action-btn:is(:hover, :focus-visible):not(:disabled):not(.copied)::after {
+    content: attr(aria-label);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: -8px;
+    z-index: 3;
+    pointer-events: none;
+    white-space: nowrap;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 18px;
+    background: #222b39;
+    color: white;
+    padding: 6px 10px;
+  }
 }
 
-.action-btn:hover:not(:disabled):not(.is-disabled) {
-  background-color: var(--subtle);
-  color: var(--text);
-}
-
-.action-btn:disabled,
-.action-btn.is-disabled {
+.action-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }

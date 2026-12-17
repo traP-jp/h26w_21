@@ -33,8 +33,10 @@
         :disabled="writesDisabled"
         :save-tags="saveTags"
         :on-copy-link="copyPostLink"
+        :on-copy-markdown="copyPostMarkdown"
         @saved="onSaved"
         @toggle-interest="toggleInterest"
+        @toggle-stamp="toggleStamp(null, $event)"
       />
 
       <section class="answers" aria-labelledby="answers-heading">
@@ -49,6 +51,7 @@
             :question-author="question.author"
             :is-question-author="question.permissions.isAuthor"
             :on-copy-link="copyPostLink"
+            :on-copy-markdown="copyPostMarkdown"
             @saved="onSaved"
             @toggle-heart="toggleHeart(answer.id)"
             @toggle-stamp="toggleStamp(answer.id, $event)"
@@ -79,7 +82,6 @@
   </QuestionLayout>
 
   <v-snackbar v-model="createdNotice" timeout="3000"> 質問を投稿しました。 </v-snackbar>
-  <v-snackbar v-model="copyNotice" timeout="2200"> リンクをコピーしました。 </v-snackbar>
   <v-snackbar
     :model-value="!!actionError"
     color="error"
@@ -105,7 +107,6 @@ import { questionCategoryLocation } from "../lib/questionRoutes";
 const route = useRoute();
 const closeDialogOpen = ref(false);
 const createdNotice = ref(false);
-const copyNotice = ref(false);
 
 watch(
   () => route.params.id,
@@ -147,10 +148,19 @@ async function copyPostLink(hash?: string): Promise<boolean> {
   if (hash) url.hash = hash;
   try {
     await navigator.clipboard.writeText(url.href);
-    copyNotice.value = true;
     return true;
   } catch {
     actionError.value = "リンクのコピーに失敗しました。";
+    return false;
+  }
+}
+
+async function copyPostMarkdown(body: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(body);
+    return true;
+  } catch {
+    actionError.value = "Markdown のコピーに失敗しました。";
     return false;
   }
 }
@@ -209,13 +219,14 @@ h2 {
 }
 
 .answers-thread {
-  overflow: hidden;
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
   background-color: var(--surface);
 }
 
 .answer-form,
 .empty {
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
   background-color: var(--surface);
   padding: 22px 28px;

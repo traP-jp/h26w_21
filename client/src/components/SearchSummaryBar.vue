@@ -1,7 +1,7 @@
 <template>
   <div class="summary-bar">
     <div class="summary-left">
-      <span class="result-count">検索結果 {{ total.toLocaleString("ja-JP") }}件</span>
+      <span class="result-count">検索結果 {{ total.toLocaleString("ja-JP") }} 件</span>
       <span class="summary-divider" aria-hidden="true" />
 
       <div class="chip-list">
@@ -31,12 +31,14 @@
 import { mdiClose, mdiMagnify } from "@mdi/js";
 import { computed } from "vue";
 
+import { QUESTION_TABS, type QuestionTab } from "../lib/question";
 import type { Category } from "../types/question";
 
-type FilterKey = "fullText" | "category" | "tag" | "author";
+type FilterKey = "tab" | "fullText" | "category" | "tag" | "author";
 
 const props = defineProps<{
   total: number;
+  tab: QuestionTab;
   fullText?: string;
   category?: Category;
   tag?: string;
@@ -89,6 +91,14 @@ const chips = computed(() => {
       removeLabel: "質問者絞り込みを解除",
     });
   }
+  const tab = QUESTION_TABS.find((t) => t.value === props.tab);
+  if (tab && tab.value !== "all")
+    list.push({
+      key: "tab",
+      label: "状態:",
+      value: tab.label,
+      removeLabel: "ステータス絞り込みを解除",
+    });
   return list;
 });
 </script>

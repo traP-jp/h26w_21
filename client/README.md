@@ -74,3 +74,12 @@ pnpm --dir client exec vp build
 - `src/views`: 画面
 - `src/components`: UI コンポーネント
 - `src/gen`: OpenAPI 生成物
+
+## スタンプ
+
+パレットではスタンプ名を部分検索できます。Enter で先頭候補を選択し、最近使ったスタンプをブラウザに最大 50 件保存します。スタンプ一覧 API が 404 を返す場合、回答には従来の 6 種類のプリセットを使用します。個人パレットの同期は行いません。
+
+質問へのスタンプは MSW で試せます。質問詳細に `stamps` がない環境では質問のスタンプ操作を表示しません。一覧に `bodyPreview` が含まれていない場合は、画面に入ったカードの詳細を取得し、本文からプレビューを作ります。
+
+- カテゴリ分類は [traQ_S-UI](https://github.com/traPtitech/traQ_S-UI) の `unicode_emojis.json` を使用しています。[MIT ライセンス](src/assets/traq/LICENSE)
+- MSW 用の [サンプル画像](src/mocks/data/twemoji.json) は [Twemoji v14.0.2](https://github.com/twitter/twemoji/tree/v14.0.2) の SVG を JSON にまとめたものです。Graphics © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

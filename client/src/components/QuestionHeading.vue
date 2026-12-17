@@ -1,6 +1,6 @@
 <template>
   <div v-if="question.status !== 'open'" class="closed-notice" role="status">
-    <v-icon :icon="mdiCheckCircleOutline" size="18" color="muted" aria-hidden="true" />
+    <v-icon :icon="mdiCheckCircleOutline" size="18" aria-hidden="true" />
     <p class="closed-notice-text">
       <strong>この質問は閉じられています</strong>
       <span>引き続き回答の投稿や編集・リアクションができます</span>
@@ -59,7 +59,8 @@ const interestCountId = useId();
   gap: 10px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background-color: var(--subtle);
+  background-color: #e7f7ef;
+  color: #156848;
 }
 
 .closed-notice-text {
@@ -70,12 +71,11 @@ const interestCountId = useId();
   margin: 0;
   font-size: 12px;
   line-height: 18px;
-  color: var(--text-secondary);
+  color: inherit;
 }
 
 .closed-notice-text strong {
   font-size: 13px;
-  color: var(--text);
 }
 
 .heading-top {
@@ -97,6 +97,7 @@ const interestCountId = useId();
   background-color: var(--subtle);
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   line-height: 16px;
   color: var(--text-secondary);
   cursor: pointer;
@@ -117,6 +118,8 @@ const interestCountId = useId();
 }
 
 .interest-count {
+  min-width: 2ch;
+  text-align: center;
   font-weight: 600;
 }
 

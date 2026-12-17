@@ -4,7 +4,8 @@
     <QuestionToolbar :tab="tab" v-model:sort="sortBy" @update:tab="setTab" />
 
     <SearchSummaryBar
-      v-if="hasSearchFilters"
+      v-if="hasAnyCondition"
+      :tab="tab"
       :total="totalQuestions"
       :full-text="fullText"
       :category="category"
@@ -92,7 +93,7 @@ const hasSearchFilters = computed(
 );
 const hasAnyCondition = computed(() => hasSearchFilters.value || tab.value !== "all");
 
-function removeFilter(key: "fullText" | "category" | "tag" | "author") {
+function removeFilter(key: "tab" | "fullText" | "category" | "tag" | "author") {
   void router.replace({
     query: { ...route.query, [key]: undefined },
   });

@@ -18,6 +18,7 @@
     trim-values
     closable-chips
     placeholder="タグを追加..."
+    @keydown.tab.capture="completeTag"
     @compositionstart="composing = true"
     @compositionend="composing = false"
     @blur="composing = false"
@@ -52,7 +53,14 @@
     <template #no-data />
 
     <template #item="{ props: itemProps, item }">
-      <v-list-item v-bind="itemProps" :title="`#${item}`">
+      <v-list-item
+        v-bind="itemProps"
+        :title="`#${item}`"
+        :class="{ 'tab-target': item === tabTarget }"
+      >
+        <template #append v-if="item === tabTarget"
+          ><span class="tab-hint">Tab で選択</span></template
+        >
         <template #prepend="{ isSelected }">
           <v-checkbox-btn
             :model-value="isSelected"
@@ -169,10 +177,36 @@ function setTags(values: string[]) {
   if (!sameTags(tags.value, next)) tags.value = next;
 }
 
+const tabTarget = computed(() =>
+  candidateTag.value && !searchError.value && !composing.value
+    ? suggestions.value.find((t) => !tags.value.includes(t))
+    : undefined,
+);
+function completeTag(e: KeyboardEvent) {
+  const tag = tabTarget.value;
+  if (composing.value || e.altKey || e.metaKey || e.ctrlKey || e.isComposing || e.keyCode === 229)
+    return;
+  // VCombobox はフォーカスを失うと自由入力を確定する。Tab では新規タグを作らない。
+  if (!menuOpen.value || !tag || e.shiftKey) {
+    if (search.value) clearSearch();
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  addTag(tag);
+  menuOpen.value = false;
+}
 function addCandidateTag() {
   const candidate = candidateTag.value;
   if (!canCreateCandidate.value || !candidate) return;
+  addTag(candidate);
+}
+function addTag(candidate: string) {
   setTags([...tags.value, candidate]);
+  clearSearch();
+}
+
+function clearSearch() {
   if (comboboxRef.value) {
     comboboxRef.value.search = "";
   }
@@ -181,7 +215,11 @@ function addCandidateTag() {
 </script>
 
 <style scoped>
-.create-tag-item {
+.tab-hint {
+  font-size: 12px;
+  color: var(--primary);
+}
+.tab-target {
   background-color: var(--primary-soft);
   border-radius: var(--radius-sm);
   margin-inline: 4px;

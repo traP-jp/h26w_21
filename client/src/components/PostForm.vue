@@ -3,6 +3,7 @@
     class="post-form"
     :class="{ 'is-reply': isReply, 'is-creating': creating }"
     novalidate
+    @keydown.enter="submitReply"
     @submit.prevent="emit('submit')"
   >
     <slot />
@@ -28,6 +29,7 @@
       {{ error }}
     </p>
     <div class="actions">
+      <span class="shortcut" v-if="isReply">Ctrl + Enter で投稿</span>
       <v-btn v-if="!isReply" variant="text" height="40" :disabled="saving" @click="emit('cancel')">
         キャンセル
       </v-btn>
@@ -86,6 +88,18 @@ const body = defineModel<string>({ required: true });
 const emit = defineEmits<{ submit: []; cancel: []; close: [] }>();
 
 const isReply = computed(() => props.mode === "reply");
+function submitReply(event: KeyboardEvent) {
+  if (
+    !isReply.value ||
+    !(event.target instanceof HTMLTextAreaElement) ||
+    (!event.ctrlKey && !event.metaKey) ||
+    event.isComposing ||
+    event.keyCode === 229
+  )
+    return;
+  event.preventDefault();
+  if (!event.repeat && !props.disabled && !props.saving && !props.closing) emit("submit");
+}
 const creating = computed(() => props.mode === "create-question");
 const errorId = useId();
 const bodyCounter = computed(
@@ -118,6 +132,16 @@ const bodyCounter = computed(
   overflow-wrap: anywhere;
 }
 
+.shortcut {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+@media (hover: none), (max-width: 560px) {
+  .shortcut {
+    display: none;
+  }
+}
 .actions {
   display: flex;
   align-items: center;

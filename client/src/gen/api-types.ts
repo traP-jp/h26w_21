@@ -214,6 +214,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/questions/{questionId}/stamps/{stampId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 質問にスタンプを付ける
+     * @description 質問の開閉を問わず、質問者を含む全部員が複数種類のスタンプを付けられる。1 回につき 1 種類を指定する。
+     *     同じ部員が同じスタンプを再送しても人数は増えず、stamped が true の状態を返す。
+     *     質問の updatedAt と lastActivityAt は変わらない。
+     */
+    post: operations["addQuestionStamp"];
+    /**
+     * 質問に自分が付けたスタンプを取り消す
+     * @description 自分の分だけを取り消す。付けていない場合も人数を変えず 200 を返す。
+     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば一覧から除く。
+     *     traQ から削除されたスタンプも取り消せる。質問の updatedAt と lastActivityAt は変わらない。
+     */
+    delete: operations["removeQuestionStamp"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/questions/{questionId}/answers": {
     parameters: {
       query?: never;
@@ -420,11 +452,13 @@ export interface components {
       /**
        * @description 質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
        *     質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-       *     カテゴリ・タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
+       *     カテゴリ・タグの変更、手動・自動クローズ、「気になる」、質問・回答へのリアクション、同じ内容の再送では変わらない。
        */
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      /** @description 質問スタンプ対応時は未付与でも空配列を返す。未対応の場合は省略する。 */
+      stamps?: components["schemas"]["QuestionStamps"];
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
@@ -481,16 +515,19 @@ export interface components {
      * @description traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
      */
     StampId: string;
-    AnswerStamp: {
+    /** @description 質問に付いたスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。 */
+    QuestionStamps: components["schemas"]["StampReaction"][];
+    AnswerStamp: components["schemas"]["StampReaction"];
+    StampReaction: {
       stampId: components["schemas"]["StampId"];
       /**
        * Format: int32
        * @description このスタンプを付けた部員の人数。
        */
       count: number;
-      /** @description 閲覧者自身がこのスタンプを付けているか。同じ回答で複数のスタンプが true になり得る。 */
+      /** @description 閲覧者自身がこのスタンプを付けているか。同じ投稿で複数のスタンプが true になり得る。 */
       stamped: boolean;
-      /** @description この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。 */
+      /** @description この投稿でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。 */
       createdAt: components["schemas"]["UtcTimestamp"];
     };
     /**
@@ -564,6 +601,15 @@ export interface components {
       };
       content: {
         "application/json": components["schemas"]["QuestionInterest"];
+      };
+    };
+    /** @description 操作後の質問スタンプ一覧 */
+    UpdatedQuestionStamps: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["QuestionStamps"];
       };
     };
     /** @description 操作後の回答のリアクション */
@@ -1026,6 +1072,65 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: components["responses"]["UpdatedQuestionInterest"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionStamps"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      /** @description 指定された質問または traQ スタンプが存在しない */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      500: components["responses"]["InternalServerError"];
+      /** @description スタンプ連携が未設定または一時的に利用できない */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  removeQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionStamps"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];

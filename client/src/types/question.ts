@@ -2,8 +2,10 @@ import type { components, operations } from "../gen/api-types";
 
 type Schemas = components["schemas"];
 export type Category = Schemas["Category"];
-export type QuestionSummary = Schemas["QuestionListItem"];
-export type QuestionDetail = Schemas["QuestionDetail"];
+// 一覧の本文プレビューは現行 API では省略される。
+export type QuestionExtras = { bodyPreview?: string };
+export type QuestionSummary = Schemas["QuestionListItem"] & QuestionExtras;
+export type QuestionDetail = Schemas["QuestionDetail"] & QuestionExtras;
 export type AnswerDetail = Schemas["AnswerDetail"];
 export type QuestionChanges = Schemas["UpdateQuestionRequest"];
 export type SavedPost = Schemas["Question"] | Schemas["Answer"];

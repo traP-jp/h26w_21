@@ -69,6 +69,7 @@
 
           <SearchFilterPanel
             :open="filterMenuOpen"
+            :tab="appliedTab"
             :category="appliedCategory"
             :tag="appliedTag"
             :author="appliedAuthor"
@@ -91,7 +92,7 @@ import { computed, ref, useId, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { hasPostText, postTextLength } from "../lib/post";
-import { MAX_SEARCH_LENGTH } from "../lib/question";
+import { QUESTION_TABS, MAX_SEARCH_LENGTH, type QuestionTab } from "../lib/question";
 import { parseQuestionSearchQuery } from "../lib/questionRoutes";
 import type { Category } from "../types/question";
 import SearchFilterPanel from "./SearchFilterPanel.vue";
@@ -104,6 +105,11 @@ const errorId = useId();
 const appliedQuery = computed(() =>
   route.name === "home" ? parseQuestionSearchQuery(route.query) : {},
 );
+const appliedTab = computed(() =>
+  route.name === "home"
+    ? (QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all")
+    : "all",
+);
 const appliedFullText = computed(() => appliedQuery.value.fullText ?? "");
 const appliedCategory = computed(() => appliedQuery.value.category);
 const appliedTag = computed(() => appliedQuery.value.tag ?? "");
@@ -111,7 +117,10 @@ const appliedAuthor = computed(() => appliedQuery.value.author ?? "");
 
 const activeFilterCount = computed(
   () =>
-    (appliedCategory.value ? 1 : 0) + (appliedTag.value ? 1 : 0) + (appliedAuthor.value ? 1 : 0),
+    (appliedTab.value === "all" ? 0 : 1) +
+    (appliedCategory.value ? 1 : 0) +
+    (appliedTag.value ? 1 : 0) +
+    (appliedAuthor.value ? 1 : 0),
 );
 
 const input = ref(appliedFullText.value);
@@ -159,7 +168,12 @@ function clearFullText() {
   }
 }
 
-function applyFilters(filters: { category?: Category; tag?: string; author?: string }) {
+function applyFilters(filters: {
+  tab?: QuestionTab;
+  category?: Category;
+  tag?: string;
+  author?: string;
+}) {
   filterMenuOpen.value = false;
   navigateHome(filters);
 }

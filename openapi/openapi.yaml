@@ -436,6 +436,65 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/stamps/{stampId}:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
+    post:
+      operationId: addQuestionStamp
+      summary: 質問にスタンプを付ける
+      description: |
+        質問の開閉を問わず、質問者を含む全部員が複数種類のスタンプを付けられる。1 回につき 1 種類を指定する。
+        同じ部員が同じスタンプを再送しても人数は増えず、stamped が true の状態を返す。
+        質問の updatedAt と lastActivityAt は変わらない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionStamps'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 指定された質問または traQ スタンプが存在しない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          description: スタンプ連携が未設定または一時的に利用できない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: removeQuestionStamp
+      summary: 質問に自分が付けたスタンプを取り消す
+      description: |
+        自分の分だけを取り消す。付けていない場合も人数を変えず 200 を返す。
+        他の部員が付けていれば stamped は false になり、人数が 0 になれば一覧から除く。
+        traQ から削除されたスタンプも取り消せる。質問の updatedAt と lastActivityAt は変わらない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionStamps'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/answers:
     post:
       operationId: createAnswer
@@ -624,6 +683,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/QuestionInterest'
+    UpdatedQuestionStamps:
+      description: 操作後の質問スタンプ一覧
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QuestionStamps'
     UpdatedAnswerReactions:
       description: 操作後の回答のリアクション
       content:
@@ -852,11 +917,14 @@ components:
           description: |
             質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
             質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
-            カテゴリ・タグの変更、手動・自動クローズ、「気になる」、回答へのリアクション、同じ内容の再送では変わらない。
+            カテゴリ・タグの変更、手動・自動クローズ、「気になる」、質問・回答へのリアクション、同じ内容の再送では変わらない。
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
+        stamps:
+          description: 質問スタンプ対応時は未付与でも空配列を返す。未対応の場合は省略する。
+          $ref: '#/components/schemas/QuestionStamps'
     Question:
       allOf:
         - $ref: '#/components/schemas/QuestionListItem'
@@ -969,7 +1037,14 @@ components:
       format: uuid
       pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
       description: traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+    QuestionStamps:
+      type: array
+      description: 質問に付いたスタンプを ID ごとに集計し、createdAt の昇順、同時刻なら stampId の昇順で返す。
+      items:
+        $ref: '#/components/schemas/StampReaction'
     AnswerStamp:
+      $ref: '#/components/schemas/StampReaction'
+    StampReaction:
       type: object
       required: [stampId, count, stamped, createdAt]
       properties:
@@ -982,10 +1057,10 @@ components:
           description: このスタンプを付けた部員の人数。
         stamped:
           type: boolean
-          description: 閲覧者自身がこのスタンプを付けているか。同じ回答で複数のスタンプが true になり得る。
+          description: 閲覧者自身がこのスタンプを付けているか。同じ投稿で複数のスタンプが true になり得る。
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
-          description: この回答でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
+          description: この投稿でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。
     AnswerReactions:
       type: object
       required: [hearted, stamps]

@@ -35,19 +35,19 @@
         class="categories pa-0"
       >
         <v-list-item
-          v-for="item in QUESTION_CATEGORY_OPTIONS"
-          :key="item.value ?? 'all'"
-          :active="isCategoryActive(item.value)"
-          :aria-current="isCategoryActive(item.value) ? 'true' : undefined"
+          v-for="item in QUESTION_CATEGORIES"
+          :key="item"
+          :active="isCategoryActive(item)"
+          :aria-current="isCategoryActive(item) ? 'true' : undefined"
           class="category-item"
-          :to="questionCategoryLocation(item.value, homeQuery)"
+          :to="questionCategoryLocation(item, categoryBaseQuery)"
           :replace="route.name === 'home'"
           @click="emit('navigate')"
         >
           <template #prepend>
             <span class="category-dot" aria-hidden="true" />
           </template>
-          <v-list-item-title class="category-label">{{ item.label }}</v-list-item-title>
+          <v-list-item-title class="category-label">{{ item }}</v-list-item-title>
         </v-list-item>
       </v-list>
     </div>
@@ -60,7 +60,7 @@ import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
 import { useMe } from "../composables/useMe";
-import { QUESTION_CATEGORY_OPTIONS } from "../lib/question";
+import { QUESTION_CATEGORIES } from "../lib/question";
 import {
   parseQuestionSearchQuery,
   questionAuthorLocation,
@@ -82,7 +82,12 @@ onMounted(() => {
 });
 
 const route = useRoute();
-const homeQuery = computed(() => (route.name === "home" ? route.query : undefined));
+const categoryBaseQuery = computed(() => {
+  if (route.name !== "home") return undefined;
+  if (!mineActive.value) return route.query;
+  const { author: _author, ...rest } = route.query;
+  return rest;
+});
 
 const mineActive = computed(
   () =>
@@ -114,10 +119,8 @@ const navItems = computed(() => [
   },
 ]);
 
-function isCategoryActive(value: Category | undefined) {
-  if (route.name !== "home") return false;
-  if (value === undefined) return props.category === undefined && !mineActive.value;
-  return props.category === value;
+function isCategoryActive(value: Category) {
+  return route.name === "home" && props.category === value;
 }
 </script>
 
@@ -135,10 +138,14 @@ function isCategoryActive(value: Category | undefined) {
   list-style: none;
 }
 
+.nav-item {
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
 .nav-item.v-list-item--active {
   background-color: var(--primary-soft);
-  border-left: 3px solid var(--primary);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-left-color: var(--primary);
 }
 
 .nav-item.v-list-item--active :deep(.v-list-item__overlay) {

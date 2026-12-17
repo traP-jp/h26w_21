@@ -2,10 +2,7 @@
   <article
     :id="answer ? `answer-${post.id}` : undefined"
     class="post"
-    :class="[
-      question ? 'is-question' : 'is-answer',
-      { 'has-stamps': stamps.length > 0, 'is-menu-open': actionMenuOpen },
-    ]"
+    :class="[question ? 'is-question' : 'is-answer', { 'is-menu-open': actionMenuOpen }]"
   >
     <QuestionHeading
       v-if="question"
@@ -62,7 +59,7 @@
 
     <MarkdownBody :body="post.body" />
 
-    <div class="post-footer" :class="{ 'is-empty': stamps.length === 0 }">
+    <div class="post-footer">
       <div v-if="stamps.length > 0" class="stamp-list">
         <button
           v-for="stamp in stamps"
@@ -72,16 +69,15 @@
           :class="{ 'is-mine': stamp.stamped }"
           :disabled="disabled"
           :aria-pressed="stamp.stamped"
-          :title="`:${findStampMeta(stamp.stampId).name}:`"
+          :title="`:${stampName(stamp.stampId)}:`"
+          :aria-label="`:${stampName(stamp.stampId)}: ${stamp.count}件`"
           @click="emit('toggle-stamp', stamp.stampId)"
         >
-          <span class="stamp-emoji" aria-hidden="true">{{
-            findStampMeta(stamp.stampId).emoji
-          }}</span>
+          <StampImage :id="stamp.stampId" :size="16" />
           <span class="stamp-count">{{ stamp.count }}</span>
         </button>
 
-        <StampPickerMenu v-if="answer" @select="emit('toggle-stamp', $event)">
+        <StampPickerMenu @select="emit('toggle-stamp', $event)">
           <template #activator="{ props: pickerProps }">
             <button
               v-bind="pickerProps"
@@ -98,13 +94,15 @@
       </div>
 
       <HoverActionBar
-        :class="stamps.length > 0 ? 'hover-bar-inline' : 'hover-bar-floating'"
+        class="post-actions"
+        :can-stamp="!!answer || !!question?.stamps"
         :kind="question ? 'question' : 'answer'"
         :can-edit="post.permissions.isAuthor"
         :disabled="disabled"
         :tags="question?.tags"
         :on-save-tags="saveTags"
         :on-copy-link="handleCopyLink"
+        :on-copy-markdown="onCopyMarkdown ? handleCopyMarkdown : undefined"
         @edit="editing = true"
         @select-stamp="emit('toggle-stamp', $event)"
         @menu-open="actionMenuOpen = $event"
@@ -124,15 +122,16 @@
 
 <script setup lang="ts">
 import { mdiEmoticonPlusOutline, mdiHeart, mdiHeartOutline } from "@mdi/js";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
-import { findStampMeta } from "../lib/stamps";
+import { stampName, loadCatalog } from "../lib/stamps";
 import type { AnswerDetail, MemberProfile, QuestionDetail, SavedPost } from "../types/question";
 import HoverActionBar from "./HoverActionBar.vue";
 import MarkdownBody from "./MarkdownBody.vue";
 import PostAuthor from "./PostAuthor.vue";
 import PostEditDialog from "./PostEditDialog.vue";
 import QuestionHeading from "./QuestionHeading.vue";
+import StampImage from "./StampImage.vue";
 import StampPickerMenu from "./StampPickerMenu.vue";
 
 const props = defineProps<{
@@ -142,6 +141,7 @@ const props = defineProps<{
   isQuestionAuthor?: boolean;
   saveTags?: (tags: string[]) => Promise<void>;
   onCopyLink?: (hash?: string) => Promise<boolean>;
+  onCopyMarkdown?: (body: string) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -153,7 +153,17 @@ const emit = defineEmits<{
 
 const question = computed(() => ("title" in props.post ? props.post : undefined));
 const answer = computed(() => ("questionId" in props.post ? props.post : undefined));
-const stamps = computed(() => answer.value?.reactions.stamps ?? []);
+const stamps = computed(() =>
+  "title" in props.post ? (props.post.stamps ?? []) : props.post.reactions.stamps,
+);
+watch(
+  () => stamps.value.length,
+  (n) => {
+    // 一覧の取得に失敗しても、画像と ID を使って取り消せるようにする。
+    if (n) void loadCatalog().catch(() => undefined);
+  },
+  { immediate: true },
+);
 const questionAuthorInitial = computed(() =>
   (props.questionAuthor?.traqId ?? "Q").slice(0, 1).toUpperCase(),
 );
@@ -167,6 +177,10 @@ function handleCopyLink() {
     Promise.resolve(false)
   );
 }
+
+function handleCopyMarkdown() {
+  return props.onCopyMarkdown?.(props.post.body) ?? Promise.resolve(false);
+}
 </script>
 
 <style scoped>
@@ -179,6 +193,7 @@ function handleCopyLink() {
 
 .post.is-question {
   padding: 26px 28px 24px;
+  border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
   background-color: var(--surface);
 }
@@ -276,10 +291,6 @@ function handleCopyLink() {
   padding-top: 2px;
 }
 
-.post-footer.is-empty {
-  display: contents;
-}
-
 .stamp-list {
   display: flex;
   flex-wrap: wrap;
@@ -314,11 +325,6 @@ function handleCopyLink() {
   color: var(--primary);
 }
 
-.stamp-emoji {
-  font-size: 14px;
-  line-height: 1;
-}
-
 .stamp-add-inline {
   display: inline-flex;
   align-items: center;
@@ -337,43 +343,25 @@ function handleCopyLink() {
   color: var(--text-secondary);
 }
 
-.hover-bar-floating {
-  position: absolute;
-  right: 24px;
-  bottom: 14px;
-}
-
-.hover-bar-inline,
-.hover-bar-floating {
+.post-actions {
+  margin-left: auto;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease;
 }
 
 @media (hover: hover) {
-  .post.is-answer:hover,
-  .post.is-answer.is-menu-open {
+  .post.is-answer:is(:hover, .is-menu-open) {
     background-color: var(--surface-hover);
   }
-
-  .post:hover .hover-bar-inline,
-  .post:hover .hover-bar-floating,
-  .post:focus-within .hover-bar-inline,
-  .post:focus-within .hover-bar-floating,
-  .post.is-menu-open .hover-bar-inline,
-  .post.is-menu-open .hover-bar-floating {
+  .post:is(:hover, :focus-within, .is-menu-open) .post-actions {
+    z-index: 1;
     opacity: 1;
     pointer-events: auto;
   }
 }
-
 @media (hover: none) {
-  .post:not(.has-stamps) {
-    padding-bottom: 48px;
-  }
-
-  .hover-bar-inline,
-  .hover-bar-floating {
+  .post-actions {
     opacity: 0.78;
     pointer-events: auto;
   }
@@ -386,11 +374,6 @@ function handleCopyLink() {
 
   .post.is-answer {
     padding: 16px;
-  }
-
-  .hover-bar-floating {
-    right: 16px;
-    bottom: 12px;
   }
 }
 </style>

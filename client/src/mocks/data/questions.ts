@@ -1,9 +1,12 @@
 import type { components } from "../../gen/api-types";
+import { bodyPreview } from "../../lib/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
+  bodyPreview: string;
+  stamps: components["schemas"]["QuestionStamps"];
   answers: components["schemas"]["Answer"][];
 };
 
@@ -30,11 +33,18 @@ export function mockAnswer(
 }
 
 function mockQuestion(
-  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount">,
+  data: Omit<
+    MockQuestionRecord,
+    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "bodyPreview" | "stamps"
+  >,
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     ...data,
+    stamps: [],
+    get bodyPreview() {
+      return bodyPreview(this.body);
+    },
     createdAt: timestamp,
     updatedAt: timestamp,
     lastActivityAt: data.answers.reduce(
