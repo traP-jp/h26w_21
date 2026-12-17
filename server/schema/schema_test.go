@@ -57,6 +57,10 @@ func TestApply(t *testing.T) {
 		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
 			VALUES (1, 'mock-alice', 'Question', 'Body', 'SysAd', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
 		mustExec(t, db, `INSERT INTO qa_question_tags (question_id, position, tag) VALUES (1, 0, 'Vue')`)
+		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
 		mustExec(t, db, `INSERT INTO qa_answers (id, question_id, author_id, body, created_at, updated_at)
 			VALUES (1, 1, 'mock-bob', 'Answer', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
 		mustExec(t, db, `INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
@@ -65,6 +69,7 @@ func TestApply(t *testing.T) {
 			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
 
 		for _, stmt := range []string{
+			`DELETE FROM qa_question_stamps WHERE question_id = 1 AND stamp_id = '56bc4c03-1650-4c1a-8db3-879cf11c14be'`,
 			`DELETE FROM qa_answer_stamps WHERE answer_id = 1 AND stamp_id = '56bc4c03-1650-4c1a-8db3-879cf11c14be'`,
 			`DELETE FROM qa_answers WHERE id = 1`,
 			`DELETE FROM qa_questions WHERE id = 1`,
