@@ -82,7 +82,7 @@ func TestApply(t *testing.T) {
 		}
 	})
 
-	t.Run("旧スキーマの空テーブル状態から新 schema.sql を一括適用でき、2 回目は何もしない", func(t *testing.T) {
+	t.Run("旧スキーマから新 schema.sql を一括適用でき、2 回目は何もしない", func(t *testing.T) {
 		testutil.ResetTables(t, db)
 		oldSchema := `
 CREATE TABLE qa_profiles (
@@ -121,6 +121,7 @@ CREATE TABLE qa_question_interests (
   FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;`
 		mustApply(t, dsn, oldSchema)
+		mustExec(t, db, `INSERT INTO qa_profiles (traq_id, display_name) VALUES ('mock-alice', 'Alice')`)
 
 		out := mustApply(t, dsn, desired)
 		if out == "" {
@@ -130,6 +131,9 @@ CREATE TABLE qa_question_interests (
 			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
 		}
 		t.Logf("migration DDLs:\n%s", out)
+		if bio := mustGetString(t, db, `SELECT bio FROM qa_profiles WHERE traq_id = 'mock-alice'`); bio != "" {
+			t.Fatalf("bio for existing profile = %q, want empty", bio)
+		}
 
 		if second := mustApply(t, dsn, desired); second != "" {
 			t.Fatalf("second apply after migration changed the schema:\n%s", second)
