@@ -66,6 +66,7 @@ CREATE TABLE qa_question_stamp_members (
   question_id INT NOT NULL,
   stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  count INT NOT NULL DEFAULT 1,
   PRIMARY KEY (question_id, stamp_id, traq_id),
   FOREIGN KEY (question_id, stamp_id) REFERENCES qa_question_stamps (question_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
@@ -83,6 +84,7 @@ CREATE TABLE qa_answer_stamp_members (
   answer_id INT NOT NULL,
   stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  count INT NOT NULL DEFAULT 1,
   PRIMARY KEY (answer_id, stamp_id, traq_id),
   FOREIGN KEY (answer_id, stamp_id) REFERENCES qa_answer_stamps (answer_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

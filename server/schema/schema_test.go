@@ -136,6 +136,48 @@ CREATE TABLE qa_question_interests (
 		}
 	})
 
+	t.Run("スタンプメンバーに count 列を足すと既存行が 1 で埋まり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeCountColumn := strings.ReplaceAll(desired, "  count INT NOT NULL DEFAULT 1,\n", "")
+		mustApply(t, dsn, beforeCountColumn)
+
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'SysAd', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
+		mustExec(t, db, `INSERT INTO qa_answers (id, question_id, author_id, body, created_at, updated_at)
+			VALUES (1, 1, 'mock-bob', 'Answer', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("stamp count migration DDLs:\n%s", out)
+
+		var qCount, aCount int
+		if err := db.Get(&qCount, `SELECT count FROM qa_question_stamp_members WHERE question_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&aCount, `SELECT count FROM qa_answer_stamp_members WHERE answer_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if qCount != 1 || aCount != 1 {
+			t.Fatalf("migrated counts = (%d, %d), want (1, 1)", qCount, aCount)
+		}
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
 	t.Run("列を消しても DROP はスキップされ、データは残る", func(t *testing.T) {
 		testutil.ResetTables(t, db)
 		mustApply(t, dsn, `CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(32) NOT NULL, memo TEXT);`)
