@@ -128,46 +128,48 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 		stampALowerPath := fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampALower)
 		stampBPath := fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampBLower)
 
-		// 1人目が stampA (大文字指定 -> 小文字正規化)、2人目も stampA、1人目が stampB を追加
+		// 1人目が stampA (大文字指定 -> 小文字正規化) を2回、2人目も stampA、1人目が stampB を追加
 		r1 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampAPath, alice, "", http.StatusOK))
-		if !r1.Hearted || len(r1.Stamps) != 1 || r1.Stamps[0].StampID != stampALower || r1.Stamps[0].Count != 1 || !r1.Stamps[0].Stamped {
+		if !r1.Hearted || len(r1.Stamps) != 1 || r1.Stamps[0].StampID != stampALower || r1.Stamps[0].Count != 1 || r1.Stamps[0].MyCount != 1 || !r1.Stamps[0].Stamped {
 			t.Fatalf("first stamp = %+v", r1)
 		}
 		firstCreatedAt := r1.Stamps[0].CreatedAt
 
-		// 同じ部員が再送しても増えない
-		r1Dup := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
-		if r1Dup.Stamps[0].Count != 1 || r1Dup.Stamps[0].CreatedAt != firstCreatedAt {
-			t.Fatalf("duplicate stamp = %+v", r1Dup)
+		// 同じ部員が再送すると count と myCount が増え、createdAt は維持される
+		r1Again := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
+		if r1Again.Stamps[0].Count != 2 || r1Again.Stamps[0].MyCount != 2 || !r1Again.Stamps[0].Stamped || r1Again.Stamps[0].CreatedAt != firstCreatedAt {
+			t.Fatalf("second stamp by same member = %+v", r1Again)
 		}
 
 		r2 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, bob, "", http.StatusOK))
-		if r2.Stamps[0].Count != 2 || r2.Stamps[0].CreatedAt != firstCreatedAt {
+		if r2.Stamps[0].Count != 3 || r2.Stamps[0].MyCount != 1 || !r2.Stamps[0].Stamped || r2.Stamps[0].CreatedAt != firstCreatedAt {
 			t.Fatalf("second user stamp = %+v", r2)
 		}
 
 		rB := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampBPath, alice, "", http.StatusOK))
-		if len(rB.Stamps) != 2 || rB.Stamps[0].StampID != stampALower || rB.Stamps[1].StampID != stampBLower {
+		if len(rB.Stamps) != 2 || rB.Stamps[0].StampID != stampALower || rB.Stamps[0].Count != 3 || rB.Stamps[0].MyCount != 2 ||
+			rB.Stamps[1].StampID != stampBLower || rB.Stamps[1].Count != 1 || rB.Stamps[1].MyCount != 1 {
 			t.Fatalf("multi stamp order = %+v", rB)
 		}
 
-		// 最初の人が stampA を外しても、2人目が残っている間は createdAt と先頭順序を維持
+		// 最初の人が stampA を外すと自分の2回分がすべて消え、2人目が残っている間は createdAt と先頭順序を維持
 		rDel1 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, alice, "", http.StatusOK))
 		if !rDel1.Hearted || len(rDel1.Stamps) != 2 ||
-			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped || rDel1.Stamps[0].CreatedAt != firstCreatedAt ||
-			rDel1.Stamps[1].StampID != stampBLower || rDel1.Stamps[1].Count != 1 || !rDel1.Stamps[1].Stamped {
+			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].MyCount != 0 || rDel1.Stamps[0].Stamped || rDel1.Stamps[0].CreatedAt != firstCreatedAt ||
+			rDel1.Stamps[1].StampID != stampBLower || rDel1.Stamps[1].Count != 1 || rDel1.Stamps[1].MyCount != 1 || !rDel1.Stamps[1].Stamped {
 			t.Fatalf("after alice removed stampA = %+v", rDel1)
 		}
 
 		// 付けていない人が DELETE しても 200 で変化なし
 		rNoop := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, carol, "", http.StatusOK))
-		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped {
+		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].MyCount != 0 || rNoop.Stamps[0].Stamped {
 			t.Fatalf("noop delete = %+v", rNoop)
 		}
 
-		// 閲覧者ごとに stamped が変わる
+		// 閲覧者ごとに myCount と stamped が変わる
 		detailBob := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, bob, "", http.StatusOK))
-		if !detailBob.Answers[0].Reactions.Stamps[0].Stamped || detailBob.Answers[0].Reactions.Stamps[1].Stamped ||
+		if detailBob.Answers[0].Reactions.Stamps[0].MyCount != 1 || !detailBob.Answers[0].Reactions.Stamps[0].Stamped ||
+			detailBob.Answers[0].Reactions.Stamps[1].MyCount != 0 || detailBob.Answers[0].Reactions.Stamps[1].Stamped ||
 			detailBob.UpdatedAt != closed.UpdatedAt || detailBob.LastActivityAt != ans.CreatedAt {
 			t.Fatalf("bob detail reactions = %+v", detailBob.Answers[0])
 		}
@@ -183,7 +185,13 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("after re-add stampA = %+v (old createdAt=%s)", rReadd, firstCreatedAt)
 		}
 
-		// stampB も外す -> stampA だけ残る -> stampA も外す -> stamps が []
+		// 単独押下者が複数回押した状態から 1 回の DELETE でスタンプごと消えることも確認
+		rReadd2 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, carol, "", http.StatusOK))
+		if len(rReadd2.Stamps) != 2 || rReadd2.Stamps[1].Count != 2 || rReadd2.Stamps[1].MyCount != 2 {
+			t.Fatalf("after carol second stampA = %+v", rReadd2)
+		}
+
+		// stampB も外す -> stampA だけ残る -> stampA も 1 回の DELETE で全取り消し -> stamps が []
 		apiRequest(t, e, http.MethodDelete, stampBPath, alice, "", http.StatusOK)
 		rEmpty := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, carol, "", http.StatusOK))
 		if !rEmpty.Hearted || rEmpty.Stamps == nil || len(rEmpty.Stamps) != 0 {
@@ -218,34 +226,35 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("same-timestamp stamp order = %v, want [%s %s]", ids, s1, s2)
 		}
 
-		// 並行付与の直列性確認
+		// 並行付与の直列性確認（同一部員からの複数回並行付与も含む）
 		stampPath := fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampALower)
 		t.Run("concurrent stamp adds", func(t *testing.T) {
-			for _, member := range []string{alice, bob, carol} {
-				t.Run(member, func(t *testing.T) {
+			for i, member := range []string{alice, alice, bob, carol} {
+				t.Run(fmt.Sprintf("%s-%d", member, i), func(t *testing.T) {
 					t.Parallel()
 					got := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampPath, member, "", http.StatusOK))
 					var found bool
 					for _, s := range got.Stamps {
-						if s.StampID == stampALower && s.Stamped {
+						if s.StampID == stampALower && s.Stamped && s.MyCount >= 1 {
 							found = true
 						}
 					}
 					if !found {
-						t.Fatalf("concurrent stamp add for %s missing stamped=true: %+v", member, got)
+						t.Fatalf("concurrent stamp add for %s missing stamped=true and myCount>=1: %+v", member, got)
 					}
 				})
 			}
 		})
 		after := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, fmt.Sprintf("/api/questions/%d", q.ID), alice, "", http.StatusOK))
-		var count int32
+		var count, myCount int32
 		for _, s := range after.Answers[0].Reactions.Stamps {
 			if s.StampID == stampALower {
 				count = s.Count
+				myCount = s.MyCount
 			}
 		}
-		if count != 3 {
-			t.Fatalf("concurrent stamp count = %d, want 3", count)
+		if count != 4 || myCount != 2 {
+			t.Fatalf("concurrent stamp count = %d, alice myCount = %d, want 4 and 2", count, myCount)
 		}
 	})
 }
