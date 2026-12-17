@@ -53,6 +53,23 @@ CREATE TABLE qa_question_interests (
   FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+CREATE TABLE qa_question_stamps (
+  question_id INT NOT NULL,
+  stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  PRIMARY KEY (question_id, stamp_id),
+  INDEX qa_question_stamps_question_created (question_id, created_at, stamp_id),
+  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_question_stamp_members (
+  question_id INT NOT NULL,
+  stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (question_id, stamp_id, traq_id),
+  FOREIGN KEY (question_id, stamp_id) REFERENCES qa_question_stamps (question_id, stamp_id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
 CREATE TABLE qa_answer_stamps (
   answer_id INT NOT NULL,
   stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
