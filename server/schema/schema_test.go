@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
@@ -172,6 +173,50 @@ CREATE TABLE qa_question_interests (
 		}
 		if qCount != 1 || aCount != 1 {
 			t.Fatalf("migrated counts = (%d, %d), want (1, 1)", qCount, aCount)
+		}
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("スタンプメンバーに created_at 列とインデックスを足すと既存行が埋まり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeCreatedAt := strings.ReplaceAll(desired, "  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n", "")
+		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_question_stamp_members_question_stamp_created (question_id, stamp_id, created_at, traq_id),\n", "")
+		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_answer_stamp_members_answer_stamp_created (answer_id, stamp_id, created_at, traq_id),\n", "")
+		mustApply(t, dsn, beforeCreatedAt)
+
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'SysAd', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id, count)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob', 2)`)
+		mustExec(t, db, `INSERT INTO qa_answers (id, question_id, author_id, body, created_at, updated_at)
+			VALUES (1, 1, 'mock-bob', 'Answer', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id, count)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob', 2)`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("stamp member created_at migration DDLs:\n%s", out)
+
+		var qCreatedAt, aCreatedAt time.Time
+		if err := db.Get(&qCreatedAt, `SELECT created_at FROM qa_question_stamp_members WHERE question_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&aCreatedAt, `SELECT created_at FROM qa_answer_stamp_members WHERE answer_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if qCreatedAt.IsZero() || aCreatedAt.IsZero() {
+			t.Fatalf("migrated created_at = (%v, %v), want non-zero", qCreatedAt, aCreatedAt)
 		}
 		if second := mustApply(t, dsn, desired); second != "" {
 			t.Fatalf("second apply after migration changed the schema:\n%s", second)
