@@ -49,7 +49,7 @@ test("気になる順でページ分割し、付与・解除の再送で人数�
   expect(second.items.map((q) => q.id)).toEqual([4, 2]);
   for (const interested of [true, true, false, false]) {
     expect(await api.setQuestionInterest(42, interested)).toEqual({
-      id: 42,
+      stamps: [],
       interested,
       interestCount: interested ? 1 : 0,
     });
@@ -297,21 +297,35 @@ test("一覧取得の失敗後は再試行でき、同時取得とキャッシ�
   expect(catalog.value.map((s) => s.name)).toEqual(["thumbsup"]);
 });
 
-test("質問スタンプを一覧と詳細に反映し、再送と取り消しを処理する", async () => {
+test("質問スタンプを詳細のみに反映し、再送と取り消しを処理する", async () => {
   const stamps = await api.getStamps();
   const id = stamps.find((s) => s.name === "heart")!.id;
   const before = await api.getQuestionDetail(42, signal);
   for (const value of [id.toUpperCase(), id]) {
     const added = await api.setQuestionStamp(42, value, true);
-    expect(added).toMatchObject([{ stampId: id, count: 1, stamped: true }]);
+    expect(added).toMatchObject({
+      interested: before.interested,
+      interestCount: before.interestCount,
+      stamps: [{ stampId: id, count: 1, stamped: true }],
+    });
   }
   const after = await api.getQuestionDetail(42, signal);
   expect(after.answers).toEqual(before.answers);
   expect(after.lastActivityAt).toEqual(before.lastActivityAt);
   const page = await api.getQuestions({}, signal);
-  expect(page.items.find((q) => q.id === 42)?.stamps).toEqual(after.stamps);
-  expect(await api.setQuestionStamp(42, id, false)).toEqual([]);
-  expect(await api.setQuestionStamp(42, id, false)).toEqual([]);
+  expect(page.items.find((q) => q.id === 42)).not.toHaveProperty("stamps");
+  expect(after.stamps).toMatchObject([{ stampId: id, count: 1, stamped: true }]);
+  expect((await api.setQuestionInterest(42, true)).stamps).toEqual(after.stamps);
+  expect(await api.setQuestionStamp(42, id, false)).toEqual({
+    interested: true,
+    interestCount: 1,
+    stamps: [],
+  });
+  expect(await api.setQuestionStamp(42, id, false)).toEqual({
+    interested: true,
+    interestCount: 1,
+    stamps: [],
+  });
   await expectApiError(api.setQuestionStamp(42, "invalid", true), 400);
   await expectApiError(api.setQuestionStamp(42, "ffffffff-ffff-ffff-ffff-ffffffffffff", true), 404);
 });

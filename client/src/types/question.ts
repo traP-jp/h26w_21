@@ -10,7 +10,6 @@ export type QuestionDetail = Schemas["QuestionDetail"] & QuestionExtras;
 export type AnswerDetail = Schemas["AnswerDetail"];
 export type QuestionChanges = Schemas["UpdateQuestionRequest"];
 export type SavedPost = Schemas["Question"] | Schemas["Answer"];
-export type QuestionInterestResponse = Schemas["QuestionInterest"];
 export type MemberProfile = Schemas["MemberProfile"];
 
 export type TagsQuery = NonNullable<operations["listTags"]["parameters"]["query"]>;

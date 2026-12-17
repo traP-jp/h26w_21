@@ -46,9 +46,11 @@ describe("useQuestionDetail", () => {
       const reactions = question.answers.map((a) => a.reactions);
       const id = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
       const post = vi.fn(() =>
-        HttpResponse.json([
-          { stampId: id, stamped: true, count: 1, createdAt: new Date().toISOString() },
-        ]),
+        HttpResponse.json({
+          interested: false,
+          interestCount: 0,
+          stamps: [{ stampId: id, stamped: true, count: 1, createdAt: new Date().toISOString() }],
+        }),
       );
       server.use(http.post(`${API_BASE}/api/questions/42/stamps/:id`, post));
       await Promise.all([detail.toggleStamp(null, id), detail.toggleStamp(null, id.toUpperCase())]);
@@ -67,7 +69,7 @@ describe("useQuestionDetail", () => {
     try {
       const detail = scope.run(() => useQuestionDetail(() => 42))!;
       await vi.waitFor(() => expect(detail.question.value).toBeDefined());
-      delete detail.question.value!.stamps;
+      Reflect.deleteProperty(detail.question.value!, "stamps");
       const post = vi.fn(() => HttpResponse.json([]));
       server.use(http.post(`${API_BASE}/api/questions/42/stamps/:id`, post));
       await detail.toggleStamp(null, "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");

@@ -59,6 +59,7 @@ function parseSuggestionQuery(params: URLSearchParams, requireQuery = false) {
 function toQuestionSummary({
   body: _body,
   answers: _answers,
+  stamps: _stamps,
   ...summary
 }: MockQuestionRecord): QuestionSummary {
   return summary;
@@ -72,8 +73,8 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
     question.interested = interested;
     question.interestCount += interested ? 1 : -1;
   }
-  return HttpResponse.json<Schemas["QuestionInterest"]>({
-    id: question.id,
+  return HttpResponse.json<Schemas["QuestionReactions"]>({
+    stamps: question.stamps,
     interested,
     interestCount: question.interestCount,
   });

@@ -12,7 +12,7 @@
     <div v-if="question.tags.length" class="card-tags">
       <QuestionTags :tags="question.tags" :max-tags="3" />
     </div>
-    <div class="card-footer" :class="{ 'with-stamps': question.stamps?.length }">
+    <div class="card-footer" :class="{ 'with-stamps': stamps.length }">
       <div class="author-meta">
         <v-avatar size="20" color="border" class="mini-avatar" aria-hidden="true">
           {{ question.author.traqId.slice(0, 1).toUpperCase() }}
@@ -24,9 +24,9 @@
         </time>
       </div>
 
-      <div v-if="question.stamps?.length" class="card-stamps">
+      <div v-if="stamps.length" class="card-stamps">
         <span
-          v-for="s in question.stamps.slice(0, 3)"
+          v-for="s in stamps.slice(0, 3)"
           :key="s.stampId"
           :class="{ 'is-mine': s.stamped }"
           tabindex="0"
@@ -35,7 +35,7 @@
           <StampImage :id="s.stampId" :size="16" />{{ s.count }}
           <ReactionPreview :reaction="s" />
         </span>
-        <small v-if="question.stamps.length > 3">+{{ question.stamps.length - 3 }}</small>
+        <small v-if="stamps.length > 3">+{{ stamps.length - 3 }}</small>
       </div>
       <div class="metrics">
         <span class="answer-count">
@@ -63,7 +63,7 @@ import { RouterLink, useRouter } from "vue-router";
 import { getQuestionDetail } from "../lib/api";
 import { formatRelativeOrDate } from "../lib/post";
 import { bodyPreview } from "../lib/question";
-import type { QuestionSummary } from "../types/question";
+import type { QuestionSummary, StampReaction } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
 import QuestionInterestButton from "./QuestionInterestButton.vue";
 import QuestionTags from "./QuestionTags.vue";
@@ -80,11 +80,13 @@ const emit = defineEmits<{
 
 const card = ref<HTMLElement>();
 const preview = ref("");
+const stamps = ref<StampReaction[]>([]);
 // 一覧 API に本文がない場合だけ、画面に入ったカードの詳細を取得する。
 watch(
   [card, () => props.question.id, () => props.question.updatedAt, () => props.question.bodyPreview],
   ([element, id, , provided], _, cleanup) => {
     preview.value = "";
+    stamps.value = [];
     if (!element || provided !== undefined) return;
     const controller = new AbortController();
     const observer = new IntersectionObserver(([entry]) => {
@@ -92,7 +94,9 @@ watch(
       observer.disconnect();
       void getQuestionDetail(id, controller.signal)
         .then((detail) => {
-          if (!controller.signal.aborted) preview.value = bodyPreview(detail.body);
+          if (controller.signal.aborted) return;
+          preview.value = bodyPreview(detail.body);
+          stamps.value = detail.stamps ?? [];
         })
         .catch(() => {
           /* 詳細を取得できない場合も一覧の操作は維持する。 */

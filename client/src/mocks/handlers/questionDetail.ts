@@ -114,7 +114,11 @@ function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, a
   stamps.sort(
     (a, b) => a.createdAt.localeCompare(b.createdAt) || a.stampId.localeCompare(b.stampId),
   );
-  return HttpResponse.json("answer" in found ? found.answer.reactions : stamps);
+  return HttpResponse.json(
+    "answer" in found
+      ? found.answer.reactions
+      : { interested: found.interested, interestCount: found.interestCount, stamps },
+  );
 }
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {

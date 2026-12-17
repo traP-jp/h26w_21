@@ -1,5 +1,4 @@
 import type { components } from "../../gen/api-types";
-import { bodyPreview } from "../../lib/question";
 import type { StampReaction } from "../../types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
@@ -7,8 +6,6 @@ const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
   interestPreview?: components["schemas"]["MemberProfile"][];
-  bodyPreview: string;
-  stamps: components["schemas"]["QuestionStamps"];
   answers: components["schemas"]["Answer"][];
 };
 
@@ -40,16 +37,13 @@ export function mockAnswer(
 function mockQuestion(
   data: Omit<
     MockQuestionRecord,
-    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "bodyPreview" | "stamps"
+    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "stamps"
   > & { stamps?: StampReaction[] },
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     stamps: [],
     ...data,
-    get bodyPreview() {
-      return bodyPreview(this.body);
-    },
     createdAt: timestamp,
     updatedAt: timestamp,
     lastActivityAt: data.answers.reduce(

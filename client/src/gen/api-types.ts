@@ -515,8 +515,6 @@ export interface components {
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
-      /** @description 質問スタンプ対応時は未付与でも空配列を返す。未対応の場合は省略する。 */
-      stamps?: components["schemas"]["QuestionStamps"];
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
@@ -686,15 +684,6 @@ export interface components {
       };
       content: {
         "application/json": components["schemas"]["QuestionReactions"];
-      };
-    };
-    /** @description 操作後の質問スタンプ一覧 */
-    UpdatedQuestionStamps: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/json": components["schemas"]["QuestionStamps"];
       };
     };
     /** @description 操作後の回答のリアクション */
@@ -1303,65 +1292,6 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: components["responses"]["UpdatedQuestionReactions"];
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      500: components["responses"]["InternalServerError"];
-    };
-  };
-  addQuestionStamp: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        questionId: components["parameters"]["QuestionId"];
-        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
-        stampId: components["schemas"]["StampId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: components["responses"]["UpdatedQuestionStamps"];
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      /** @description 指定された質問または traQ スタンプが存在しない */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-      500: components["responses"]["InternalServerError"];
-      /** @description スタンプ連携が未設定または一時的に利用できない */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiError"];
-        };
-      };
-    };
-  };
-  removeQuestionStamp: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        questionId: components["parameters"]["QuestionId"];
-        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
-        stampId: components["schemas"]["StampId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: components["responses"]["UpdatedQuestionStamps"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];

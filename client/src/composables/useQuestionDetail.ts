@@ -220,7 +220,7 @@ export function useQuestionDetail(questionId: () => number) {
       await enqueueReaction(target, async () => {
         if (answerId === null) {
           const updated = await setQuestionStamp(id, normalized, next);
-          if (question.value?.id === id) question.value.stamps = updated;
+          if (question.value?.id === id) question.value.stamps = updated.stamps;
         } else {
           const updated = await setAnswerStamp(answerId, normalized, next);
           const answer = question.value?.answers.find((a) => a.id === answerId);

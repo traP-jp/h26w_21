@@ -601,65 +601,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /api/questions/{questionId}/stamps/{stampId}:
-    parameters:
-      - $ref: '#/components/parameters/QuestionId'
-      - name: stampId
-        in: path
-        required: true
-        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
-        schema:
-          $ref: '#/components/schemas/StampId'
-    post:
-      operationId: addQuestionStamp
-      summary: 質問にスタンプを付ける
-      description: |
-        質問の開閉を問わず、質問者を含む全部員が複数種類のスタンプを付けられる。1 回につき 1 種類を指定する。
-        同じ部員が同じスタンプを再送しても人数は増えず、stamped が true の状態を返す。
-        質問の updatedAt と lastActivityAt は変わらない。
-      responses:
-        '200':
-          $ref: '#/components/responses/UpdatedQuestionStamps'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: 指定された質問または traQ スタンプが存在しない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-        '503':
-          description: スタンプ連携が未設定または一時的に利用できない
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-    delete:
-      operationId: removeQuestionStamp
-      summary: 質問に自分が付けたスタンプを取り消す
-      description: |
-        自分の分だけを取り消す。付けていない場合も人数を変えず 200 を返す。
-        他の部員が付けていれば stamped は false になり、人数が 0 になれば一覧から除く。
-        traQ から削除されたスタンプも取り消せる。質問の updatedAt と lastActivityAt は変わらない。
-      responses:
-        '200':
-          $ref: '#/components/responses/UpdatedQuestionStamps'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}/answers:
     post:
       operationId: createAnswer
@@ -1091,9 +1032,6 @@ components:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
-        stamps:
-          description: 質問スタンプ対応時は未付与でも空配列を返す。未対応の場合は省略する。
-          $ref: '#/components/schemas/QuestionStamps'
     Question:
       allOf:
         - $ref: '#/components/schemas/QuestionListItem'
