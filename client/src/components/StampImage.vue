@@ -1,12 +1,7 @@
 <template>
-  <span
-    v-if="stampEmoji(id)"
-    aria-hidden="true"
-    :style="{ fontSize: size + 'px', lineHeight: 1 }"
-    >{{ stampEmoji(id) }}</span
-  >
   <img
-    v-else-if="catalog.length && broken !== id"
+    v-if="broken !== id"
+    :key="id"
     :src="apiBase + '/api/stamps/' + encodeURIComponent(id) + '/image'"
     :width="size"
     :height="size"
@@ -21,7 +16,7 @@ import { mdiImageOffOutline } from "@mdi/js";
 import { ref } from "vue";
 
 import { apiBase } from "../lib/api";
-import { stampEmoji, catalog } from "../lib/stamps";
+
 defineProps<{ id: string; size: number }>();
 const broken = ref("");
 </script>

@@ -5,6 +5,7 @@ const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
+  interestPreview?: components["schemas"]["MemberProfile"][];
   bodyPreview: string;
   stamps: components["schemas"]["QuestionStamps"];
   answers: components["schemas"]["Answer"][];
@@ -138,6 +139,7 @@ export const mockQuestions = [
         "2026-12-12T11:00:00Z",
       ),
     ],
+    interestPreview: [prime, aiueo],
     interestCount: 12,
     interested: true,
   }),

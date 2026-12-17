@@ -43,8 +43,10 @@
               type="button"
               :aria-label="':' + stamp.name + ':'"
               @mouseenter="hovered = stamp"
+              @mouseleave="hovered = undefined"
               @focus="hovered = stamp"
-              @click="select(stamp)"
+              @blur="hovered = undefined"
+              @click="emit('select', stamp.id)"
             >
               <StampImage :id="stamp.id" :size="24" />
             </button>
@@ -132,7 +134,7 @@ const columns = ref(10);
 const loading = ref(false);
 const error = ref(false);
 const items = computed(() => {
-  if (!open.value) return [];
+  if (!open.value || loading.value || error.value) return [];
   if (search.value) return matchStamps(catalog.value, search.value);
   if (category.value === "recent") return historyStamps.value;
   if (category.value === "all") return catalog.value;
@@ -183,9 +185,10 @@ watch(open, (value) => {
   query.value = "";
   hovered.value = undefined;
   scrollTop.value = 0;
-  category.value = historyStamps.value.length ? "recent" : "all";
+  category.value = "all";
   void load().then(() => {
-    if (open.value && !query.value && historyStamps.value.length) category.value = "recent";
+    if (open.value && !query.value && category.value === "all" && historyStamps.value.length)
+      category.value = "recent";
   });
 });
 function onEnter(event: KeyboardEvent) {
@@ -195,11 +198,7 @@ function onEnter(event: KeyboardEvent) {
   }
   event.preventDefault();
   event.stopPropagation();
-  if (!event.repeat && !loading.value && !error.value && items.value[0]) select(items.value[0]);
-}
-function select(stamp: Stamp) {
-  open.value = false;
-  emit("select", stamp.id);
+  if (!event.repeat && items.value[0]) emit("select", items.value[0].id);
 }
 </script>
 <style scoped>

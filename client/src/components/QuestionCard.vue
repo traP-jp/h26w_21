@@ -38,33 +38,19 @@
           <span class="d-sr-only">件</span>
         </span>
 
-        <button
-          type="button"
-          class="interest-button"
-          :class="{ 'is-active': question.interested }"
-          :aria-pressed="question.interested"
-          aria-label="気になる"
-          :aria-describedby="interestCountId"
-          @click.stop="emit('toggle-interest', question.id)"
-        >
-          <v-icon
-            :icon="question.interested ? mdiStar : mdiStarOutline"
-            size="14"
-            :color="question.interested ? 'primary' : 'muted'"
-          />
-          <span :id="interestCountId">
-            {{ question.interestCount }}
-            <span class="d-sr-only">件</span>
-          </span>
-        </button>
+        <QuestionInterestButton
+          :question="question"
+          compact
+          @toggle="emit('toggle-interest', question.id)"
+        />
       </div>
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
-import { mdiCommentOutline, mdiStar, mdiStarOutline } from "@mdi/js";
-import { ref, watch, computed, useId } from "vue";
+import { mdiCommentOutline } from "@mdi/js";
+import { ref, watch, computed } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
 import { getQuestionDetail } from "../lib/api";
@@ -72,6 +58,7 @@ import { formatRelativeOrDate } from "../lib/post";
 import { bodyPreview } from "../lib/question";
 import type { QuestionSummary } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
+import QuestionInterestButton from "./QuestionInterestButton.vue";
 import StampImage from "./StampImage.vue";
 
 const props = defineProps<{
@@ -110,7 +97,6 @@ watch(
   },
 );
 const router = useRouter();
-const interestCountId = useId();
 const detailLocation = computed(() => ({
   name: "question-detail" as const,
   params: { id: props.question.id },
@@ -253,36 +239,5 @@ function navigateToDetail(event: MouseEvent) {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
-}
-
-.interest-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 54px;
-  height: 26px;
-  padding-inline: 9px;
-  border: 0;
-  border-radius: 9999px;
-  background-color: var(--subtle);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 16px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.interest-button:hover {
-  background-color: var(--border);
-}
-
-.interest-button.is-active {
-  background-color: var(--primary-soft);
-  color: var(--primary);
 }
 </style>

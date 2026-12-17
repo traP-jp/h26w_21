@@ -60,7 +60,7 @@
     <MarkdownBody :body="post.body" />
 
     <div class="post-footer">
-      <div v-if="stamps.length > 0" class="stamp-list">
+      <div v-if="stamps.length > 0 || inlinePickerOpen" class="stamp-list">
         <button
           v-for="stamp in stamps"
           :key="stamp.stampId"
@@ -77,7 +77,7 @@
           <span class="stamp-count">{{ stamp.count }}</span>
         </button>
 
-        <StampPickerMenu @select="emit('toggle-stamp', $event)">
+        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('toggle-stamp', $event)">
           <template #activator="{ props: pickerProps }">
             <button
               v-bind="pickerProps"
@@ -170,6 +170,7 @@ const questionAuthorInitial = computed(() =>
 const editLabel = computed(() => (question.value ? "質問を編集" : "回答を編集"));
 const editing = ref(false);
 const actionMenuOpen = ref(false);
+const inlinePickerOpen = ref(false);
 
 function handleCopyLink() {
   return (

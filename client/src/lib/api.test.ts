@@ -277,16 +277,24 @@ test("formatRelativeOrDate は24時間未満を相対時間、24時間以上を�
   expect(formatRelativeOrDate("2026-12-15T00:00:00Z", base)).toBe("2026/12/15");
 });
 
-test("スタンプ一覧 API がない場合は従来の回答用プリセットを使う", async () => {
+test("一覧取得の失敗後は再試行でき、同時取得とキャッシュの通信をまとめる", async () => {
+  let requests = 0;
   server.use(
-    http.get("http://localhost:8080/api/stamps", () =>
-      HttpResponse.json({ message: "not found" }, { status: 404 }),
-    ),
+    http.get("http://localhost:8080/api/stamps", () => {
+      requests++;
+      if (requests === 1) return new HttpResponse(null, { status: 404 });
+      return HttpResponse.json({
+        items: [{ id: "56bc4c03-1650-4c1a-8db3-879cf11c14be", name: "thumbsup" }],
+      });
+    }),
   );
-  const { loadCatalog, catalog, stampEmoji } = await import("./stamps");
+  const { loadCatalog, catalog } = await import("./stamps");
+  await expectApiError(loadCatalog(), 404);
+  expect(catalog.value).toEqual([]);
+  await Promise.all([loadCatalog(), loadCatalog()]);
   await loadCatalog();
-  expect(catalog.value).toHaveLength(6);
-  expect(stampEmoji("56bc4c03-1650-4c1a-8db3-879cf11c14be")).toBe("👍");
+  expect(requests).toBe(2);
+  expect(catalog.value.map((s) => s.name)).toEqual(["thumbsup"]);
 });
 
 test("質問スタンプを一覧と詳細に反映し、再送と取り消しを処理する", async () => {

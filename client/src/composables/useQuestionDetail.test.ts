@@ -37,6 +37,46 @@ afterAll(() => {
 });
 
 describe("useQuestionDetail", () => {
+  test("質問スタンプの連打をまとめ、回答のリアクションには影響しない", async () => {
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.stamps).toEqual([]));
+      const question = detail.question.value!;
+      const reactions = question.answers.map((a) => a.reactions);
+      const id = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+      const post = vi.fn(() =>
+        HttpResponse.json([
+          { stampId: id, stamped: true, count: 1, createdAt: new Date().toISOString() },
+        ]),
+      );
+      server.use(http.post(`${API_BASE}/api/questions/42/stamps/:id`, post));
+      await Promise.all([detail.toggleStamp(null, id), detail.toggleStamp(null, id.toUpperCase())]);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(question.stamps).toMatchObject([{ stampId: id, stamped: true, count: 1 }]);
+      await detail.toggleStamp(null, id);
+      expect(question.stamps).toEqual([]);
+      expect(question.answers.map((a) => a.reactions)).toEqual(reactions);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  test("stamps が省略された質問にはスタンプを送信しない", async () => {
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value).toBeDefined());
+      delete detail.question.value!.stamps;
+      const post = vi.fn(() => HttpResponse.json([]));
+      server.use(http.post(`${API_BASE}/api/questions/42/stamps/:id`, post));
+      await detail.toggleStamp(null, "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d");
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      scope.stop();
+    }
+  });
+
   test("ハートとスタンプを連続操作しても回答単位で直列化され競合しない", async () => {
     const heartGate = createDeferred();
     let heartStarted = false;

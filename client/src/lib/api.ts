@@ -12,13 +12,8 @@ import type {
 } from "../types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
-// このブランチの OpenAPI にまだないスタンプ一覧の型を補う。
-export type Stamp = { id: string; name: string; emoji?: string };
-type StampResponse<T> = { responses: { 200: { content: { "application/json": T } } } };
-type StampPaths = {
-  "/api/stamps": { get: StampResponse<{ items: Stamp[] }> };
-};
-const api = createClient<paths & StampPaths>({ baseUrl: apiBase });
+export type Stamp = components["schemas"]["Stamp"];
+const api = createClient<paths>({ baseUrl: apiBase });
 
 export class ApiError extends Error {
   readonly status: number;
