@@ -17,7 +17,7 @@ func TestQuestionSearchValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
 	for _, query := range []string{
-		"fullText=", "fullText=%20%E3%80%80", "fullText=" + strings.Repeat("a", 121), "fullText=a&fullText=b",
+		"fullText=", "fullText=%20%E3%80%80", "fullText=" + strings.Repeat("a", 501), "fullText=a&fullText=b",
 		"author=", "author=@alice", "author=alice&author=bob", "author=" + strings.Repeat("a", 33),
 		"tag=", "tag=%20Vue", "tag=%23Vue", "tag=Vue&tag=Go",
 		"status=", "status=reopened", "status=open&status=closed",
@@ -79,11 +79,11 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			t.Fatalf("fullText=100%%_! = %+v", wildcard)
 		}
 
-		// 120文字境界
-		maxFullText := strings.Repeat("a", 120)
-		res120 := listQuestionIDs(t, e, "/api/questions?fullText="+maxFullText)
-		if res120.total != 0 {
-			t.Fatalf("120-char fullText total = %d", res120.total)
+		// 500文字境界
+		maxFullText := strings.Repeat("a", 500)
+		res500 := listQuestionIDs(t, e, "/api/questions?fullText="+maxFullText)
+		if res500.total != 0 {
+			t.Fatalf("500-char fullText total = %d", res500.total)
 		}
 
 		// author: 大文字小文字区別、回答者は含めない

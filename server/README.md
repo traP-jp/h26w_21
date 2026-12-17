@@ -34,9 +34,31 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
 
 ## 環境変数
 
-- `API_ADDR` (default: `:8080`)
-- `DB_DSN` (default: `app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true`)
-- `ASSETS_DIR` (指定時は静的配信)
+| 環境変数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `API_ADDR` | `:8080` | サーバーのリッスンアドレス |
+| `DB_DSN` | `app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true` | MySQL の接続先 DSN |
+| `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ |
+| `EMBEDDING_PROVIDER` | なし | `fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`http` または省略時は `EMBEDDING_API_BASE_URL` の設定に従う。 |
+| `EMBEDDING_API_BASE_URL` | なし | 外部のテキスト埋め込み API を使う場合のベース URL。`EMBEDDING_PROVIDER` が `fake` 以外で未設定のときはベクトル検索を無効にする。 |
+| `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー |
+| `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
+| `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
+| `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
+| `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
+
+既定では `TRAQ_BOT_ACCESS_TOKEN` が必須のため、ローカルで BOT トークンを用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` または `disabled` を指定します。また、既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索とスタンプ連携の両方を外部 API なしで試す場合は次のように起動します。
+
+```bash
+TRAQ_STAMP_PROVIDER=fake EMBEDDING_PROVIDER=fake mise run server
+```
+
+起動後は `vectorQuery` を付けて質問一覧を取得できます。
+
+```bash
+curl -H 'X-Forwarded-User: mock-alice' \
+  'http://127.0.0.1:8080/api/questions?vectorQuery=%E6%9C%80%E5%88%9D%E3%81%AE%E8%B3%AA%E5%95%8F'
+```
 
 ## 主なディレクトリ
 
@@ -46,6 +68,9 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
   - `auth.go`: `X-Forwarded-User` による部員の識別
   - `request.go`: リクエストの読み取りと入力チェック
   - `models.go`: レスポンスの型と DB の行からの変換
+  - `embedding.go`: 埋め込み API クライアント、`FakeEmbedder`、および float16 変換
+  - `vector_index.go`: ベクトルのインメモリ保持、類似度検索、およびバックグラウンド同期ワーカー
+  - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
   - `profile.go` / `questions.go` / `tags.go` / `question_interests.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

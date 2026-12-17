@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
 	"log"
+	"math"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -34,12 +39,17 @@ func main() {
 		log.Fatalf("failed to apply db schema: %v", err)
 	}
 
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+
+	vectorIndex := buildVectorIndex(workerCtx, db)
+	stampStore := buildStampStore()
 	e := echo.New()
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 
-	h := handler.New(db)
+	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore)
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
@@ -59,6 +69,82 @@ func main() {
 	}
 }
 
+func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
+	minScore := handler.DefaultVectorSearchMinScore
+	if raw := strings.TrimSpace(os.Getenv("VECTOR_SEARCH_MIN_SCORE")); raw != "" {
+		parsed, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < -1 || parsed > 1 {
+			log.Fatalf("invalid VECTOR_SEARCH_MIN_SCORE %q: must be a number between -1 and 1", raw)
+		}
+		minScore = parsed
+	}
+
+	var embedder handler.Embedder
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("EMBEDDING_PROVIDER")))
+	baseURL := strings.TrimSpace(os.Getenv("EMBEDDING_API_BASE_URL"))
+	apiKey := strings.TrimSpace(os.Getenv("EMBEDDING_API_KEY"))
+
+	switch provider {
+	case "fake":
+		embedder = handler.NewFakeEmbedder(0)
+		log.Printf("vector search enabled with fake embedder (minScore=%.2f)", minScore)
+	case "", "http":
+		if baseURL == "" {
+			if provider == "http" {
+				log.Fatalf("EMBEDDING_API_BASE_URL is required when EMBEDDING_PROVIDER=http")
+			}
+			log.Printf("vector search disabled (EMBEDDING_API_BASE_URL is not set)")
+		} else {
+			parsed, err := url.Parse(baseURL)
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+				log.Fatalf("invalid EMBEDDING_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+			}
+			embedder = handler.NewHTTPEmbedder(baseURL, apiKey, nil)
+			log.Printf("vector search enabled with http embedder %s (minScore=%.2f)", parsed.Redacted(), minScore)
+		}
+	default:
+		log.Fatalf("invalid EMBEDDING_PROVIDER %q: must be http or fake", provider)
+	}
+
+	index := handler.NewVectorIndex(db, embedder, handler.VectorIndexConfig{MinScore: minScore})
+	if index.Available() {
+		if err := index.LoadFromDB(ctx); err != nil {
+			log.Fatalf("failed to load vector embeddings: %v", err)
+		}
+		index.Start(ctx)
+	}
+	return index
+}
+
+func buildStampStore() *handler.StampStore {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("TRAQ_STAMP_PROVIDER")))
+	switch provider {
+	case "", "traq":
+		token := strings.TrimSpace(os.Getenv("TRAQ_BOT_ACCESS_TOKEN"))
+		if token == "" {
+			log.Fatalf("TRAQ_BOT_ACCESS_TOKEN is required when TRAQ_STAMP_PROVIDER is traq (or unset); set TRAQ_STAMP_PROVIDER=fake or disabled for local development without a token")
+		}
+		baseURL := strings.TrimSpace(os.Getenv("TRAQ_API_BASE_URL"))
+		if baseURL == "" {
+			baseURL = handler.DefaultTraQAPIBaseURL
+		}
+		parsed, err := url.Parse(baseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Fatalf("invalid TRAQ_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+		}
+		log.Printf("traQ stamp store enabled (%s)", parsed.Redacted())
+		return handler.NewStampStore(handler.NewHTTPTraQStampFetcher(baseURL, token, nil), handler.StampStoreConfig{})
+	case "fake":
+		log.Printf("traQ stamp store enabled with fake provider")
+		return handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{})
+	case "disabled":
+		log.Printf("traQ stamp store disabled (TRAQ_STAMP_PROVIDER=disabled)")
+		return nil
+	default:
+		log.Fatalf("invalid TRAQ_STAMP_PROVIDER %q: must be traq, fake, or disabled", provider)
+		return nil
+	}
+}
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
