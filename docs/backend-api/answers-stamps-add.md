@@ -18,7 +18,7 @@
 - リクエストボディなしで送ります。
 - 同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を 1 回分追加します。質問の開閉を問わず、全部員が操作できます。
 - 他のスタンプやハートには影響しません。
-- `stamps` の集計と並び順の規則は [`StampReaction`](./response-types.md#stampreaction) を参照してください。
+- `stamps` の集計と並び順の規則は [`AnswerReactions`](./response-types.md#answerreactions) を参照してください。
 - スタンプの付与では、質問および回答の `updatedAt` や質問の `lastActivityAt` は変わりません。
 - `answerId` または `stampId` の形式が不正な場合は `400 Bad Request` を返します。
 - 回答が存在しない場合、または指定した `stampId` が traQ に存在しない場合は `404 Not Found` を返します。traQ で新規追加された直後のスタンプは、サーバー側のスタンプ一覧キャッシュの再取得間隔により一時的に `404 Not Found` になることがあります。

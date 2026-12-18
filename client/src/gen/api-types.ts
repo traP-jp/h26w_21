@@ -571,7 +571,23 @@ export interface components {
      *           "count": 3,
      *           "myCount": 2,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "createdAt": "2026-12-15T01:05:00.000000Z",
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }
@@ -600,6 +616,14 @@ export interface components {
     StampList: {
       items: components["schemas"]["Stamp"][];
     };
+    StampReactionMember: {
+      member: components["schemas"]["MemberProfile"];
+      /**
+       * Format: int32
+       * @description この部員がこのスタンプを付けた回数。
+       */
+      count: number;
+    };
     StampReaction: {
       stampId: components["schemas"]["StampId"];
       /**
@@ -616,6 +640,12 @@ export interface components {
       stamped: boolean;
       /** @description この投稿でこのスタンプの合計回数が 0 から 1 以上になった直近の日時。1 回以上残っている間は変わらない。 */
       createdAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+       *     各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+       *     自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+       */
+      members: components["schemas"]["StampReactionMember"][];
     };
     /**
      * @example {
@@ -626,14 +656,39 @@ export interface components {
      *           "count": 3,
      *           "myCount": 2,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "createdAt": "2026-12-15T01:05:00.000000Z",
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         },
      *         {
      *           "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
      *           "count": 1,
      *           "myCount": 1,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:06:00.000000Z"
+     *           "createdAt": "2026-12-15T01:06:00.000000Z",
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }

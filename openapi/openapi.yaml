@@ -1040,6 +1040,7 @@ components:
               $ref: '#/components/schemas/PostBody'
             stamps:
               type: array
+              uniqueItems: true
               description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
               items:
                 $ref: '#/components/schemas/StampReaction'
@@ -1144,6 +1145,11 @@ components:
               myCount: 2
               stamped: true
               createdAt: '2026-12-15T01:05:00.000000Z'
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 2
+                - member: { traqId: bob, displayName: Bob }
+                  count: 1
       properties:
         interested:
           $ref: '#/components/schemas/Interested'
@@ -1151,6 +1157,7 @@ components:
           $ref: '#/components/schemas/InterestCount'
         stamps:
           type: array
+          uniqueItems: true
           description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
             $ref: '#/components/schemas/StampReaction'
@@ -1181,9 +1188,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Stamp'
+    StampReactionMember:
+      type: object
+      required: [member, count]
+      properties:
+        member:
+          $ref: '#/components/schemas/MemberProfile'
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: この部員がこのスタンプを付けた回数。
     StampReaction:
       type: object
-      required: [stampId, count, myCount, stamped, createdAt]
+      required: [stampId, count, myCount, stamped, createdAt, members]
       properties:
         stampId:
           $ref: '#/components/schemas/StampId'
@@ -1203,6 +1221,16 @@ components:
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
           description: この投稿でこのスタンプの合計回数が 0 から 1 以上になった直近の日時。1 回以上残っている間は変わらない。
+        members:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: |
+            このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+            各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+            自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+          items:
+            $ref: '#/components/schemas/StampReactionMember'
     AnswerReactions:
       type: object
       required: [hearted, stamps]
@@ -1214,17 +1242,26 @@ components:
               myCount: 2
               stamped: true
               createdAt: '2026-12-15T01:05:00.000000Z'
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 2
+                - member: { traqId: bob, displayName: Bob }
+                  count: 1
             - stampId: 'c502c794-b5d3-4816-a5a1-1584a32c2102'
               count: 1
               myCount: 1
               stamped: true
               createdAt: '2026-12-15T01:06:00.000000Z'
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 1
       properties:
         hearted:
           type: boolean
           description: 現在、質問者のハートが付いているか。取り消した後は false。
         stamps:
           type: array
+          uniqueItems: true
           description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
             $ref: '#/components/schemas/StampReaction'
