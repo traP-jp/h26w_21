@@ -1,20 +1,38 @@
 <template>
   <div v-if="question.status !== 'open'" class="closed-notice" role="status">
-    <span class="closed-notice-accent" aria-hidden="true" />
+    <v-icon :icon="mdiCheckCircleOutline" size="18" aria-hidden="true" />
     <p class="closed-notice-text">
       <strong>この質問は閉じられています</strong>
-      <span>引き続き回答の投稿や、ご自身の投稿の編集ができます</span>
+      <span>引き続き回答の投稿や編集・リアクションができます</span>
     </p>
   </div>
-  <QuestionBadges :question="question" />
+
+  <div class="heading-top">
+    <QuestionBadges :question="question" />
+
+    <QuestionInterestButton
+      :question="question"
+      :disabled="disabled"
+      @toggle="emit('toggle-interest')"
+    />
+  </div>
+
   <h1>{{ question.title }}</h1>
 </template>
 
 <script setup lang="ts">
+import { mdiCheckCircleOutline } from "@mdi/js";
+
 import type { QuestionDetail } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
+import QuestionInterestButton from "./QuestionInterestButton.vue";
 
-defineProps<{ question: QuestionDetail }>();
+defineProps<{
+  question: QuestionDetail;
+  disabled?: boolean;
+}>();
+
+const emit = defineEmits<{ "toggle-interest": [] }>();
 </script>
 
 <style scoped>
@@ -22,18 +40,10 @@ defineProps<{ question: QuestionDetail }>();
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px 10px 12px;
-  border: 1px solid var(--border);
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background-color: var(--subtle);
-}
-
-.closed-notice-accent {
-  flex-shrink: 0;
-  width: 3px;
-  height: 20px;
-  border-radius: 2px;
-  background-color: var(--text-muted);
+  background-color: #e7f7ef;
+  color: #156848;
 }
 
 .closed-notice-text {
@@ -44,12 +54,18 @@ defineProps<{ question: QuestionDetail }>();
   margin: 0;
   font-size: 12px;
   line-height: 18px;
-  color: var(--text-secondary);
+  color: inherit;
 }
 
 .closed-notice-text strong {
   font-size: 13px;
-  color: var(--text);
+}
+
+.heading-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 h1 {

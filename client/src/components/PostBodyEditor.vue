@@ -1,5 +1,5 @@
 <template>
-  <div class="editor">
+  <div class="editor input-frame" :class="{ 'is-error': !!errorId }">
     <div class="editor-tabs" role="group" aria-label="本文の表示切り替え">
       <v-btn
         v-for="tab in tabs"
@@ -14,18 +14,6 @@
       >
         {{ tab }}
       </v-btn>
-      <v-btn
-        v-if="newQuestion"
-        variant="text"
-        size="small"
-        aria-label="ファイル添付"
-        min-width="0"
-        disabled
-        class="attach"
-      >
-        <v-icon :icon="mdiPaperclip" />
-        <span class="d-none d-sm-inline ml-2">ファイル添付</span>
-      </v-btn>
     </div>
     <textarea
       :id="inputId"
@@ -38,15 +26,15 @@
       :aria-describedby="errorId"
       :required="newQuestion"
     />
-    <div v-if="activeTab === 'プレビュー'" class="preview">
-      <MarkdownBody v-if="hasPostText(body)" :body="body" />
+    <div v-if="activeTab === 'プレビュー'" class="preview" :class="{ 'is-empty': !hasBody }">
+      <MarkdownBody v-if="hasBody" :body="body" />
+      <span v-else class="preview-empty">プレビューする内容がありません</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { mdiPaperclip } from "@mdi/js";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { hasPostText } from "../lib/post";
 import MarkdownBody from "./MarkdownBody.vue";
@@ -62,6 +50,8 @@ defineProps<{
   errorId?: string;
   newQuestion?: boolean;
 }>();
+
+const hasBody = computed(() => hasPostText(body.value));
 
 // プレビューから回答を投稿した後も、次の回答をすぐに入力できるようにする。
 watch(body, (value) => {
@@ -86,10 +76,6 @@ watch(body, (value) => {
   border-bottom: 1px solid var(--border);
 }
 
-.attach {
-  margin-left: auto;
-}
-
 .editor-tab {
   padding-inline: 10px;
   border-radius: 2px;
@@ -107,13 +93,24 @@ textarea,
   padding: 10px 14px;
 }
 
+.preview.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 textarea {
   display: block;
   font-size: var(--editor-font-size, 13px);
   line-height: var(--editor-line-height, 22px);
   border: 0;
   resize: vertical;
-  outline-offset: -2px;
+  outline: none;
 }
 
 textarea::placeholder {

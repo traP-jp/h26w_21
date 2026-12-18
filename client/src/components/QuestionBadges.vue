@@ -1,29 +1,41 @@
 <template>
-  <div class="badge-row">
-    <QuestionBadge type="status">{{ QUESTION_STATUS_LABELS[question.status] }}</QuestionBadge>
-    <QuestionBadge v-if="question.answerCount === 0" type="status">未回答</QuestionBadge>
-    <QuestionBadge type="category">{{ question.category }}</QuestionBadge>
-    <RouterLink
-      v-for="tag in question.tags"
-      :key="tag"
-      class="tag"
-      :to="questionTagLocation(tag, route.name === 'home' ? route.query : undefined)"
-    >
-      #{{ tag }}
-    </RouterLink>
+  <div class="badge-row" :class="{ 'card-header': card }">
+    <span v-if="card" class="category">
+      <v-icon :icon="mdiFolderOutline" size="16" aria-hidden="true" />
+      {{ question.category }}
+    </span>
+    <QuestionBadge :type="status">
+      <v-icon
+        v-if="card && status === 'closed'"
+        :icon="mdiCheckCircleOutline"
+        size="16"
+        aria-hidden="true"
+        class="mr-1"
+      />
+      {{ status === "unanswered" ? "未回答" : QUESTION_STATUS_LABELS[status] }}
+    </QuestionBadge>
+    <template v-if="!card">
+      <QuestionBadge type="category">{{ question.category }}</QuestionBadge>
+      <QuestionTags :tags="question.tags" />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { RouterLink, useRoute } from "vue-router";
+import { mdiCheckCircleOutline, mdiFolderOutline } from "@mdi/js";
+import { computed } from "vue";
 
 import { QUESTION_STATUS_LABELS } from "../lib/question";
-import { questionTagLocation } from "../lib/questionRoutes";
 import type { QuestionSummary } from "../types/question";
 import QuestionBadge from "./QuestionBadge.vue";
+import QuestionTags from "./QuestionTags.vue";
 
-defineProps<{ question: QuestionSummary }>();
-const route = useRoute();
+const props = defineProps<{ question: QuestionSummary; card?: boolean }>();
+const status = computed(() =>
+  props.question.status === "open" && props.question.answerCount === 0
+    ? "unanswered"
+    : props.question.status,
+);
 </script>
 
 <style scoped>
@@ -33,15 +45,15 @@ const route = useRoute();
   align-items: center;
   gap: 6px;
 }
-
-.tag {
-  color: var(--primary);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  text-decoration: none;
+.card-header {
+  justify-content: space-between;
 }
-
-.tag:hover {
-  text-decoration: underline;
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 </style>

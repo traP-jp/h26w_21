@@ -1,9 +1,11 @@
 import type { components } from "../../gen/api-types";
+import type { StampReaction } from "../../types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
+  interestPreview?: components["schemas"]["MemberProfile"][];
   answers: components["schemas"]["Answer"][];
 };
 
@@ -16,6 +18,10 @@ export function mockAnswer(
   author = viewer,
   timestamp = new Date().toISOString(),
   updatedAt = timestamp,
+  reactions: components["schemas"]["AnswerReactions"] & { stamps: StampReaction[] } = {
+    hearted: false,
+    stamps: [],
+  },
 ): components["schemas"]["Answer"] {
   return {
     id: nextAnswerId++,
@@ -24,15 +30,19 @@ export function mockAnswer(
     author,
     createdAt: timestamp,
     updatedAt,
-    reactions: { hearted: false, stamps: [] },
+    reactions,
   };
 }
 
 function mockQuestion(
-  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount">,
+  data: Omit<
+    MockQuestionRecord,
+    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "stamps"
+  > & { stamps?: StampReaction[] },
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
+    stamps: [],
     ...data,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -69,6 +79,26 @@ export const mockQuestions = [
         'Go サーバーが localhost にだけバインドしていないか確認してください。\n```text\nhttp.ListenAndServe("0.0.0.0:8080", mux)\n```',
         prime,
         "2026-12-12T09:45:00.000000Z",
+        "2026-12-12T09:45:00.000000Z",
+        {
+          hearted: true,
+          stamps: [
+            {
+              stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+              count: 3,
+              memberPreview: [prime, aiueo],
+              stamped: true,
+              createdAt: "2026-12-12T09:46:00.000000Z",
+            },
+            {
+              stampId: "c502c794-b5d3-4816-a5a1-1584a32c2102",
+              count: 1,
+              memberPreview: [prime],
+              stamped: false,
+              createdAt: "2026-12-12T09:47:00.000000Z",
+            },
+          ],
+        },
       ),
       mockAnswer(
         42,
@@ -109,6 +139,16 @@ export const mockQuestions = [
         "2026-12-12T11:00:00Z",
       ),
     ],
+    stamps: [
+      {
+        stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+        count: 4,
+        stamped: false,
+        memberPreview: [prime, aiueo],
+        createdAt: "2026-12-12T10:10:00Z",
+      },
+    ],
+    interestPreview: [prime, aiueo],
     interestCount: 12,
     interested: true,
   }),

@@ -1,29 +1,48 @@
 <template>
   <v-app-bar flat border="b" :height="xs && $slots.search ? 112 : 64">
     <div class="header-inner">
-      <RouterLink to="/" class="brand">
-        <v-avatar color="subtle" rounded="md" border size="34" aria-hidden="true">
-          <v-icon :icon="mdiChatOutline" size="18" class="on-surface" />
-        </v-avatar>
-        <span class="brand-name">traP知恵袋</span>
-      </RouterLink>
+      <div class="brand-group">
+        <v-btn
+          v-if="showDrawerToggle"
+          icon
+          variant="text"
+          size="36"
+          rounded="sm"
+          aria-label="メニューを開く"
+          class="menu-toggle d-md-none"
+          @click="emit('toggle-drawer')"
+        >
+          <v-icon :icon="mdiMenu" size="22" />
+        </v-btn>
+
+        <RouterLink to="/" class="brand">
+          <v-avatar color="subtle" rounded="md" border size="34" aria-hidden="true">
+            <v-icon :icon="mdiChatOutline" size="18" class="on-surface" />
+          </v-avatar>
+          <span class="brand-name">traP知恵袋</span>
+        </RouterLink>
+      </div>
 
       <div v-if="$slots.search" class="search-field"><slot name="search" /></div>
 
       <div class="header-actions">
         <QuestionCreateDialog />
-        <v-avatar size="36" color="border" class="user-avatar" aria-hidden="true"> A </v-avatar>
+        <UserMenu />
       </div>
     </div>
   </v-app-bar>
 </template>
 
 <script setup lang="ts">
-import { mdiChatOutline } from "@mdi/js";
+import { mdiChatOutline, mdiMenu } from "@mdi/js";
 import { RouterLink } from "vue-router";
 import { useDisplay } from "vuetify";
 
 import QuestionCreateDialog from "./QuestionCreateDialog.vue";
+import UserMenu from "./UserMenu.vue";
+
+defineProps<{ showDrawerToggle?: boolean }>();
+const emit = defineEmits<{ "toggle-drawer": [] }>();
 
 const { xs } = useDisplay();
 </script>
@@ -38,6 +57,17 @@ const { xs } = useDisplay();
   max-width: 1440px;
   margin-inline: auto;
   padding: 0 40px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-toggle {
+  color: var(--text-secondary);
 }
 
 .brand {
@@ -70,12 +100,6 @@ const { xs } = useDisplay();
   flex-shrink: 0;
   align-items: center;
   gap: 14px;
-}
-
-.user-avatar {
-  font-size: 14px;
-  font-weight: 600;
-  user-select: none;
 }
 
 @media (max-width: 959.98px) {

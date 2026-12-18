@@ -7,7 +7,12 @@
   >
     <slot />
 
-    <PostField v-slot="{ id }" :label="isReply ? undefined : '本文'" :required="creating">
+    <PostField
+      v-slot="{ id }"
+      :label="isReply ? undefined : '本文'"
+      :required="creating"
+      :counter="bodyCounter"
+    >
       <PostBodyEditor
         v-model="body"
         :input-id="id"
@@ -27,6 +32,19 @@
         キャンセル
       </v-btn>
       <v-btn
+        v-if="isReply && canClose"
+        variant="flat"
+        color="subtle"
+        height="40"
+        :prepend-icon="mdiCheckCircleOutline"
+        :loading="closing"
+        :disabled="saving || closing"
+        class="close-question-btn"
+        @click="emit('close')"
+      >
+        質問を閉じる
+      </v-btn>
+      <v-btn
         type="submit"
         variant="flat"
         color="primary"
@@ -41,8 +59,10 @@
 </template>
 
 <script setup lang="ts">
+import { mdiCheckCircleOutline } from "@mdi/js";
 import { computed, useId } from "vue";
 
+import { MAX_BODY_LENGTH, postTextLength } from "../lib/post";
 import PostBodyEditor from "./PostBodyEditor.vue";
 import PostField from "./PostField.vue";
 
@@ -59,13 +79,19 @@ const props = defineProps<{
   disabled: boolean;
   invalid: boolean;
   error: string;
+  canClose?: boolean;
+  closing?: boolean;
 }>();
 const body = defineModel<string>({ required: true });
-const emit = defineEmits<{ submit: []; cancel: [] }>();
+const emit = defineEmits<{ submit: []; cancel: []; close: [] }>();
 
 const isReply = computed(() => props.mode === "reply");
 const creating = computed(() => props.mode === "create-question");
 const errorId = useId();
+const bodyCounter = computed(
+  () =>
+    `${postTextLength(body.value).toLocaleString("ja-JP")} / ${MAX_BODY_LENGTH.toLocaleString("ja-JP")}`,
+);
 </script>
 
 <style scoped>
@@ -76,7 +102,6 @@ const errorId = useId();
 }
 
 .is-creating {
-  --category-width: 272px;
   --editor-height: clamp(140px, 23dvh, 240px);
   --form-gap: 16px;
   --editor-font-size: 14px;
@@ -97,8 +122,12 @@ const errorId = useId();
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.close-question-btn {
+  color: var(--text);
 }
 
 @media (max-width: 359.98px) {

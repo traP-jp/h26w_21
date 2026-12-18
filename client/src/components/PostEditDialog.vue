@@ -1,12 +1,14 @@
 <template>
   <PostDialog v-model="open" :title="title" max-width="640">
-    <PostEditor
-      :post="post"
-      :disabled="disabled"
-      @cancel="open = false"
-      @partial-saved="emit('saved', $event)"
-      @saved="onSaved"
-    />
+    <template #default="{ requestClose }">
+      <PostEditor
+        :post="post"
+        :disabled="disabled"
+        @cancel="requestClose"
+        @partial-saved="emit('saved', $event)"
+        @saved="onSaved"
+      />
+    </template>
   </PostDialog>
 </template>
 

@@ -1,6 +1,11 @@
 import type { Category, QuestionSort, QuestionSummary } from "../types/question";
 import { postTextLength } from "./post";
 
+export function bodyPreview(body: string) {
+  const chars = Array.from(body.trim().replace(/\s+/gu, " "));
+  return chars.slice(0, 30).join("") + (chars.length > 30 ? "..." : "");
+}
+
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
 export const MAX_TAG_LENGTH = 32;
 export const MAX_TAG_COUNT = 50;
@@ -11,13 +16,21 @@ export const QUESTION_STATUS_LABELS = {
 } satisfies Record<QuestionSummary["status"], string>;
 
 export const QUESTION_SORTS = [
-  { value: "updated", label: "更新順" },
-  { value: "answers", label: "回答数順" },
+  { value: "updated", label: "最終更新順" },
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
+  { value: "answers", label: "回答数順" },
 ] satisfies { value: QuestionSort; label: string }[];
 
 const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;
+
+/** MySQL の utf8mb4_0900_as_ci 相当の照合向けに全角半角・ひらがなカタカナ・大小文字を正規化する。 */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(/[\u30A1-\u30F6]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60))
+    .toLowerCase();
+}
 
 export function normalizeTag(input: string) {
   return input.replace(/^[#\s\u0085]+/, "").replace(/[\s\u0085]+$/, "");
@@ -43,6 +56,22 @@ export function tagValidationError(tag: string) {
     return "タグに改行は使えません。";
   }
   return "タグの形式が不正です。";
+}
+
+export function tagChoices(
+  suggestions: readonly string[],
+  selected: readonly string[],
+  query: string,
+) {
+  const items = suggestions.filter((tag) => !selected.includes(tag));
+  if (!query || selected.includes(query) || items.includes(query)) return { items };
+  return { items: [...items, query], creation: query };
+}
+
+export function moveTagSelection(key: string, shift: boolean, index: number, count: number) {
+  if (count < 2 || !["Tab", "ArrowUp", "ArrowDown"].includes(key)) return;
+  const step = key === "ArrowUp" || (key === "Tab" && shift) ? -1 : 1;
+  return (index + step + count) % count;
 }
 
 export function questionTagsError(tags: readonly string[]) {
@@ -74,6 +103,14 @@ const CATEGORIES = {
 
 export const QUESTION_CATEGORIES: readonly Category[] = Object.values(CATEGORIES);
 
+export const QUESTION_CATEGORY_OPTIONS: readonly {
+  value: Category | undefined;
+  label: string;
+}[] = [
+  { value: undefined, label: "すべて" },
+  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
+];
+
 export function isCategory(value: unknown): value is Category {
   return QUESTION_CATEGORIES.some((category) => category === value);
 }
@@ -84,23 +121,33 @@ export function sameTags(a: readonly string[], b: readonly string[]) {
 
 export function updateTags(current: readonly string[], values: readonly string[]) {
   const next = new Set(values.map(normalizeTag).filter(Boolean));
-  // VCombobox は既存のタグを再入力すると末尾に移すため、残すタグは元の順序を保つ。
+  // 再入力したタグも含め、残すタグは元の順序を保つ。
   const retained = current.filter((tag) => next.delete(tag));
   return [...retained, ...next];
 }
 
 export const MAX_SEARCH_LENGTH = 120;
+export const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+export function normalizeAuthor(input: string) {
+  return input.trim().replace(/^@+/, "");
+}
+
+export function isValidAuthor(value: unknown): value is string {
+  return typeof value === "string" && TRAQ_ID_PATTERN.test(value);
+}
+
+export function authorValidationError(author: string) {
+  if (!author) return "";
+  return isValidAuthor(author)
+    ? ""
+    : "traQ ID は半角英数字・ハイフン・アンダースコアの1〜32文字で入力してください。";
+}
+
 export const QUESTION_TABS = [
-  { value: "timeline", label: "タイムライン" },
-  { value: "unresolved", label: "未解決" },
+  { value: "all", label: "すべて" },
+  { value: "unanswered", label: "未回答" },
+  { value: "open", label: "受付中" },
+  { value: "closed", label: "クローズ済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
-
-export const QUESTION_STATUS_FILTERS = [
-  { value: "all", label: "すべてのステータス" },
-  { value: "open", label: QUESTION_STATUS_LABELS.open },
-  { value: "closed", label: QUESTION_STATUS_LABELS.closed },
-  { value: "unanswered", label: "未回答" },
-  { value: "answered", label: "回答あり" },
-] as const;
-export type QuestionStatusFilter = (typeof QUESTION_STATUS_FILTERS)[number]["value"];

@@ -4,7 +4,10 @@
     v-bind="formProps"
     :mode="post ? 'edit' : 'reply'"
     :placeholder="question ? '質問を書く…' : '回答を書く…'"
+    :can-close="canClose"
+    :closing="closing"
     @cancel="emit('cancel')"
+    @close="emit('close')"
     @submit="submit"
   >
     <h2 v-if="!post">回答を投稿する</h2>
@@ -20,9 +23,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, inject, ref, watch } from "vue";
 
-import { usePostEditor } from "../composables/usePostEditor";
+import { postDirtyKey, usePostEditor } from "../composables/usePostEditor";
 import { createAnswer, replaceQuestionTags, updateAnswer, updateQuestion } from "../lib/api";
 import { questionTitleError } from "../lib/post";
 import { questionTagsError, sameTags } from "../lib/question";
@@ -38,13 +41,14 @@ import PostForm from "./PostForm.vue";
 import QuestionFields from "./QuestionFields.vue";
 
 const props = defineProps<
-  { disabled: boolean } & (
+  { disabled: boolean; canClose?: boolean; closing?: boolean } & (
     | { post: QuestionDetail | AnswerDetail; questionId?: never }
     | { post?: never; questionId: number }
   )
 >();
 const emit = defineEmits<{
   cancel: [];
+  close: [];
   saved: [post: SavedPost];
   partialSaved: [post: SavedQuestion];
 }>();
@@ -76,6 +80,18 @@ const changes = computed(() => {
 });
 
 const tagsChanged = computed(() => !!question && !sameTags(draft.value.tags, initial.value.tags));
+const hasChanges = computed(
+  () => !!post && (tagsChanged.value || Object.keys(changes.value).length > 0),
+);
+
+const dialogDirty = inject(postDirtyKey, undefined);
+watch(
+  hasChanges,
+  (dirty) => {
+    if (dialogDirty) dialogDirty.value = dirty;
+  },
+  { immediate: true },
+);
 
 function canSubmit() {
   return (
@@ -83,7 +99,7 @@ function canSubmit() {
     !titleError.value &&
     !tagsError.value &&
     !tagInputError.value &&
-    (!post || tagsChanged.value || Object.keys(changes.value).length > 0)
+    (!post || hasChanges.value)
   );
 }
 
@@ -111,6 +127,7 @@ async function submit() {
     return createAnswer(questionId, body.value);
   });
   if (!saved) return;
+  if (dialogDirty) dialogDirty.value = false;
   if (!post) body.value = "";
   emit("saved", saved);
 }

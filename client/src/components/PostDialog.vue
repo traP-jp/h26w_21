@@ -1,6 +1,6 @@
 <template>
   <v-dialog
-    v-model="open"
+    v-model="dialogOpen"
     :aria-label="title"
     :persistent="locked"
     :close-on-back="locked || closeOnBack"
@@ -21,13 +21,13 @@
           aria-label="閉じる"
           :disabled="locked"
           class="close-button"
-          @click="open = false"
+          @click="requestClose"
         >
           <v-icon :icon="mdiClose" size="18" />
         </v-btn>
       </div>
 
-      <slot />
+      <slot :request-close="requestClose" />
     </v-card>
   </v-dialog>
 </template>
@@ -36,7 +36,7 @@
 import { mdiClose } from "@mdi/js";
 import { computed, provide, ref, watch } from "vue";
 
-import { postSavingKey } from "../composables/usePostEditor";
+import { postDirtyKey, postSavingKey } from "../composables/usePostEditor";
 
 const open = defineModel<boolean>({ required: true });
 const props = withDefaults(
@@ -46,13 +46,38 @@ const props = withDefaults(
   },
 );
 const saving = ref(false);
+const dirty = ref(false);
 provide(postSavingKey, saving);
+provide(postDirtyKey, dirty);
 const locked = computed(() => saving.value || props.busy);
+
+function requestClose() {
+  if (locked.value) return;
+  if (dirty.value && !window.confirm("入力中の内容は破棄されます。閉じてもよろしいですか？")) {
+    return;
+  }
+  dirty.value = false;
+  open.value = false;
+}
+
+const dialogOpen = computed({
+  get: () => open.value,
+  set(value: boolean) {
+    if (value) {
+      open.value = true;
+    } else {
+      requestClose();
+    }
+  },
+});
 
 // 閉じるアニメーション中は内容を残し、途中で開き直した場合もフォームを新しくする。
 const session = ref(0);
 watch(open, (value) => {
-  if (value) session.value++;
+  if (value) {
+    dirty.value = false;
+    session.value++;
+  }
 });
 </script>
 

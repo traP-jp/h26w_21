@@ -46,6 +46,10 @@ export const vuetify = createVuetify({
           "primary-soft": "#ebf5ff",
           "on-primary-soft": "#005bac",
           "primary-border": "#b8d8f8",
+          "unanswered-bg": "#fef3c7",
+          "unanswered-text": "#b45309",
+          heart: "#e11d48",
+          "surface-hover": "#f3f5f7",
         },
         variables: {
           "border-color": "#e1e4e8",
@@ -56,7 +60,6 @@ export const vuetify = createVuetify({
     },
   },
   defaults: {
-    VCombobox: fieldDefaults,
     VSelect: fieldDefaults,
     VTextField: fieldDefaults,
     VChip: {

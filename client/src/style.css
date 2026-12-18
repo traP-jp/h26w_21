@@ -20,6 +20,10 @@ html {
   --primary: rgb(var(--v-theme-primary));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
+  --unanswered-bg: rgb(var(--v-theme-unanswered-bg));
+  --unanswered-text: rgb(var(--v-theme-unanswered-text));
+  --heart: rgb(var(--v-theme-heart));
+  --surface-hover: rgb(var(--v-theme-surface-hover));
 }
 
 .v-card,
@@ -40,6 +44,44 @@ html {
   font-size: 13px;
 }
 
+/* VListItemTitle の既定値 1rem (16px) を選択肢・メニューに合わせて抑える */
+.v-list-item-title {
+  font-size: 14px;
+}
+
+/* VAutocomplete の入力領域はクリック選択ではなくテキスト入力カーソルにする */
+.v-autocomplete .v-field,
+.v-autocomplete .v-field__input,
+.v-autocomplete .v-field__input input {
+  cursor: text;
+}
+
+.input-frame {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.input-frame:has(> :is(input, textarea):focus) {
+  border-color: var(--focus-color, var(--primary));
+  box-shadow: inset 0 0 0 0.5px var(--focus-color, var(--primary));
+}
+
+.input-frame.is-error {
+  --focus-color: rgb(var(--v-theme-error));
+  border-color: var(--focus-color);
+}
+
+/* Vuetify のフォーカス時の枠幅を固定し、検索欄と同じように色を変える。 */
 .v-field--variant-outlined .v-field__outline {
   --v-field-border-opacity: 1;
+  --v-field-border-width: 1px;
+  border-radius: inherit;
+  transition:
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.v-field--variant-outlined.v-field--focused .v-field__outline {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
