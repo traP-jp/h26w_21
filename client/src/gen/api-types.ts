@@ -292,7 +292,7 @@ export interface paths {
      * 質問に自分が付けたスタンプを取り消す
      * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員の分が残っていれば stamped は false になり、合計回数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプや「気になる」には影響しない。
      */
     delete: operations["removeQuestionStamp"];
@@ -394,7 +394,7 @@ export interface paths {
      * 回答に自分が付けたスタンプを取り消す
      * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員の分が残っていれば stamped は false になり、合計回数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプやハートには影響しない。
      */
     delete: operations["removeAnswerStamp"];
