@@ -57,8 +57,23 @@ func TestAnswerRequestValidation(t *testing.T) {
 func TestProfileRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
-	apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":" \t"}`, http.StatusBadRequest)
-	apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"DISPLAYNAME":"Alice"}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodGet, "/api/me", "", "", http.StatusUnauthorized)
+	apiRequest(t, e, http.MethodPatch, "/api/me", "", `{"bio":"hi"}`, http.StatusUnauthorized)
+	apiRequest(t, e, http.MethodGet, "/api/members/"+alice, "", "", http.StatusUnauthorized)
+
+	for _, body := range []string{
+		``, `{}`, `null`, `[]`,
+		`{"displayName":null}`, `{"bio":null}`, `{"displayName":"Alice","bio":null}`,
+		`{"displayName":""}`, `{"displayName":" \t"}`,
+		`{"displayName":"` + strings.Repeat("あ", 33) + `"}`,
+		`{"bio":"` + strings.Repeat("あ", 1001) + `"}`,
+		`{"bio":123}`, `{"DISPLAYNAME":"Alice"}`, `{"BIO":"hi"}`, `{"extra":"x"}`,
+	} {
+		apiRequest(t, e, http.MethodPatch, "/api/me", alice, body, http.StatusBadRequest)
+	}
+	for _, traqID := range []string{"@alice", strings.Repeat("a", 33), "alice!", "alice.bob"} {
+		apiRequest(t, e, http.MethodGet, "/api/members/"+traqID, alice, "", http.StatusBadRequest)
+	}
 }
 
 func TestQuestionInterestRequestValidation(t *testing.T) {
