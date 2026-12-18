@@ -4,7 +4,7 @@
 
 ## `MemberProfile`
 
-部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`Answer` の要素として使われます。
+投稿者や質問者候補の情報を表します。`AuthorList`、`Question`、`Answer` の要素として使われます。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -15,6 +15,24 @@
 {
   "traqId": "alice",
   "displayName": "Alice"
+}
+```
+
+## `MemberProfileDetail`
+
+自己紹介を含む部員のプロフィール詳細を表します。`GET /api/me`、`PATCH /api/me`、`GET /api/members/{traqId}` のレスポンスとして使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `traqId` | 部員の traQ ID（先頭の `@` を除く） |
+| `displayName` | 知恵袋上の現在の表示名。未設定の初期値は traQ ID |
+| `bio` | 部員の自己紹介（Markdown 文字列）。未設定の初期値は空文字列 |
+
+```json
+{
+  "traqId": "alice",
+  "displayName": "Alice",
+  "bio": "SysAd 班です。"
 }
 ```
 
