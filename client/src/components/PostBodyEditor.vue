@@ -1,5 +1,5 @@
 <template>
-  <div class="editor">
+  <div class="editor input-frame" :class="{ 'is-error': !!errorId }">
     <div class="editor-tabs" role="group" aria-label="本文の表示切り替え">
       <v-btn
         v-for="tab in tabs"
@@ -110,7 +110,7 @@ textarea {
   line-height: var(--editor-line-height, 22px);
   border: 0;
   resize: vertical;
-  outline-offset: -2px;
+  outline: none;
 }
 
 textarea::placeholder {

@@ -1,7 +1,7 @@
 <template>
   <div class="search-wrapper">
     <form role="search" class="search-form" @submit.prevent="submitFullText">
-      <div class="search-box" :class="{ 'is-focused': focused, 'is-error': !!fullTextError }">
+      <div class="search-box input-frame" :class="{ 'is-error': !!fullTextError }">
         <v-icon :icon="mdiMagnify" size="18" :color="focused ? 'primary' : 'muted'" />
 
         <input
@@ -198,16 +198,6 @@ function applyFilters(filters: {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background-color: var(--surface);
-  transition: border-color 0.15s ease;
-}
-
-.search-box.is-focused {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 0.5px var(--primary);
-}
-
-.search-box.is-error {
-  border-color: rgb(var(--v-theme-error));
 }
 
 .search-input {

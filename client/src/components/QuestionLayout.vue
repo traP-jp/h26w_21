@@ -34,7 +34,14 @@
 
   <v-main tag="div">
     <div class="layout" :class="{ detail }">
-      <HomeSidebar v-if="mdAndUp" :category="category" :tag="tag" :author="author" />
+      <HomeSidebar
+        v-if="mdAndUp"
+        v-sidebar-scroll
+        class="desktop-sidebar"
+        :category="category"
+        :tag="tag"
+        :author="author"
+      />
       <main class="main">
         <slot />
       </main>
@@ -42,9 +49,14 @@
   </v-main>
 </template>
 
+<script lang="ts">
+// 一覧と詳細でレイアウトが作り直されても、サイドバーの位置を引き継ぐ。
+let sidebarScrollTop = 0;
+</script>
+
 <script setup lang="ts">
 import { mdiChatOutline, mdiClose } from "@mdi/js";
-import { ref, watch } from "vue";
+import { nextTick, ref, watch, type ObjectDirective } from "vue";
 import { useRoute } from "vue-router";
 import { useDisplay } from "vuetify";
 
@@ -61,6 +73,17 @@ defineProps<{
 }>();
 
 const { mdAndUp, smAndDown } = useDisplay();
+const vSidebarScroll: ObjectDirective<HTMLElement> = {
+  async mounted(element) {
+    // AppHeader の高さがレイアウトに反映されてから復元する。
+    await nextTick();
+    element.scrollTop = sidebarScrollTop;
+  },
+  beforeUnmount(element) {
+    sidebarScrollTop = element.scrollTop;
+  },
+};
+
 const drawerOpen = ref(false);
 const route = useRoute();
 
@@ -104,7 +127,7 @@ watch(
   gap: 24px;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px 24px 32px;
+  padding: 24px 24px 0;
 }
 
 .main {
@@ -118,7 +141,19 @@ watch(
 }
 
 @media (min-width: 960px) {
-  .layout.detail {
+  .desktop-sidebar {
+    position: sticky;
+    top: calc(var(--v-layout-top) + 24px);
+    max-height: calc(100dvh - var(--v-layout-top) - 24px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .main {
+    padding-bottom: 32px;
+  }
+
+  .detail .main {
     padding-bottom: 12px;
   }
 }

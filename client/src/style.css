@@ -56,6 +56,32 @@ html {
   cursor: text;
 }
 
+.input-frame {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.input-frame:has(> :is(input, textarea):focus) {
+  border-color: var(--focus-color, var(--primary));
+  box-shadow: inset 0 0 0 0.5px var(--focus-color, var(--primary));
+}
+
+.input-frame.is-error {
+  --focus-color: rgb(var(--v-theme-error));
+  border-color: var(--focus-color);
+}
+
+/* Vuetify のフォーカス時の枠幅を固定し、検索欄と同じように色を変える。 */
 .v-field--variant-outlined .v-field__outline {
   --v-field-border-opacity: 1;
+  --v-field-border-width: 1px;
+  border-radius: inherit;
+  transition:
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.v-field--variant-outlined.v-field--focused .v-field__outline {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }

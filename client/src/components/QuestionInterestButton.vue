@@ -14,7 +14,7 @@
       :size="compact ? 14 : 15"
       :color="question.interested ? 'primary' : 'muted'"
     />
-    <span v-if="!compact">気になる</span>
+    <span v-if="!compact" class="label">気になる</span>
     <span class="count">{{ question.interestCount }}</span>
     <ReactionPreview :reaction="question" />
   </button>
@@ -70,6 +70,11 @@ const emit = defineEmits<{ toggle: [] }>();
   gap: 5px;
   white-space: nowrap;
 }
+
+.label {
+  letter-spacing: -0.05em;
+}
+
 .count {
   min-width: 2ch;
   text-align: center;
