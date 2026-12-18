@@ -11,13 +11,13 @@
 
 ## レスポンス
 
-成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。対象スタンプの `stamped` は `true` になります。
+成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。対象スタンプの `count` と `myCount` が 1 増え、`stamped` は `true` になります。
 
 ## 補足
 
 - リクエストボディなしで送ります。
-- 同じ部員が同じ質問に複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を指定します。質問者本人も操作でき、閉じた質問にも付けられます。
-- 同じ部員が同じ `stampId` を再送しても人数は増えず、`200 OK` で対象の `stamped` が `true` の [`QuestionReactions`](./response-types.md#questionreactions) を返します。他のスタンプや「気になる」には影響しません。
+- 同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられます。1 回のリクエストで 1 種類を 1 回分追加します。質問者本人も操作でき、閉じた質問にも付けられます。
+- 他のスタンプや「気になる」には影響しません。
 - `stamps` の集計と並び順の規則は [`StampReaction`](./response-types.md#stampreaction) を参照してください。
 - スタンプの付与では、質問の `updatedAt` と `lastActivityAt` はどちらも変わりません。
 - `questionId` または `stampId` の形式が不正な場合は `400 Bad Request` を返します。

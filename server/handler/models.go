@@ -73,6 +73,7 @@ type QuestionReactions struct {
 type StampReaction struct {
 	StampID   string `json:"stampId"`
 	Count     int32  `json:"count"`
+	MyCount   int32  `json:"myCount"`
 	Stamped   bool   `json:"stamped"`
 	CreatedAt string `json:"createdAt"`
 }

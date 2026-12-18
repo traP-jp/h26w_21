@@ -100,9 +100,9 @@ func (h *Handler) setQuestionStamp(c echo.Context, stamped bool) error {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id)
-				VALUES (?, ?, ?)
-				ON DUPLICATE KEY UPDATE traq_id = traq_id`, questionID, stampID, me.traqID); err != nil {
+				INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id, count)
+				VALUES (?, ?, ?, 1)
+				ON DUPLICATE KEY UPDATE count = count + 1`, questionID, stampID, me.traqID); err != nil {
 				return err
 			}
 		} else {
@@ -138,8 +138,8 @@ func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, v
 	}
 	query, args, err := sqlx.In(`
 		SELECT s.question_id, s.stamp_id, s.created_at,
-		       COUNT(m.traq_id) AS count,
-		       MAX(CASE WHEN m.traq_id = ? THEN 1 ELSE 0 END) AS stamped
+		       CAST(SUM(m.count) AS SIGNED) AS count,
+		       CAST(COALESCE(SUM(CASE WHEN m.traq_id = ? THEN m.count ELSE 0 END), 0) AS SIGNED) AS my_count
 		FROM qa_question_stamps s
 		JOIN qa_question_stamp_members m
 		  ON m.question_id = s.question_id AND m.stamp_id = s.stamp_id
@@ -154,7 +154,7 @@ func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, v
 		StampID    string    `db:"stamp_id"`
 		CreatedAt  time.Time `db:"created_at"`
 		Count      int32     `db:"count"`
-		Stamped    bool      `db:"stamped"`
+		MyCount    int32     `db:"my_count"`
 	}
 	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
 		return nil, err
@@ -163,7 +163,8 @@ func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, v
 		result[row.QuestionID] = append(result[row.QuestionID], StampReaction{
 			StampID:   row.StampID,
 			Count:     row.Count,
-			Stamped:   row.Stamped,
+			MyCount:   row.MyCount,
+			Stamped:   row.MyCount > 0,
 			CreatedAt: formatTimestamp(row.CreatedAt),
 		})
 	}
