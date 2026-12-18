@@ -21,10 +21,23 @@
       </v-tab>
     </v-tabs>
 
-    <div class="sort-wrap">
+    <div class="search-controls">
+      <v-select
+        v-model="mode"
+        :items="searchModes"
+        :menu-icon="mdiChevronDown"
+        :menu-props="{
+          width: 'min(302px, calc(100vw - 40px))',
+          contentClass: 'question-select-menu search-mode-menu',
+        }"
+        single-line
+        aria-label="検索方法"
+        class="mode-select"
+      />
       <v-select
         v-model="sort"
-        :items="QUESTION_SORTS"
+        :items="sortItems"
+        :menu-props="{ contentClass: 'question-select-menu' }"
         item-title="label"
         item-value="value"
         :menu-icon="mdiChevronDown"
@@ -37,14 +50,50 @@
 </template>
 
 <script setup lang="ts">
-import { mdiChevronDown } from "@mdi/js";
+import { mdiCheck, mdiChevronDown } from "@mdi/js";
+import { computed } from "vue";
 
 import { QUESTION_SORTS, QUESTION_TABS, type QuestionTab } from "@/lib/question";
-import type { QuestionSort } from "@/types/question";
+import type { QuestionSort, SearchMode } from "@/types/question";
 
-defineProps<{
+const props = defineProps<{
   tab: QuestionTab;
+  hasSearchText: boolean;
 }>();
+
+const mode = defineModel<SearchMode>("mode", { required: true });
+const searchModes = computed(() => [
+  {
+    title: "字句検索",
+    value: "lexical",
+    props: {
+      subtitle: "キーワードと一致",
+      appendIcon: mode.value === "lexical" ? mdiCheck : undefined,
+    },
+  },
+  {
+    title: "ベクトル検索",
+    value: "vector",
+    props: {
+      subtitle: "意味の関連度で検索",
+      appendIcon: mode.value === "vector" ? mdiCheck : undefined,
+    },
+  },
+]);
+
+const sortItems = computed(() => {
+  const hint =
+    mode.value === "lexical"
+      ? "ベクトル検索のみ"
+      : !props.hasSearchText
+        ? "検索語を入力してください"
+        : undefined;
+  return QUESTION_SORTS.map((item) =>
+    item.value === "relevance" && hint
+      ? { ...item, props: { disabled: true, "aria-disabled": true, subtitle: hint } }
+      : item,
+  );
+});
 
 const emit = defineEmits<{
   "update:tab": [value: QuestionTab];
@@ -86,16 +135,70 @@ function onTabUpdate(value: unknown) {
   color: var(--text-secondary);
 }
 
-.sort-wrap {
-  padding-bottom: 6px;
+.search-controls {
+  display: flex;
+  gap: 10px;
   margin-left: auto;
+  padding-bottom: 6px;
+  width: 306px;
+  max-width: 100%;
 }
 
-.sort-select {
-  width: 148px;
+.search-controls :deep(.v-select) {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
-.sort-select :deep(.v-field) {
+.search-controls :deep(.v-field) {
   font-weight: 500;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .search-controls {
+    width: 100%;
+  }
+  .search-controls .mode-select {
+    flex-grow: 1.4;
+  }
+}
+
+@media (max-width: 370px) {
+  .search-controls .mode-select {
+    flex-grow: 1.12;
+  }
+
+  .search-controls :deep(.v-field) {
+    --v-field-padding-start: 8px;
+    --v-field-padding-end: 8px;
+  }
+}
+
+/* メニューはツールバーの外に描画されるため、専用クラスで対象を絞る。 */
+:global(.question-select-menu .v-list-item--active) {
+  background-color: var(--primary-soft);
+  color: var(--primary);
+}
+
+:global(.question-select-menu .v-list-item--active > .v-list-item__overlay) {
+  opacity: 0;
+}
+
+:global(.question-select-menu .v-list-item--active .v-list-item-title) {
+  font-weight: 700;
+}
+
+:global(.search-mode-menu .v-list) {
+  padding: 6px;
+}
+
+:global(.search-mode-menu .v-list-item) {
+  min-height: 64px;
+}
+
+:global(.search-mode-menu .v-list-item-subtitle) {
+  color: var(--text-secondary);
+  opacity: 1;
+  font-size: 12px;
 }
 </style>

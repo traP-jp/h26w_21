@@ -1,8 +1,10 @@
 <template>
   <div class="summary-bar">
     <div class="summary-left">
-      <span class="result-count">検索結果 {{ total.toLocaleString("ja-JP") }} 件</span>
-      <span class="summary-divider" aria-hidden="true" />
+      <template v-if="total !== undefined">
+        <span class="result-count">検索結果 {{ total.toLocaleString("ja-JP") }} 件</span>
+        <span class="summary-divider" aria-hidden="true" />
+      </template>
 
       <div class="chip-list">
         <span v-for="chip in chips" :key="chip.key" class="filter-chip">
@@ -28,18 +30,19 @@
 </template>
 
 <script setup lang="ts">
-import { mdiClose, mdiMagnify } from "@mdi/js";
+import { mdiClose, mdiCreationOutline, mdiMagnify } from "@mdi/js";
 import { computed } from "vue";
 
 import { QUESTION_TABS, type QuestionTab } from "@/lib/question";
-import type { Category } from "@/types/question";
+import type { Category, SearchMode } from "@/types/question";
 
-type FilterKey = "tab" | "fullText" | "category" | "tag" | "author";
+type FilterKey = "tab" | "query" | "category" | "tag" | "author";
 
 const props = defineProps<{
-  total: number;
+  total?: number;
   tab: QuestionTab;
-  fullText?: string;
+  query?: string;
+  mode: SearchMode;
   category?: Category;
   tag?: string;
   author?: string;
@@ -59,11 +62,13 @@ const chips = computed(() => {
     removeLabel: string;
   }[] = [];
 
-  if (props.fullText) {
+  if (props.query) {
+    const vector = props.mode === "vector";
     list.push({
-      key: "fullText",
-      icon: mdiMagnify,
-      value: props.fullText,
+      key: "query",
+      icon: vector ? mdiCreationOutline : mdiMagnify,
+      label: vector ? "ベクトル検索:" : undefined,
+      value: props.query,
       removeLabel: "検索語を解除",
     });
   }

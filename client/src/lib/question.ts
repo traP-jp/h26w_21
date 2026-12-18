@@ -21,6 +21,7 @@ export const QUESTION_SORTS = [
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
   { value: "answers", label: "回答数順" },
+  { value: "relevance", label: "関連度順" },
 ] satisfies { value: QuestionSort; label: string }[];
 
 const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;

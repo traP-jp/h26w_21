@@ -136,10 +136,7 @@ function parseQuery(params: URLSearchParams) {
   const defaultSort = vectorQuery !== undefined ? "relevance" : "newest";
   const rawSort = params.get("sort") ?? defaultSort;
   if (rawSort === "relevance" && !vectorQuery) return;
-  const sort =
-    rawSort === "relevance"
-      ? "relevance"
-      : QUESTION_SORTS.find((item) => item.value === rawSort)?.value;
+  const sort = QUESTION_SORTS.find((item) => item.value === rawSort)?.value;
   if (status !== undefined && status !== "open" && status !== "closed") return;
   if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
   const page = positiveInt(params.get("page") ?? "1");
