@@ -257,4 +257,86 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("concurrent stamp count = %d, alice myCount = %d, want 4 and 2", count, myCount)
 		}
 	})
+
+	t.Run("members ordering, unique members with counts, displayName updates, re-add order, and tie-break", func(t *testing.T) {
+		db, _ := startTestDatabase(t)
+		e := testRouter(db)
+
+		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"ボブ"}`, http.StatusOK)
+
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
+		ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, qPath+"/answers", bob, `{"body":"回答"}`, http.StatusCreated))
+		stampPath := fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampALower)
+
+		// alice -> bob -> alice の順で付けると、最初に付けた日時順かつ重複なしで [(alice, 2), (bob, 1)] になる。
+		apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK)
+		apiRequest(t, e, http.MethodPost, stampPath, bob, "", http.StatusOK)
+		r3 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK))
+		wantInitial := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: alice}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(r3.Stamps) != 1 || r3.Stamps[0].Count != 3 || !slices.Equal(r3.Stamps[0].Members, wantInitial) {
+			t.Fatalf("members after alice->bob->alice = %+v, want %+v", r3.Stamps, wantInitial)
+		}
+
+		// 表示名を変更すると質問詳細の回答スタンプにも最新の表示名が反映される。
+		apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":"アリス"}`, http.StatusOK)
+		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, bob, "", http.StatusOK))
+		wantRenamed := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(detail.Answers) != 1 || len(detail.Answers[0].Reactions.Stamps) != 1 ||
+			!slices.Equal(detail.Answers[0].Reactions.Stamps[0].Members, wantRenamed) {
+			t.Fatalf("answer members after rename = %+v, want %+v", detail.Answers, wantRenamed)
+		}
+
+		// alice が取り消した後に付け直すと、その時点が最初に付けた日時になり bob の後ろに並ぶ。
+		rDel := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampPath, alice, "", http.StatusOK))
+		wantAfterDel := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(rDel.Stamps) != 1 || !slices.Equal(rDel.Stamps[0].Members, wantAfterDel) {
+			t.Fatalf("answer members after alice delete = %+v, want %+v", rDel.Stamps, wantAfterDel)
+		}
+		rReadd := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK))
+		wantAfterReadd := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+		}
+		if len(rReadd.Stamps) != 1 || !slices.Equal(rReadd.Stamps[0].Members, wantAfterReadd) {
+			t.Fatalf("answer members after alice re-add = %+v, want %+v", rReadd.Stamps, wantAfterReadd)
+		}
+
+		// 同時刻の部員は traqId 昇順でタイブレークされ、各自の count を保持する。
+		if _, err := db.Exec(`INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at) VALUES (?, ?, '2026-12-15 02:00:00.000000')`, ans.ID, stampBLower); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id, count, created_at)
+			VALUES (?, ?, ?, 1, '2026-12-15 02:00:00.000000'),
+			       (?, ?, ?, 2, '2026-12-15 02:00:00.000000'),
+			       (?, ?, ?, 1, '2026-12-15 02:00:00.000000')`,
+			ans.ID, stampBLower, carol,
+			ans.ID, stampBLower, bob,
+			ans.ID, stampBLower, alice); err != nil {
+			t.Fatal(err)
+		}
+		tieDetail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, alice, "", http.StatusOK))
+		var tieMembers []handler.StampReactionMember
+		for _, s := range tieDetail.Answers[0].Reactions.Stamps {
+			if s.StampID == stampBLower {
+				tieMembers = s.Members
+			}
+		}
+		wantTie := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: carol, DisplayName: carol}, Count: 1},
+		}
+		if !slices.Equal(tieMembers, wantTie) {
+			t.Fatalf("same-timestamp answer members = %+v, want %+v", tieMembers, wantTie)
+		}
+	})
 }
