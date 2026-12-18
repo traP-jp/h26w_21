@@ -563,7 +563,7 @@ paths:
         同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
         質問者自身も、質問の開閉を問わず操作できる。
         サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-        操作後は対象スタンプの count が 1 増え、stamped は true になる。他のスタンプや「気になる」には影響しない。
+        操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプや「気になる」には影響しない。
       responses:
         '200':
           $ref: '#/components/responses/UpdatedQuestionReactions'
@@ -721,7 +721,7 @@ paths:
       description: |
         同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
         サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-        操作後は対象スタンプの count が 1 増え、stamped は true になる。他のスタンプやハートには影響しない。
+        操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプやハートには影響しない。
       responses:
         '200':
           $ref: '#/components/responses/UpdatedAnswerReactions'

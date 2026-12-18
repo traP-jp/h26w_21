@@ -11,7 +11,7 @@
 
 ## レスポンス
 
-成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。対象スタンプの `count` が 1 増え、`stamped` は `true` になります。
+成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。対象スタンプの `count` が 1 増え、`stamped` は `true` になり、`members` の自分の要素の `count` が 1 増えます（未付与なら末尾に追加されます）。
 
 ## 補足
 
