@@ -151,7 +151,7 @@ func loadAnswerStamps(ctx context.Context, tx *sqlx.Tx, answerIDs []int32, viewe
 		return make(map[int32][]StampReaction), nil
 	}
 	query, args, err := sqlx.In(`
-		SELECT s.answer_id AS target_id, s.stamp_id, s.created_at AS stamp_created_at,
+		SELECT s.answer_id AS target_id, s.stamp_id,
 		       m.traq_id, COALESCE(p.display_name, m.traq_id) AS display_name, m.count
 		FROM qa_answer_stamps s
 		JOIN qa_answer_stamp_members m

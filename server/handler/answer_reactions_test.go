@@ -133,16 +133,15 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 		if !r1.Hearted || len(r1.Stamps) != 1 || r1.Stamps[0].StampID != stampALower || r1.Stamps[0].Count != 1 || !r1.Stamps[0].Stamped {
 			t.Fatalf("first stamp = %+v", r1)
 		}
-		firstCreatedAt := r1.Stamps[0].CreatedAt
 
-		// 同じ部員が再送すると count が増え、createdAt は維持される
+		// 同じ部員が再送すると count が増える
 		r1Again := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
-		if r1Again.Stamps[0].Count != 2 || !r1Again.Stamps[0].Stamped || r1Again.Stamps[0].CreatedAt != firstCreatedAt {
+		if r1Again.Stamps[0].Count != 2 || !r1Again.Stamps[0].Stamped {
 			t.Fatalf("second stamp by same member = %+v", r1Again)
 		}
 
 		r2 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, bob, "", http.StatusOK))
-		if r2.Stamps[0].Count != 3 || !r2.Stamps[0].Stamped || r2.Stamps[0].CreatedAt != firstCreatedAt {
+		if r2.Stamps[0].Count != 3 || !r2.Stamps[0].Stamped {
 			t.Fatalf("second user stamp = %+v", r2)
 		}
 
@@ -152,10 +151,10 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("multi stamp order = %+v", rB)
 		}
 
-		// 最初の人が stampA を外すと自分の2回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は createdAt と先頭順序を維持
+		// 最初の人が stampA を外すと自分の2回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は先頭順序を維持
 		rDel1 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampAPath, alice, "", http.StatusOK))
 		if !rDel1.Hearted || len(rDel1.Stamps) != 2 ||
-			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped || rDel1.Stamps[0].CreatedAt != firstCreatedAt ||
+			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped ||
 			rDel1.Stamps[1].StampID != stampBLower || rDel1.Stamps[1].Count != 1 || !rDel1.Stamps[1].Stamped {
 			t.Fatalf("after alice removed stampA = %+v", rDel1)
 		}
@@ -178,15 +177,14 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("bob detail reactions = %+v", detailBob.Answers[0])
 		}
 
-		// 全員が stampA を外すと配列から除かれ、再付与すると新しい createdAt かつ末尾になる
+		// 全員が stampA を外すと配列から除かれ、付け直すと末尾になる
 		rDel2 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, bob, "", http.StatusOK))
 		if len(rDel2.Stamps) != 1 || rDel2.Stamps[0].StampID != stampBLower {
 			t.Fatalf("after all removed stampA = %+v", rDel2)
 		}
 		rReadd := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, carol, "", http.StatusOK))
-		if len(rReadd.Stamps) != 2 || rReadd.Stamps[0].StampID != stampBLower || rReadd.Stamps[1].StampID != stampALower ||
-			rReadd.Stamps[1].CreatedAt <= firstCreatedAt {
-			t.Fatalf("after re-add stampA = %+v (old createdAt=%s)", rReadd, firstCreatedAt)
+		if len(rReadd.Stamps) != 2 || rReadd.Stamps[0].StampID != stampBLower || rReadd.Stamps[1].StampID != stampALower {
+			t.Fatalf("after re-add stampA = %+v", rReadd)
 		}
 
 		// 単独押下者が複数回押した状態から 1 回の DELETE でスタンプごと消えることも確認

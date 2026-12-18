@@ -79,7 +79,6 @@
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
       "stamped": true,
-      "createdAt": "2026-12-15T01:05:00.000000Z",
       "members": [
         {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 2},
         {"member": {"traqId": "bob", "displayName": "Bob"}, "count": 1}
@@ -91,9 +90,9 @@
 
 ### `stamps` の集計と並び順の規則
 
-- 1 回以上付いているスタンプを `stampId` ごとに 1 要素へまとめ、`createdAt` の昇順、同時刻なら `stampId` の昇順で返します。
-- 最初に付けた人が取り消しても、1 回以上残っている間は `createdAt` と表示順を維持します。
-- 全員が取り消した後に付け直すと、その時点が新しい `createdAt` になります。
+- 1 回以上付いているスタンプを `stampId` ごとに 1 要素へまとめ、その投稿で合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら `stampId` の昇順で返します。
+- 最初に付けた人が取り消しても、1 回以上残っている間は表示順を維持します。
+- 全員が取り消した後に付け直すと、その時点が新しい基準日時になり末尾に並びます。
 
 ## `Answer`
 
@@ -138,7 +137,6 @@
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
       "stamped": true,
-      "createdAt": "2026-12-15T01:05:00.000000Z",
       "members": [
         {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 2},
         {"member": {"traqId": "bob", "displayName": "Bob"}, "count": 1}
@@ -148,7 +146,6 @@
       "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
       "count": 1,
       "stamped": true,
-      "createdAt": "2026-12-15T01:06:00.000000Z",
       "members": [
         {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 1}
       ]
@@ -168,7 +165,6 @@
 | `stampId` | traQ のスタンプ ID（小文字の UUID） |
 | `count` | そのスタンプが付けられた合計回数（1 以上） |
 | `stamped` | 閲覧者自身がそのスタンプを 1 回以上付けているか |
-| `createdAt` | その投稿でスタンプの合計回数が 0 から 1 以上になった直近の日時 |
 | `members` | そのスタンプを付けた部員と回数の一覧（[`StampReactionMember`](#stampreactionmember) の配列、1 件以上） |
 
 ### `members` の並び順と重複の規則

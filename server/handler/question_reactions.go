@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -136,7 +135,7 @@ func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, v
 		return make(map[int32][]StampReaction), nil
 	}
 	query, args, err := sqlx.In(`
-		SELECT s.question_id AS target_id, s.stamp_id, s.created_at AS stamp_created_at,
+		SELECT s.question_id AS target_id, s.stamp_id,
 		       m.traq_id, COALESCE(p.display_name, m.traq_id) AS display_name, m.count
 		FROM qa_question_stamps s
 		JOIN qa_question_stamp_members m
@@ -156,12 +155,11 @@ func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, v
 }
 
 type stampMemberRow struct {
-	TargetID       int32     `db:"target_id"`
-	StampID        string    `db:"stamp_id"`
-	StampCreatedAt time.Time `db:"stamp_created_at"`
-	TraqID         string    `db:"traq_id"`
-	DisplayName    string    `db:"display_name"`
-	Count          int32     `db:"count"`
+	TargetID    int32  `db:"target_id"`
+	StampID     string `db:"stamp_id"`
+	TraqID      string `db:"traq_id"`
+	DisplayName string `db:"display_name"`
+	Count       int32  `db:"count"`
 }
 
 // buildStampReactions は (target_id, stamp_created_at, stamp_id, member_created_at, traq_id) 昇順で
@@ -172,9 +170,8 @@ func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) m
 		stamps := result[row.TargetID]
 		if len(stamps) == 0 || stamps[len(stamps)-1].StampID != row.StampID {
 			stamps = append(stamps, StampReaction{
-				StampID:   row.StampID,
-				CreatedAt: formatTimestamp(row.StampCreatedAt),
-				Members:   make([]StampReactionMember, 0, 1),
+				StampID: row.StampID,
+				Members: make([]StampReactionMember, 0, 1),
 			})
 		}
 		last := &stamps[len(stamps)-1]
