@@ -164,6 +164,8 @@ type stampMemberRow struct {
 	Count          int32     `db:"count"`
 }
 
+// buildStampReactions は (target_id, stamp_created_at, stamp_id, member_created_at, traq_id) 昇順で
+// 並んだ rows を StampReaction 配列へ集約する。
 func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) map[int32][]StampReaction {
 	result := make(map[int32][]StampReaction, capacity)
 	for _, row := range rows {
@@ -177,7 +179,7 @@ func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) m
 		}
 		last := &stamps[len(stamps)-1]
 		last.Count += row.Count
-		if row.TraqID == viewerID && row.Count > 0 {
+		if row.TraqID == viewerID {
 			last.Stamped = true
 		}
 		last.Members = append(last.Members, StampReactionMember{
