@@ -5,12 +5,17 @@
 <script setup lang="ts">
 import "@traptitech/traq-markdown-it/index.css";
 import "katex/dist/katex.min.css";
-import { computed } from "vue";
+import { computed, watchEffect } from "vue";
 
-import { renderMarkdown } from "@/lib/markdown";
+import { hasStampSyntax, renderMarkdown } from "@/lib/markdown";
+import { loadCatalog } from "@/lib/stamps";
 
 const props = defineProps<{ body: string }>();
 const html = computed(() => renderMarkdown(props.body));
+
+watchEffect(() => {
+  if (hasStampSyntax(props.body)) void loadCatalog().catch(() => undefined);
+});
 
 function toggleSpoiler(event: MouseEvent) {
   if (event.target instanceof Element) event.target.closest(".spoiler")?.toggleAttribute("shown");
