@@ -171,7 +171,14 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			t.Fatalf("multi stamp order = %+v", rB)
 		}
 
-		// 最初の人が stampA を外すと自分の2回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は先頭順序を維持
+		// stampB を付けた後に stampA へ追加付与しても、[stampA, stampB] の並び順を維持する
+		rA3 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
+		if len(rA3.Stamps) != 2 || rA3.Stamps[0].StampID != stampALower || rA3.Stamps[0].Count != 4 ||
+			rA3.Stamps[1].StampID != stampBLower || rA3.Stamps[1].Count != 1 {
+			t.Fatalf("stamp order after adding to earlier stamp = %+v", rA3)
+		}
+
+		// 最初の人が stampA を外すと自分の3回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は先頭順序を維持
 		rDel1 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampAPath, alice, "", http.StatusOK))
 		if !rDel1.Interested || rDel1.InterestCount != 1 || len(rDel1.Stamps) != 2 ||
 			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped ||
