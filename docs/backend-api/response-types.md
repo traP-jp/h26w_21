@@ -78,7 +78,6 @@
     {
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
-      "myCount": 2,
       "stamped": true,
       "createdAt": "2026-12-15T01:05:00.000000Z",
       "members": [
@@ -138,7 +137,6 @@
     {
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
-      "myCount": 2,
       "stamped": true,
       "createdAt": "2026-12-15T01:05:00.000000Z",
       "members": [
@@ -149,7 +147,6 @@
     {
       "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
       "count": 1,
-      "myCount": 1,
       "stamped": true,
       "createdAt": "2026-12-15T01:06:00.000000Z",
       "members": [
@@ -170,8 +167,7 @@
 | --- | --- |
 | `stampId` | traQ のスタンプ ID（小文字の UUID） |
 | `count` | そのスタンプが付けられた合計回数（1 以上） |
-| `myCount` | 閲覧者自身がそのスタンプを付けた回数（0 以上） |
-| `stamped` | 閲覧者自身がそのスタンプを 1 回以上付けているか（`myCount > 0` と同義） |
+| `stamped` | 閲覧者自身がそのスタンプを 1 回以上付けているか |
 | `createdAt` | その投稿でスタンプの合計回数が 0 から 1 以上になった直近の日時 |
 | `members` | そのスタンプを付けた部員と回数の一覧（[`StampReactionMember`](#stampreactionmember) の配列、1 件以上） |
 

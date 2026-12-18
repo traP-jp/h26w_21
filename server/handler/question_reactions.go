@@ -177,9 +177,8 @@ func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) m
 		}
 		last := &stamps[len(stamps)-1]
 		last.Count += row.Count
-		if row.TraqID == viewerID {
-			last.MyCount += row.Count
-			last.Stamped = last.MyCount > 0
+		if row.TraqID == viewerID && row.Count > 0 {
+			last.Stamped = true
 		}
 		last.Members = append(last.Members, StampReactionMember{
 			Member: MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName},

@@ -11,7 +11,7 @@
 
 ## レスポンス
 
-成功時は `200 OK` で操作後の [`AnswerReactions`](./response-types.md#answerreactions) を返します。対象スタンプの `count` と `myCount` が 1 増え、`stamped` は `true` になります。
+成功時は `200 OK` で操作後の [`AnswerReactions`](./response-types.md#answerreactions) を返します。対象スタンプの `count` が 1 増え、`stamped` は `true` になります。
 
 ## 補足
 
