@@ -4,7 +4,7 @@
 
 ## `MemberProfile`
 
-部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`Answer` の要素として使われます。
+部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`Answer`、`StampReactionMember` の要素として使われます。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -58,7 +58,7 @@
 }
 ```
 
-質問一覧（`GET /api/questions`）の各要素である `QuestionListItem` は、`Question` から `body` と `stamps` を除いた構成です。`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則) を参照してください。
+質問一覧（`GET /api/questions`）の各要素である `QuestionListItem` は、`Question` から `body` と `stamps` を除いた構成です。`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
 
 ## `QuestionReactions`
 
@@ -78,13 +78,21 @@
     {
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
-      "myCount": 2,
       "stamped": true,
-      "createdAt": "2026-12-15T01:05:00.000000Z"
+      "members": [
+        {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 2},
+        {"member": {"traqId": "bob", "displayName": "Bob"}, "count": 1}
+      ]
     }
   ]
 }
 ```
+
+### `stamps` の集計と並び順の規則
+
+- 1 回以上付いているスタンプを `stampId` ごとに 1 要素へまとめ、その投稿で合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら `stampId` の昇順で返します。
+- 最初に付けた人が取り消しても、1 回以上残っている間は表示順を維持します。
+- 全員が取り消した後に付け直すと、その時点が新しい基準日時になり末尾に並びます。
 
 ## `Answer`
 
@@ -128,20 +136,25 @@
     {
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
       "count": 3,
-      "myCount": 2,
       "stamped": true,
-      "createdAt": "2026-12-15T01:05:00.000000Z"
+      "members": [
+        {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 2},
+        {"member": {"traqId": "bob", "displayName": "Bob"}, "count": 1}
+      ]
     },
     {
       "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
       "count": 1,
-      "myCount": 1,
       "stamped": true,
-      "createdAt": "2026-12-15T01:06:00.000000Z"
+      "members": [
+        {"member": {"traqId": "alice", "displayName": "Alice"}, "count": 1}
+      ]
     }
   ]
 }
 ```
+
+`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) と同じです。
 
 ## `StampReaction`
 
@@ -151,12 +164,27 @@
 | --- | --- |
 | `stampId` | traQ のスタンプ ID（小文字の UUID） |
 | `count` | そのスタンプが付けられた合計回数（1 以上） |
-| `myCount` | 閲覧者自身がそのスタンプを付けた回数（0 以上） |
-| `stamped` | 閲覧者自身がそのスタンプを 1 回以上付けているか（`myCount > 0` と同義） |
-| `createdAt` | その投稿でスタンプの合計回数が 0 から 1 以上になった直近の日時 |
+| `stamped` | 閲覧者自身がそのスタンプを 1 回以上付けているか |
+| `members` | そのスタンプを付けた部員と回数の一覧（[`StampReactionMember`](#stampreactionmember) の配列、1 件以上） |
 
-### 集計と並び順の規則
+### `members` の並び順と重複の規則
 
-- 1 回以上付いているスタンプを `stampId` ごとに 1 要素へまとめ、`createdAt` の昇順、同時刻なら `stampId` の昇順で返します。
-- 最初に付けた人が取り消しても、1 回以上残っている間は `createdAt` と表示順を維持します。
-- 全員が取り消した後に付け直すと、その時点が新しい `createdAt` になります。
+- 同じ部員は重複させず、1 部員につき 1 要素へまとめます。各要素の `count` の合計は `StampReaction.count` と一致します。
+- 各部員が最初に付けた日時の昇順、同時刻なら `traqId` の Unicode コードポイント昇順で並べます。
+- 自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱います。
+
+## `StampReactionMember`
+
+特定のスタンプを付けた部員 1 人分のプロフィールと回数を表します。`StampReaction.members` の各要素として使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `member` | スタンプを付けた部員の [`MemberProfile`](#memberprofile) |
+| `count` | その部員がそのスタンプを付けた回数（1 以上） |
+
+```json
+{
+  "member": {"traqId": "alice", "displayName": "Alice"},
+  "count": 2
+}
+```

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -116,8 +115,8 @@ func (h *Handler) setAnswerStamp(c echo.Context, stamped bool) error {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id, count)
-				VALUES (?, ?, ?, 1)
+				INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id, count, created_at)
+				VALUES (?, ?, ?, 1, UTC_TIMESTAMP(6))
 				ON DUPLICATE KEY UPDATE count = count + 1`, answerID, stampID, me.traqID); err != nil {
 				return err
 			}
@@ -148,43 +147,27 @@ func (h *Handler) setAnswerStamp(c echo.Context, stamped bool) error {
 }
 
 func loadAnswerStamps(ctx context.Context, tx *sqlx.Tx, answerIDs []int32, viewerID string) (map[int32][]StampReaction, error) {
-	result := make(map[int32][]StampReaction, len(answerIDs))
 	if len(answerIDs) == 0 {
-		return result, nil
+		return make(map[int32][]StampReaction), nil
 	}
 	query, args, err := sqlx.In(`
-		SELECT s.answer_id, s.stamp_id, s.created_at,
-		       CAST(SUM(m.count) AS SIGNED) AS count,
-		       CAST(COALESCE(SUM(CASE WHEN m.traq_id = ? THEN m.count ELSE 0 END), 0) AS SIGNED) AS my_count
+		SELECT s.answer_id AS target_id, s.stamp_id,
+		       m.traq_id, COALESCE(p.display_name, m.traq_id) AS display_name, m.count
 		FROM qa_answer_stamps s
 		JOIN qa_answer_stamp_members m
 		  ON m.answer_id = s.answer_id AND m.stamp_id = s.stamp_id
+		LEFT JOIN qa_profiles p
+		  ON p.traq_id = m.traq_id
 		WHERE s.answer_id IN (?)
-		GROUP BY s.answer_id, s.stamp_id, s.created_at
-		ORDER BY s.answer_id ASC, s.created_at ASC, s.stamp_id ASC`, viewerID, answerIDs)
+		ORDER BY s.answer_id ASC, s.created_at ASC, s.stamp_id ASC, m.created_at ASC, m.traq_id ASC`, answerIDs)
 	if err != nil {
 		return nil, err
 	}
-	var rows []struct {
-		AnswerID  int32     `db:"answer_id"`
-		StampID   string    `db:"stamp_id"`
-		CreatedAt time.Time `db:"created_at"`
-		Count     int32     `db:"count"`
-		MyCount   int32     `db:"my_count"`
-	}
+	var rows []stampMemberRow
 	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		result[row.AnswerID] = append(result[row.AnswerID], StampReaction{
-			StampID:   row.StampID,
-			Count:     row.Count,
-			MyCount:   row.MyCount,
-			Stamped:   row.MyCount > 0,
-			CreatedAt: formatTimestamp(row.CreatedAt),
-		})
-	}
-	return result, nil
+	return buildStampReactions(rows, len(answerIDs), viewerID), nil
 }
 
 func readAnswerReactions(ctx context.Context, tx *sqlx.Tx, answerID int32, viewerID string) (AnswerReactions, error) {

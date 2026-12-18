@@ -285,14 +285,14 @@ export interface paths {
      * @description 同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
      *     質問者自身も、質問の開閉を問わず操作できる。
      *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-     *     操作後は対象スタンプの count と myCount が 1 増え、stamped は true になる。他のスタンプや「気になる」には影響しない。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプや「気になる」には影響しない。
      */
     post: operations["addQuestionStamp"];
     /**
      * 質問に自分が付けたスタンプを取り消す
      * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員の分が残っていれば myCount は 0、stamped は false になり、合計回数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプや「気になる」には影響しない。
      */
     delete: operations["removeQuestionStamp"];
@@ -387,14 +387,14 @@ export interface paths {
      * 回答にスタンプを付ける
      * @description 同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
      *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-     *     操作後は対象スタンプの count と myCount が 1 増え、stamped は true になる。他のスタンプやハートには影響しない。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプやハートには影響しない。
      */
     post: operations["addAnswerStamp"];
     /**
      * 回答に自分が付けたスタンプを取り消す
      * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員の分が残っていれば myCount は 0、stamped は false になり、合計回数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプやハートには影響しない。
      */
     delete: operations["removeAnswerStamp"];
@@ -516,7 +516,7 @@ export interface components {
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
-      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     ClosedQuestion: components["schemas"]["Question"] & {
@@ -569,9 +569,23 @@ export interface components {
      *         {
      *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
      *           "count": 3,
-     *           "myCount": 2,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }
@@ -579,7 +593,7 @@ export interface components {
     QuestionReactions: {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
-      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     /**
@@ -600,6 +614,14 @@ export interface components {
     StampList: {
       items: components["schemas"]["Stamp"][];
     };
+    StampReactionMember: {
+      member: components["schemas"]["MemberProfile"];
+      /**
+       * Format: int32
+       * @description この部員がこのスタンプを付けた回数。
+       */
+      count: number;
+    };
     StampReaction: {
       stampId: components["schemas"]["StampId"];
       /**
@@ -607,15 +629,14 @@ export interface components {
        * @description このスタンプが付けられた合計回数。
        */
       count: number;
-      /**
-       * Format: int32
-       * @description 閲覧者自身がこのスタンプを付けた回数。
-       */
-      myCount: number;
-      /** @description 閲覧者自身がこのスタンプを 1 回以上付けているか（myCount > 0 と同義）。同じ投稿で複数のスタンプが true になり得る。 */
+      /** @description 閲覧者自身がこのスタンプを 1 回以上付けているか。同じ投稿で複数のスタンプが true になり得る。 */
       stamped: boolean;
-      /** @description この投稿でこのスタンプの合計回数が 0 から 1 以上になった直近の日時。1 回以上残っている間は変わらない。 */
-      createdAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+       *     各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+       *     自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+       */
+      members: components["schemas"]["StampReactionMember"][];
     };
     /**
      * @example {
@@ -624,16 +645,37 @@ export interface components {
      *         {
      *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
      *           "count": 3,
-     *           "myCount": 2,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         },
      *         {
      *           "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
      *           "count": 1,
-     *           "myCount": 1,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:06:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }
@@ -641,7 +683,7 @@ export interface components {
     AnswerReactions: {
       /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
       hearted: boolean;
-      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     Answer: {
