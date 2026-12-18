@@ -25,18 +25,16 @@
       </div>
 
       <div v-if="stamps.length" class="card-stamps">
-        <span
-          v-for="s in stamps.slice(0, 3)"
-          :key="s.stampId"
-          :class="{ 'is-mine': s.stamped }"
-          tabindex="0"
-          :aria-label="`スタンプ ${s.count}回`"
-        >
-          <StampImage :id="s.stampId" :size="16" />{{ s.count }}
-          <ReactionPreview :reaction="s" />
-        </span>
+        <StampChip
+          v-for="stamp in stamps.slice(0, 3)"
+          :key="stamp.stampId"
+          :stamp="stamp"
+          :disabled="updatingStamp"
+          @toggle="toggleStamp"
+        />
         <small v-if="stamps.length > 3">+{{ stamps.length - 3 }}</small>
       </div>
+      <span v-if="stampError" role="alert">スタンプの更新に失敗しました。</span>
       <div class="metrics">
         <span class="answer-count">
           <v-icon :icon="mdiCommentOutline" size="14" color="muted" />
@@ -60,15 +58,15 @@ import { mdiCommentOutline } from "@mdi/js";
 import { ref, watch, computed } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
-import { getQuestionDetail } from "../lib/api";
+import { getQuestionDetail, setQuestionStamp } from "../lib/api";
 import { formatRelativeOrDate } from "../lib/post";
 import { bodyPreview } from "../lib/question";
+import { rememberStamp } from "../lib/stamps";
 import type { QuestionSummary, StampReaction } from "../types/question";
 import QuestionBadges from "./QuestionBadges.vue";
 import QuestionInterestButton from "./QuestionInterestButton.vue";
 import QuestionTags from "./QuestionTags.vue";
-import ReactionPreview from "./ReactionPreview.vue";
-import StampImage from "./StampImage.vue";
+import StampChip from "./StampChip.vue";
 
 const props = defineProps<{
   question: QuestionSummary;
@@ -81,12 +79,34 @@ const emit = defineEmits<{
 const card = ref<HTMLElement>();
 const preview = ref("");
 const stamps = ref<StampReaction[]>([]);
+const updatingStamp = ref(false);
+const stampError = ref(false);
+
+async function toggleStamp(stampId: string) {
+  const stamp = stamps.value.find((s) => s.stampId === stampId);
+  if (!stamp || updatingStamp.value) return;
+  const id = props.question.id;
+  const add = !stamp.stamped;
+  updatingStamp.value = true;
+  stampError.value = false;
+  try {
+    const updated = await setQuestionStamp(id, stampId, add);
+    if (props.question.id === id) stamps.value = updated.stamps;
+    if (add) rememberStamp(stampId);
+  } catch {
+    if (props.question.id === id) stampError.value = true;
+  } finally {
+    updatingStamp.value = false;
+  }
+}
+
 // 一覧 API に本文がない場合だけ、画面に入ったカードの詳細を取得する。
 watch(
   [card, () => props.question.id, () => props.question.updatedAt, () => props.question.bodyPreview],
   ([element, id, , provided], _, cleanup) => {
     preview.value = "";
     stamps.value = [];
+    stampError.value = false;
     if (!element || provided !== undefined) return;
     const controller = new AbortController();
     const observer = new IntersectionObserver(([entry]) => {
@@ -183,24 +203,12 @@ function navigateToDetail(event: MouseEvent) {
   gap: 6px 10px;
 }
 .card-stamps {
-  flex-wrap: wrap;
-}
-.card-stamps,
-.card-stamps span {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: center;
   font-size: 12px;
   color: var(--text-secondary);
-}
-.card-stamps span {
-  padding: 4px 8px;
-  border-radius: 16px;
-  background: var(--subtle);
-}
-.card-stamps .is-mine {
-  background: var(--primary-soft);
-  color: var(--primary);
 }
 .with-stamps .author-meta {
   flex-basis: 100%;

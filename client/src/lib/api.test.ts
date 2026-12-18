@@ -260,8 +260,7 @@ test("質問者本人のみ回答にハートを付与・取消でき、同じ�
   const dup = await api.setAnswerStamp(answerId, stampId, true);
   expect(dup.stamps[0]).toMatchObject({
     count: 2,
-    myCount: 2,
-    createdAt: added.stamps[0].createdAt,
+    members: [{ member: added.stamps[0].members[0].member, count: 2 }],
   });
   const removed = await api.setAnswerStamp(answerId, stampId, false);
   expect(removed.stamps).toEqual([]);
@@ -301,12 +300,17 @@ test("一覧取得の失敗後は再試行でき、同時取得とキャッシ�
   expect(catalog.value.map((s) => s.name)).toEqual(["thumbsup"]);
 });
 
-test("質問スタンプの取り消しで他の人の分と作成日時を保持する", async () => {
+test("質問スタンプを連続付与しても部員の順序を保ち、取り消しで他の人の分を保持する", async () => {
   const before = (await api.getQuestionDetail(1, signal)).stamps![0];
   const id = before.stampId;
+  const viewer = await api.getMe();
   await api.setQuestionStamp(1, id, true);
   const added = await api.setQuestionStamp(1, id, true);
-  expect(added.stamps[0]).toMatchObject({ count: before.count + 2, myCount: 2, stamped: true });
+  expect(added.stamps[0]).toMatchObject({
+    count: before.count + 2,
+    members: [...before.members, { member: viewer, count: 2 }],
+    stamped: true,
+  });
   const removed = await api.setQuestionStamp(1, id, false);
   expect(removed.stamps[0]).toEqual(before);
 });
@@ -320,7 +324,7 @@ test("質問スタンプを詳細のみに反映し、連続付与と一括取�
     expect(added).toMatchObject({
       interested: before.interested,
       interestCount: before.interestCount,
-      stamps: [{ stampId: id, count: index + 1, myCount: index + 1, stamped: true }],
+      stamps: [{ stampId: id, count: index + 1, members: [{ count: index + 1 }], stamped: true }],
     });
   }
   const after = await api.getQuestionDetail(42, signal);
@@ -328,7 +332,9 @@ test("質問スタンプを詳細のみに反映し、連続付与と一括取�
   expect(after.lastActivityAt).toEqual(before.lastActivityAt);
   const page = await api.getQuestions({}, signal);
   expect(page.items.find((q) => q.id === 42)).not.toHaveProperty("stamps");
-  expect(after.stamps).toMatchObject([{ stampId: id, count: 2, myCount: 2, stamped: true }]);
+  expect(after.stamps).toMatchObject([
+    { stampId: id, count: 2, members: [{ count: 2 }], stamped: true },
+  ]);
   expect((await api.setQuestionInterest(42, true)).stamps).toEqual(after.stamps);
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,

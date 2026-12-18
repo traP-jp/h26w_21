@@ -37,7 +37,7 @@
         @saved="onSaved"
         @toggle-interest="toggleInterest"
         @add-stamp="updateStamp(null, $event, 'add')"
-        @remove-stamp="updateStamp(null, $event, 'remove')"
+        @toggle-stamp="updateStamp(null, $event, 'toggle')"
       />
 
       <section class="answers" aria-labelledby="answers-heading">
@@ -56,7 +56,7 @@
             @saved="onSaved"
             @toggle-heart="toggleHeart(answer.id)"
             @add-stamp="updateStamp(answer.id, $event, 'add')"
-            @remove-stamp="updateStamp(answer.id, $event, 'remove')"
+            @toggle-stamp="updateStamp(answer.id, $event, 'toggle')"
           />
         </div>
 

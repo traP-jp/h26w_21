@@ -3,6 +3,7 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { effectScope, nextTick, ref } from "vue";
 
+import { viewer } from "../mocks/data/questions";
 import type { StampReaction } from "../types/question";
 
 const API_BASE = "http://localhost:8080";
@@ -39,7 +40,7 @@ afterAll(() => {
 });
 
 describe("useQuestionDetail", () => {
-  test("質問スタンプの連打をすべて反映し、回答のリアクションには影響しない", async () => {
+  test("質問のパレットで連続付与してから一括で取り消しても、回答のリアクションには影響しない", async () => {
     const scope = effectScope();
     try {
       const detail = scope.run(() => useQuestionDetail(() => 42))!;
@@ -51,13 +52,65 @@ describe("useQuestionDetail", () => {
         detail.updateStamp(null, id, "add"),
         detail.updateStamp(null, id.toUpperCase(), "add"),
       ]);
-      expect(question.stamps).toMatchObject([{ stampId: id, stamped: true, count: 2, myCount: 2 }]);
+      expect(question.stamps).toMatchObject([
+        { stampId: id, stamped: true, count: 2, members: [{ member: viewer, count: 2 }] },
+      ]);
       await Promise.all([
         detail.updateStamp(null, id, "add"),
-        detail.updateStamp(null, id, "remove"),
+        detail.updateStamp(null, id, "toggle"),
       ]);
       expect(question.stamps).toEqual([]);
       expect(question.answers.map((a) => a.reactions)).toEqual(reactions);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  test("回答のスタンプを押すと自分の分だけ一括で取り消し、次のクリックで1回追加する", async () => {
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.answers.length).toBe(3));
+      const answer = detail.question.value!.answers[0];
+      const id = answer.reactions.stamps[0].stampId;
+      const other = answer.reactions.stamps[1];
+      const others = answer.reactions.stamps[0].members.filter(
+        ({ member }) => member.traqId !== viewer.traqId,
+      );
+      await detail.updateStamp(answer.id, id, "add");
+      expect(answer.reactions.stamps[0]).toMatchObject({
+        count: 4,
+        members: [{ member: viewer, count: 2 }, ...others],
+      });
+      await detail.updateStamp(answer.id, id, "toggle");
+      expect(answer.reactions.stamps[0]).toMatchObject({
+        count: 2,
+        members: others,
+        stamped: false,
+      });
+      await detail.updateStamp(answer.id, id, "toggle");
+      expect(answer.reactions.stamps[0]).toMatchObject({
+        count: 3,
+        members: [...others, { member: viewer, count: 1 }],
+        stamped: true,
+      });
+      expect(answer.reactions.stamps[1]).toEqual(other);
+    } finally {
+      scope.stop();
+    }
+  });
+
+  test("パレットで初めて付けた直後のクリックは先行する追加を待って取り消す", async () => {
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.stamps).toEqual([]));
+      const id = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+      await Promise.all([
+        detail.updateStamp(null, id, "add"),
+        detail.updateStamp(null, id, "toggle"),
+      ]);
+      expect(detail.question.value?.stamps).toEqual([]);
     } finally {
       scope.stop();
     }
@@ -107,9 +160,8 @@ describe("useQuestionDetail", () => {
           stamps.push({
             stampId,
             count: 1,
-            myCount: 1,
+            members: [{ member: viewer, count: 1 }],
             stamped: true,
-            createdAt: "2026-12-16T00:00:00.000000Z",
           });
           return HttpResponse.json({ hearted, stamps: [...stamps] });
         }),
@@ -160,9 +212,8 @@ describe("useQuestionDetail", () => {
           stamps.push({
             stampId: stamp1,
             count: 1,
-            myCount: 1,
+            members: [{ member: viewer, count: 1 }],
             stamped: true,
-            createdAt: "2026-12-16T00:00:00.000000Z",
           });
           return HttpResponse.json({ hearted: false, stamps: [...stamps] });
         }),
@@ -171,9 +222,8 @@ describe("useQuestionDetail", () => {
           stamps.push({
             stampId: stamp2,
             count: 1,
-            myCount: 1,
+            members: [{ member: viewer, count: 1 }],
             stamped: true,
-            createdAt: "2026-12-16T00:00:01.000000Z",
           });
           return HttpResponse.json({ hearted: false, stamps: [...stamps] });
         }),

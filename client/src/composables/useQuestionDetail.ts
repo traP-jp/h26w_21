@@ -199,21 +199,22 @@ export function useQuestionDetail(questionId: () => number) {
     });
   }
 
-  async function updateStamp(answerId: number | null, stampId: string, action: "add" | "remove") {
+  async function updateStamp(answerId: number | null, stampId: string, action: "add" | "toggle") {
     const current = question.value;
     if (!current || writesDisabled.value) return;
     const id = current.id;
-    const stamps =
-      answerId === null
-        ? current.stamps
-        : current.answers.find((a) => a.id === answerId)?.reactions.stamps;
-    if (!stamps) return;
     const normalized = stampId.toLowerCase();
     const target = answerId === null ? "question:" + id : "answer:" + answerId;
-    const add = action === "add";
     actionError.value = "";
     try {
       await enqueueReaction(target, async () => {
+        // 先行するパレット操作やクリックの結果を反映してから付与・取消を判定する。
+        const stamps =
+          answerId === null
+            ? current.stamps
+            : current.answers.find((a) => a.id === answerId)?.reactions.stamps;
+        if (!stamps) return;
+        const add = action === "add" || !stamps.some((s) => s.stampId === normalized && s.stamped);
         if (answerId === null) {
           const updated = await setQuestionStamp(id, normalized, add);
           if (question.value?.id === id) question.value.stamps = updated.stamps;
