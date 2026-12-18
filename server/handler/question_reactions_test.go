@@ -180,10 +180,14 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			t.Fatalf("after alice removed stampA = %+v", rDel1)
 		}
 
-		// 付けていない人が DELETE しても 200 で変化なし
+		// 付けていない人が DELETE しても 200 で変化なし（members を含む）。誰も付けていないスタンプの DELETE も同様。
 		rNoop := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, carol, "", http.StatusOK))
-		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped {
+		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped || !slices.Equal(rNoop.Stamps[0].Members, rDel1.Stamps[0].Members) {
 			t.Fatalf("noop delete = %+v", rNoop)
+		}
+		rNoopMissing := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("%s/stamps/00000000-0000-0000-0000-000000000000", qPath), carol, "", http.StatusOK))
+		if len(rNoopMissing.Stamps) != 2 || !slices.Equal(rNoopMissing.Stamps[0].Members, rDel1.Stamps[0].Members) {
+			t.Fatalf("noop delete missing stamp = %+v", rNoopMissing)
 		}
 
 		// GET /api/questions/:id で閲覧者ごとの stamped と日時維持を確認
@@ -388,6 +392,22 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 		}
 		if !slices.Equal(tieMembers, wantTie) {
 			t.Fatalf("same-timestamp members = %+v, want %+v", tieMembers, wantTie)
+		}
+
+		// 3 人の中から途中の bob が取り消すと、前後の alice・carol の順序と回数が維持される。
+		rMidDel := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("%s/stamps/%s", qPath, stampBLower), bob, "", http.StatusOK))
+		var afterMidDel *handler.StampReaction
+		for i := range rMidDel.Stamps {
+			if rMidDel.Stamps[i].StampID == stampBLower {
+				afterMidDel = &rMidDel.Stamps[i]
+			}
+		}
+		wantAfterMidDel := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: carol, DisplayName: carol}, Count: 1},
+		}
+		if afterMidDel == nil || afterMidDel.Count != 2 || afterMidDel.Stamped || !slices.Equal(afterMidDel.Members, wantAfterMidDel) {
+			t.Fatalf("after middle member delete = %+v, want count=2 members=%+v", afterMidDel, wantAfterMidDel)
 		}
 	})
 }

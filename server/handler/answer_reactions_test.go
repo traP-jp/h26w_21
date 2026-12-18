@@ -152,18 +152,22 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			t.Fatalf("multi stamp order = %+v", rB)
 		}
 
-		// 最初の人が stampA を外すと自分の2回分がすべて消え、2人目が残っている間は createdAt と先頭順序を維持
-		rDel1 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, alice, "", http.StatusOK))
+		// 最初の人が stampA を外すと自分の2回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は createdAt と先頭順序を維持
+		rDel1 := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampAPath, alice, "", http.StatusOK))
 		if !rDel1.Hearted || len(rDel1.Stamps) != 2 ||
 			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped || rDel1.Stamps[0].CreatedAt != firstCreatedAt ||
 			rDel1.Stamps[1].StampID != stampBLower || rDel1.Stamps[1].Count != 1 || !rDel1.Stamps[1].Stamped {
 			t.Fatalf("after alice removed stampA = %+v", rDel1)
 		}
 
-		// 付けていない人が DELETE しても 200 で変化なし
+		// 付けていない人が DELETE しても 200 で変化なし（members を含む）。誰も付けていないスタンプの DELETE も同様。
 		rNoop := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, carol, "", http.StatusOK))
-		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped {
+		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped || !slices.Equal(rNoop.Stamps[0].Members, rDel1.Stamps[0].Members) {
 			t.Fatalf("noop delete = %+v", rNoop)
+		}
+		rNoopMissing := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("/api/answers/%d/stamps/00000000-0000-0000-0000-000000000000", ans.ID), carol, "", http.StatusOK))
+		if len(rNoopMissing.Stamps) != 2 || !slices.Equal(rNoopMissing.Stamps[0].Members, rDel1.Stamps[0].Members) {
+			t.Fatalf("noop delete missing stamp = %+v", rNoopMissing)
 		}
 
 		// 閲覧者ごとに stamped が変わる
@@ -341,6 +345,22 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 		}
 		if !slices.Equal(tieMembers, wantTie) {
 			t.Fatalf("same-timestamp answer members = %+v, want %+v", tieMembers, wantTie)
+		}
+
+		// 3 人の中から途中の bob が取り消すと、前後の alice・carol の順序と回数が維持される。
+		rMidDel := decodeResponse[handler.AnswerReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampBLower), bob, "", http.StatusOK))
+		var afterMidDel *handler.StampReaction
+		for i := range rMidDel.Stamps {
+			if rMidDel.Stamps[i].StampID == stampBLower {
+				afterMidDel = &rMidDel.Stamps[i]
+			}
+		}
+		wantAfterMidDel := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: carol, DisplayName: carol}, Count: 1},
+		}
+		if afterMidDel == nil || afterMidDel.Count != 2 || afterMidDel.Stamped || !slices.Equal(afterMidDel.Members, wantAfterMidDel) {
+			t.Fatalf("after middle member delete = %+v, want count=2 members=%+v", afterMidDel, wantAfterMidDel)
 		}
 	})
 }
