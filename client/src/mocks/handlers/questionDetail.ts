@@ -104,11 +104,18 @@ function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, a
   if (found instanceof Response) return found;
   const stamps = "answer" in found ? found.answer.reactions.stamps : found.stamps;
   const existing = stamps.find((s) => s.stampId === stampId);
-  if (add && !existing)
-    stamps.push({ stampId, stamped: true, count: 1, createdAt: new Date().toISOString() });
-  if (existing && existing.stamped !== add) {
+  if (add && !existing) {
+    stamps.push({
+      stampId,
+      stamped: true,
+      count: 1,
+      myCount: 1,
+      createdAt: new Date().toISOString(),
+    });
+  } else if (existing) {
     existing.stamped = add;
-    existing.count += add ? 1 : -1;
+    existing.count += add ? 1 : -existing.myCount;
+    existing.myCount = add ? existing.myCount + 1 : 0;
     if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
   }
   stamps.sort(

@@ -36,7 +36,8 @@
         :on-copy-markdown="copyPostMarkdown"
         @saved="onSaved"
         @toggle-interest="toggleInterest"
-        @toggle-stamp="toggleStamp(null, $event)"
+        @add-stamp="updateStamp(null, $event, 'add')"
+        @remove-stamp="updateStamp(null, $event, 'remove')"
       />
 
       <section class="answers" aria-labelledby="answers-heading">
@@ -54,7 +55,8 @@
             :on-copy-markdown="copyPostMarkdown"
             @saved="onSaved"
             @toggle-heart="toggleHeart(answer.id)"
-            @toggle-stamp="toggleStamp(answer.id, $event)"
+            @add-stamp="updateStamp(answer.id, $event, 'add')"
+            @remove-stamp="updateStamp(answer.id, $event, 'remove')"
           />
         </div>
 
@@ -133,7 +135,7 @@ const {
   actionError,
   toggleInterest,
   toggleHeart,
-  toggleStamp,
+  updateStamp,
   saveTags,
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);

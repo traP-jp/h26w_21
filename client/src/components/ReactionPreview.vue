@@ -16,6 +16,9 @@
       <StampImage v-if="stamp" :id="stamp.stampId" :size="48" />
       <div class="reaction-info">
         <span v-if="stamp" class="stamp-name">:{{ stampName(stamp.stampId) }}:</span>
+        <span v-if="stamp" class="remaining"
+          >合計 {{ stamp.count }} 回（あなたは {{ stamp.myCount }} 回）</span
+        >
         <div v-if="members.length" class="members">
           <v-avatar
             v-for="member in members"
@@ -35,7 +38,6 @@
             >+{{ remaining }}</span
           >
         </div>
-        <span v-else class="remaining">{{ count }}人</span>
       </div>
     </div>
   </v-tooltip>
@@ -56,17 +58,16 @@ const props = defineProps<{
 }>();
 const { me } = useMe();
 const stamp = computed(() => ("stampId" in props.reaction ? props.reaction : undefined));
-const count = computed(() =>
-  "stampId" in props.reaction ? props.reaction.count : props.reaction.interestCount,
-);
 const members = computed(() => {
   const reaction = props.reaction;
   const mine = "stampId" in reaction ? reaction.stamped : reaction.interested;
   const preview = "stampId" in reaction ? reaction.memberPreview : reaction.interestPreview;
   const others = preview?.filter((member) => member.traqId !== me.value?.traqId) ?? [];
-  return (mine && me.value ? [me.value, ...others] : others).slice(0, Math.min(count.value, 30));
+  return (mine && me.value ? [me.value, ...others] : others).slice(0, 30);
 });
-const remaining = computed(() => count.value - members.value.length);
+const remaining = computed(() =>
+  "interestCount" in props.reaction ? props.reaction.interestCount - members.value.length : 0,
+);
 
 function onOpen(open: boolean) {
   if (open && stamp.value) void loadCatalog().catch(() => undefined);

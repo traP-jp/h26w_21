@@ -87,6 +87,7 @@ export const mockQuestions = [
               stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
               count: 3,
               memberPreview: [prime, aiueo],
+              myCount: 1,
               stamped: true,
               createdAt: "2026-12-12T09:46:00.000000Z",
             },
@@ -94,6 +95,7 @@ export const mockQuestions = [
               stampId: "c502c794-b5d3-4816-a5a1-1584a32c2102",
               count: 1,
               memberPreview: [prime],
+              myCount: 0,
               stamped: false,
               createdAt: "2026-12-12T09:47:00.000000Z",
             },
@@ -143,6 +145,7 @@ export const mockQuestions = [
       {
         stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
         count: 4,
+        myCount: 0,
         stamped: false,
         memberPreview: [prime, aiueo],
         createdAt: "2026-12-12T10:10:00Z",

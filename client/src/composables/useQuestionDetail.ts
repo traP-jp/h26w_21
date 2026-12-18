@@ -38,7 +38,6 @@ export function useQuestionDetail(questionId: () => number) {
   const { me } = useMe();
   let togglingInterest = false;
   const pendingHeartIds = new Set<number>();
-  const pendingStampKeys = new Set<string>();
   const reactionQueues = new Map<string, Promise<void>>();
 
   function enqueueReaction(key: string, task: () => Promise<void>) {
@@ -200,7 +199,7 @@ export function useQuestionDetail(questionId: () => number) {
     });
   }
 
-  async function toggleStamp(answerId: number | null, stampId: string) {
+  async function updateStamp(answerId: number | null, stampId: string, action: "add" | "remove") {
     const current = question.value;
     if (!current || writesDisabled.value) return;
     const id = current.id;
@@ -211,27 +210,22 @@ export function useQuestionDetail(questionId: () => number) {
     if (!stamps) return;
     const normalized = stampId.toLowerCase();
     const target = answerId === null ? "question:" + id : "answer:" + answerId;
-    const key = target + ":" + normalized;
-    if (pendingStampKeys.has(key)) return;
-    pendingStampKeys.add(key);
-    const next = !stamps.some((s) => s.stampId === normalized && s.stamped);
+    const add = action === "add";
     actionError.value = "";
     try {
       await enqueueReaction(target, async () => {
         if (answerId === null) {
-          const updated = await setQuestionStamp(id, normalized, next);
+          const updated = await setQuestionStamp(id, normalized, add);
           if (question.value?.id === id) question.value.stamps = updated.stamps;
         } else {
-          const updated = await setAnswerStamp(answerId, normalized, next);
+          const updated = await setAnswerStamp(answerId, normalized, add);
           const answer = question.value?.answers.find((a) => a.id === answerId);
           if (answer && question.value?.id === id) answer.reactions = updated;
         }
-        if (next) rememberStamp(normalized);
+        if (add) rememberStamp(normalized);
       });
     } catch {
       if (questionId() === id) actionError.value = "スタンプの更新に失敗しました。";
-    } finally {
-      pendingStampKeys.delete(key);
     }
   }
   async function saveTags(tags: string[]) {
@@ -254,7 +248,7 @@ export function useQuestionDetail(questionId: () => number) {
     actionError,
     toggleInterest,
     toggleHeart,
-    toggleStamp,
+    updateStamp,
     saveTags,
   };
 }

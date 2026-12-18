@@ -61,23 +61,37 @@
 
     <div class="post-footer">
       <div v-if="stamps.length > 0 || inlinePickerOpen" class="stamp-list">
-        <button
+        <div
           v-for="stamp in stamps"
           :key="stamp.stampId"
-          type="button"
-          class="stamp-chip"
+          class="stamp-group"
           :class="{ 'is-mine': stamp.stamped }"
-          :disabled="disabled"
-          :aria-pressed="stamp.stamped"
-          :aria-label="`:${stampName(stamp.stampId)}: ${stamp.count}件`"
-          @click="emit('toggle-stamp', stamp.stampId)"
         >
-          <StampImage :id="stamp.stampId" :size="16" />
-          <span class="stamp-count">{{ stamp.count }}</span>
-          <ReactionPreview :reaction="stamp" />
-        </button>
+          <button
+            type="button"
+            class="stamp-chip"
+            :disabled="disabled"
+            :aria-label="`:${stampName(stamp.stampId)}: を追加（合計${stamp.count}回、あなたは${stamp.myCount}回）`"
+            @click="emit('add-stamp', stamp.stampId)"
+          >
+            <StampImage :id="stamp.stampId" :size="16" />
+            <span class="stamp-count">{{ stamp.count }}</span>
+            <ReactionPreview :reaction="stamp" />
+          </button>
+          <button
+            v-if="stamp.stamped"
+            type="button"
+            class="stamp-remove"
+            :disabled="disabled"
+            :aria-label="`:${stampName(stamp.stampId)}: の自分の分をすべて取り消す`"
+            title="自分の分をすべて取り消す"
+            @click="emit('remove-stamp', stamp.stampId)"
+          >
+            <v-icon :icon="mdiClose" size="14" />
+          </button>
+        </div>
 
-        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('toggle-stamp', $event)">
+        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('add-stamp', $event)">
           <template #activator="{ props: pickerProps }">
             <button
               v-bind="pickerProps"
@@ -104,7 +118,7 @@
         :on-copy-link="handleCopyLink"
         :on-copy-markdown="onCopyMarkdown ? handleCopyMarkdown : undefined"
         @edit="editing = true"
-        @select-stamp="emit('toggle-stamp', $event)"
+        @select-stamp="emit('add-stamp', $event)"
         @menu-open="actionMenuOpen = $event"
       />
     </div>
@@ -121,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { mdiEmoticonPlusOutline, mdiHeart, mdiHeartOutline } from "@mdi/js";
+import { mdiClose, mdiEmoticonPlusOutline, mdiHeart, mdiHeartOutline } from "@mdi/js";
 import { computed, ref, watch } from "vue";
 
 import { stampName, loadCatalog } from "../lib/stamps";
@@ -149,7 +163,8 @@ const emit = defineEmits<{
   saved: [post: SavedPost];
   "toggle-interest": [];
   "toggle-heart": [];
-  "toggle-stamp": [stampId: string];
+  "add-stamp": [stampId: string];
+  "remove-stamp": [stampId: string];
 }>();
 
 const question = computed(() => ("title" in props.post ? props.post : undefined));
@@ -300,31 +315,52 @@ function handleCopyMarkdown() {
   gap: 6px;
 }
 
-.stamp-chip {
+.stamp-group {
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding-inline: 8px;
-  border: 0;
   border-radius: 9999px;
   background-color: var(--subtle);
-  font-size: 12px;
-  font-weight: 600;
   color: var(--text-secondary);
-  cursor: pointer;
   transition:
     background-color 0.12s ease,
     color 0.12s ease;
 }
 
-.stamp-chip:hover:not(:disabled) {
-  background-color: var(--border);
-}
-
-.stamp-chip.is-mine {
+.stamp-group.is-mine {
   background-color: var(--primary-soft);
   color: var(--primary);
+}
+
+.stamp-chip,
+.stamp-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.is-mine > .stamp-chip {
+  border-radius: 9999px 0 0 9999px;
+}
+
+.stamp-remove {
+  width: 26px;
+  padding: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0 9999px 9999px 0;
+}
+
+.stamp-group button:hover:not(:disabled) {
+  background-color: var(--border);
 }
 
 .stamp-add-inline {

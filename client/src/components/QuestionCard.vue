@@ -30,7 +30,7 @@
           :key="s.stampId"
           :class="{ 'is-mine': s.stamped }"
           tabindex="0"
-          :aria-label="`スタンプ ${s.count}件`"
+          :aria-label="`スタンプ ${s.count}回`"
         >
           <StampImage :id="s.stampId" :size="16" />{{ s.count }}
           <ReactionPreview :reaction="s" />
