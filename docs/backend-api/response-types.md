@@ -18,9 +18,27 @@
 }
 ```
 
+## `MemberProfileDetail`
+
+自己紹介を含む部員のプロフィール詳細を表します。`GET /api/me`、`PATCH /api/me`、`GET /api/members/{traqId}` のレスポンスとして使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `traqId` | 部員の traQ ID（先頭の `@` を除く） |
+| `displayName` | 知恵袋上の現在の表示名。未設定の初期値は traQ ID |
+| `bio` | 部員の自己紹介（Markdown 文字列）。未設定の初期値は空文字列 |
+
+```json
+{
+  "traqId": "alice",
+  "displayName": "Alice",
+  "bio": "SysAd 班です。"
+}
+```
+
 ## `Question`
 
-質問本体を表します。`GET /api/me/interests` の各要素や、`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
+質問本体を表します。`GET /api/questions` や `GET /api/me/interests` の各要素、`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -28,7 +46,7 @@
 | `title` | 質問のタイトル |
 | `body` | 質問の Markdown 本文 |
 | `status` | 質問の開閉状態（`open` または `closed`） |
-| `category` | 質問のカテゴリ名 |
+| `category` | 質問のカテゴリ ID |
 | `tags` | 質問に付いているタグ名の配列（指定順を保持） |
 | `answerCount` | この質問への回答の総数。0 件なら未回答 |
 | `author` | 質問者の [`MemberProfile`](#memberprofile) |
@@ -47,7 +65,7 @@
   "title": "Vue の型定義について",
   "body": "型を共有する方法を教えてください。",
   "status": "open",
-  "category": "SysAd",
+  "category": "programming",
   "tags": ["Vue", "TypeScript"],
   "answerCount": 0,
   "author": {"traqId": "alice", "displayName": "Alice"},
@@ -64,7 +82,7 @@
 }
 ```
 
-質問一覧（`GET /api/questions`）の各要素である `QuestionListItem` は、`Question` から `body` と `stamps` を除いた構成です。`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`interestedMembers`・`unreadCount`・`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
+`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`interestedMembers`・`unreadCount`・`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
 
 ## `QuestionReactions`
 
@@ -214,3 +232,37 @@
   "count": 2
 }
 ```
+
+## `FileMeta`
+
+アップロードされたファイルのメタデータを表します。`POST /api/files`、`GET /api/files/{fileId}/meta` のレスポンスで使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `id` | ファイル ID（ハイフン付き 36 文字の小文字 UUID） |
+| `name` | ファイル名（制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列） |
+| `mime` | 判定された MIME タイプ |
+| `size` | ファイルサイズ（1 バイト以上 30 MiB 以下のバイト数） |
+| `uploader` | アップロードした部員の [`MemberProfile`](#memberprofile) |
+| `createdAt` | アップロード日時 |
+| `permissions` | 閲覧者の操作権限（[`FilePermissions`](#filepermissions)） |
+
+```json
+{
+  "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+  "name": "screenshot.png",
+  "mime": "image/png",
+  "size": 12345,
+  "uploader": {"traqId": "alice", "displayName": "Alice"},
+  "createdAt": "2026-12-19T03:00:00.000000Z",
+  "permissions": {"canDelete": true}
+}
+```
+
+## `FilePermissions`
+
+閲覧者がファイルに対して行える操作を表します。`FileMeta.permissions` で使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `canDelete` | 閲覧者がこのファイルをアップロードした本人なら `true` |

@@ -1,6 +1,23 @@
 <template>
-  <article ref="card" class="card" @click="navigateToDetail">
-    <QuestionBadges :question="question" card />
+  <article
+    ref="card"
+    class="card"
+    :class="{ 'is-closed': question.status === 'closed' }"
+    @click="navigateToDetail"
+  >
+    <div class="card-header">
+      <span class="category" :style="{ color: category.color }">
+        <v-icon :icon="category.icon" size="16" aria-hidden="true" />
+        {{ category.label }}
+      </span>
+      <span v-if="question.status === 'closed'" class="resolved-badge">解決済</span>
+      <span v-else class="answer-count" :class="{ 'is-zero': question.answerCount === 0 }">
+        <v-icon :icon="mdiForum" size="16" aria-hidden="true" />
+        <span class="d-sr-only">回答数</span>
+        {{ question.answerCount }}
+        <span class="d-sr-only">件</span>
+      </span>
+    </div>
 
     <h2 class="card-title">
       <RouterLink :to="detailLocation" class="card-title-link" @click.stop>
@@ -18,7 +35,7 @@
           {{ question.author.traqId.slice(0, 1).toUpperCase() }}
         </v-avatar>
         <span class="author">@{{ question.author.traqId }}</span>
-        <span class="dot" aria-hidden="true">·</span>
+        <span class="dot" aria-hidden="true">・</span>
         <time :datetime="question.lastActivityAt" class="activity-time">
           {{ activityTime }}
         </time>
@@ -35,36 +52,27 @@
         <small v-if="stamps.length > 3">+{{ stamps.length - 3 }}</small>
       </div>
       <span v-if="stampError" role="alert">スタンプの更新に失敗しました。</span>
-      <div class="metrics">
-        <span class="answer-count">
-          <v-icon :icon="mdiCommentOutline" size="14" color="muted" />
-          <span class="d-sr-only">回答数</span>
-          {{ question.answerCount }}
-          <span class="d-sr-only">件</span>
-        </span>
-
-        <QuestionInterestButton
-          :question="question"
-          compact
-          @toggle="emit('toggle-interest', question.id)"
-        />
-      </div>
+      <QuestionInterestButton
+        :question="question"
+        compact
+        class="interest"
+        @toggle="emit('toggle-interest', question.id)"
+      />
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
-import { mdiCommentOutline } from "@mdi/js";
+import { mdiForum } from "@mdi/js";
 import { ref, watch, computed } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
-import QuestionBadges from "@/components/question/QuestionBadges.vue";
 import QuestionInterestButton from "@/components/question/QuestionInterestButton.vue";
 import StampChip from "@/components/reaction/StampChip.vue";
 import QuestionTags from "@/components/tag/QuestionTags.vue";
 import { getQuestionDetail, setQuestionStamp } from "@/lib/api";
 import { formatRelativeOrDate } from "@/lib/post";
-import { bodyPreview } from "@/lib/question";
+import { bodyPreview, categoryInfo } from "@/lib/question";
 import { rememberStamp } from "@/lib/stamps";
 import type { QuestionSummary, StampReaction } from "@/types/question";
 
@@ -129,6 +137,7 @@ watch(
     });
   },
 );
+const category = computed(() => categoryInfo(props.question.category));
 const router = useRouter();
 const detailLocation = computed(() => ({
   name: "question-detail" as const,
@@ -149,10 +158,9 @@ function navigateToDetail(event: MouseEvent) {
   flex-direction: column;
   gap: 8px;
   height: 100%;
-  min-height: 136px;
-  padding: 18px 20px 16px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
+  padding: 12px;
+  border-left: 8px solid var(--primary);
+  border-radius: 8px;
   background-color: var(--surface);
   cursor: pointer;
   transition: box-shadow 0.15s ease;
@@ -162,14 +170,71 @@ function navigateToDetail(event: MouseEvent) {
   box-shadow: 0 2px 12px rgba(16, 24, 40, 0.06);
 }
 
+/* クローズ済みは背景と解決済みバッジを残したまま、中身と左線を薄くして区別する。 */
+.card.is-closed {
+  border-left-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.card.is-closed > :not(.card-header),
+.card.is-closed .category {
+  opacity: 0.5;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.answer-count {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background-color: var(--answer-count);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--on-answer-count);
+}
+
+.resolved-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: var(--resolved);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--on-resolved);
+}
+
+.answer-count.is-zero {
+  background-color: var(--answer-count-zero);
+  color: var(--on-answer-count-zero);
+}
+
 .card-title {
   margin: 0;
-  font-size: 18px;
-  letter-spacing: -0.015em;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
   overflow-wrap: anywhere;
   text-wrap: pretty;
-  font-weight: 700;
-  line-height: 27px;
 }
 
 .card-title-link {
@@ -187,48 +252,45 @@ function navigateToDetail(event: MouseEvent) {
 }
 
 .body-preview {
-  min-height: 20px;
+  min-height: 14px;
+  margin: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 14px;
-  color: var(--text-secondary);
-  line-height: 21px;
-  margin: 0;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--text-muted);
 }
+
 .card-tags {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.card-stamps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
   align-items: center;
-  font-size: 12px;
-  color: var(--text-secondary);
+  gap: 4px 8px;
 }
-.with-stamps .author-meta {
-  flex-basis: 100%;
-}
+
 .card-footer {
-  flex-wrap: wrap;
-  margin-top: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  margin-top: auto;
   padding-top: 4px;
+}
+
+.with-stamps .author-meta {
+  flex-basis: 100%;
 }
 
 .author-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
+  font-family: var(--font-byline);
   font-size: 12px;
+  font-weight: 500;
   line-height: 16px;
   color: var(--text-muted);
 }
@@ -244,8 +306,6 @@ function navigateToDetail(event: MouseEvent) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
-  color: var(--text-secondary);
 }
 
 .dot,
@@ -253,20 +313,16 @@ function navigateToDetail(event: MouseEvent) {
   flex-shrink: 0;
 }
 
-.metrics {
-  margin-left: auto;
+.card-stamps {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
-.answer-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
+.interest {
+  margin-left: auto;
 }
 </style>

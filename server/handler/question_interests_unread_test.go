@@ -18,7 +18,7 @@ func TestQuestionAutoInterestAndMembersOrderWithMySQL(t *testing.T) {
 		apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":"Alice"}`, http.StatusOK)
 		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"Bob"}`, http.StatusOK)
 
-		q := postQuestion(t, e, alice, `{"title":"自動気になる","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"自動気になる","body":"本文","category":"programming"}`)
 		wantAlice := handler.MemberProfile{TraqID: alice, DisplayName: "Alice"}
 		wantBob := handler.MemberProfile{TraqID: bob, DisplayName: "Bob"}
 		wantCarol := handler.MemberProfile{TraqID: carol, DisplayName: carol}
@@ -65,7 +65,7 @@ func TestQuestionAutoInterestAndMembersOrderWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q := postQuestion(t, e, alice, `{"title":"同時刻タイブレーク","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"同時刻タイブレーク","body":"本文","category":"programming"}`)
 		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 		assertInterest(t, e, http.MethodDelete, q.ID, alice, 0)
 
@@ -96,7 +96,7 @@ func TestQuestionUnreadAndReadWithMySQL(t *testing.T) {
 
 		apiRequest(t, e, http.MethodPost, "/api/questions/2147483647/read", alice, "", http.StatusNotFound)
 
-		q := postQuestion(t, e, alice, `{"title":"未読管理テスト","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"未読管理テスト","body":"本文","category":"programming"}`)
 		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 
 		// bob が回答を 1 件投稿 -> alice の未読は 1、bob は未登録なので 0
@@ -196,11 +196,11 @@ func TestMyInterestsListWithMySQL(t *testing.T) {
 		}
 
 		// 4 件の質問を作成。qUninterested は bob が作成し alice は気になるを付けない。
-		qReadOld := postQuestion(t, e, alice, `{"title":"既読・古い","body":"本文1","category":"SysAd"}`)
-		qUnreadOlder := postQuestion(t, e, alice, `{"title":"未読・古め","body":"本文2","category":"SysAd"}`)
-		qUnreadNewer := postQuestion(t, e, alice, `{"title":"未読・新しめ","body":"本文3","category":"SysAd"}`)
-		qReadNewest := postQuestion(t, e, alice, `{"title":"既読・最新活動","body":"本文4","category":"SysAd"}`)
-		qUninterested := postQuestion(t, e, bob, `{"title":"未登録の質問","body":"本文5","category":"SysAd"}`)
+		qReadOld := postQuestion(t, e, alice, `{"title":"既読・古い","body":"本文1","category":"programming"}`)
+		qUnreadOlder := postQuestion(t, e, alice, `{"title":"未読・古め","body":"本文2","category":"programming"}`)
+		qUnreadNewer := postQuestion(t, e, alice, `{"title":"未読・新しめ","body":"本文3","category":"programming"}`)
+		qReadNewest := postQuestion(t, e, alice, `{"title":"既読・最新活動","body":"本文4","category":"programming"}`)
+		qUninterested := postQuestion(t, e, bob, `{"title":"未登録の質問","body":"本文5","category":"programming"}`)
 
 		// スタンプを付けて Question 型（body + stamps）で返ることも検証する
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", qUnreadNewer.ID, stampALower), bob, "", http.StatusOK)
@@ -265,9 +265,9 @@ func TestMyInterestsListWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		qOldCreated := postQuestion(t, e, alice, `{"title":"古い作成日時","body":"本文1","category":"SysAd"}`)
-		qSameA := postQuestion(t, e, alice, `{"title":"同作成日時A","body":"本文2","category":"SysAd"}`)
-		qSameB := postQuestion(t, e, alice, `{"title":"同作成日時B","body":"本文3","category":"SysAd"}`)
+		qOldCreated := postQuestion(t, e, alice, `{"title":"古い作成日時","body":"本文1","category":"programming"}`)
+		qSameA := postQuestion(t, e, alice, `{"title":"同作成日時A","body":"本文2","category":"programming"}`)
+		qSameB := postQuestion(t, e, alice, `{"title":"同作成日時B","body":"本文3","category":"programming"}`)
 
 		// すべて同じ last_activity_at に揃え、qSameA と qSameB は created_at も同一にする
 		if _, err := db.Exec(`UPDATE qa_questions SET created_at = '2026-12-15 01:00:00.000000', last_activity_at = '2026-12-15 03:00:00.000000' WHERE id = ?`, qOldCreated.ID); err != nil {
@@ -301,7 +301,7 @@ func TestMyInterestsListWithMySQL(t *testing.T) {
 		})
 		e := testRouterWithVectorIndex(db, index)
 
-		q := postQuestion(t, e, alice, `{"title":"ベクトル検索と未読","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"ベクトル検索と未読","body":"本文","category":"programming"}`)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/interest", q.ID), bob, "", http.StatusOK)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q.ID), carol, `{"body":"新着回答"}`, http.StatusCreated)
 		if _, err := index.SyncOnce(context.Background()); err != nil {

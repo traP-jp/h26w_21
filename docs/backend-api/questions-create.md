@@ -8,14 +8,14 @@
 | --- | --- | --- |
 | `title` | 必須 | 空白以外を含む 1 文字以上 120 文字以下のタイトル |
 | `body` | 必須 | 空白以外を含む 1 文字以上 20,000 文字以下の Markdown 本文 |
-| `category` | 必須 | `Category` に定義された名前（`algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others`）を 1 つ指定。大文字と小文字を区別し、検索専用の `all` や未定義の値は `400 Bad Request` になる。 |
+| `category` | 必須 | `Category` に定義された ID（`creation`、`programming`、`study`、`life`、`relationship`、`other`）を 1 つ指定。大文字と小文字を区別し、検索専用の `all` や未定義の値は `400 Bad Request` になる。 |
 | `tags` | 任意 | 表示用の先頭の `#` と前後の空白を除き、改行を含めず、重複を取り除いたタグ名の配列。1 件 1〜32 文字、合計 50 件まで。指定順を保持し、省略時は `[]` として扱う。50 件を超えた指定、重複、不正なタグ名は `400 Bad Request` になる。 |
 
 ```json
 {
   "title": "Vue の型定義について",
   "body": "型を共有する方法を教えてください。",
-  "category": "SysAd",
+  "category": "programming",
   "tags": ["Vue", "TypeScript"]
 }
 ```

@@ -15,7 +15,7 @@ API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の
 ```bash
 curl -H 'X-Forwarded-User: mock-alice' http://127.0.0.1:8080/api/me
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"SysAd"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"programming"}' \
   http://127.0.0.1:8080/api/questions
 ```
 
@@ -46,11 +46,18 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
 | `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
 | `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
 | `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
+| `FILE_STORAGE_PROVIDER` | `r2` | ファイル保存先のプロバイダ。`r2` または省略時は Cloudflare R2 を使い、`local` はローカルディレクトリに保存する。`disabled` はファイル機能を無効化する。 |
+| `FILE_STORAGE_LOCAL_DIR` | `uploads` | `FILE_STORAGE_PROVIDER=local` のときのファイル保存先ディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ（`mise run server` では `server/`）基準で解決される。 |
+| `R2_ACCOUNT_ID` | なし | Cloudflare R2 のアカウント ID。`R2_ENDPOINT` 省略時に `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` を組み立てる。両方指定した場合は `R2_ENDPOINT` を優先する。 |
+| `R2_ENDPOINT` | なし | Cloudflare R2（S3 互換 API）のエンドポイント URL |
+| `R2_BUCKET` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるバケット名 |
+| `R2_ACCESS_KEY_ID` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるアクセスキー ID |
+| `R2_SECRET_ACCESS_KEY` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるシークレットアクセスキー |
 
-既定では `TRAQ_BOT_ACCESS_TOKEN` が必須のため、ローカルで BOT トークンを用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` または `disabled` を指定します。また、既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索とスタンプ連携の両方を外部 API なしで試す場合は次のように起動します。
+既定では `TRAQ_BOT_ACCESS_TOKEN` と Cloudflare R2 の認証情報が必須のため、ローカルで外部の認証情報を用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` と `FILE_STORAGE_PROVIDER=local` を指定します（各機能を無効にする場合は `disabled`）。また、既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索・スタンプ連携・ファイル添付をすべて外部 API なしで試す場合は次のように起動します。
 
 ```bash
-TRAQ_STAMP_PROVIDER=fake EMBEDDING_PROVIDER=fake mise run server
+TRAQ_STAMP_PROVIDER=fake FILE_STORAGE_PROVIDER=local EMBEDDING_PROVIDER=fake mise run server
 ```
 
 起動後は `vectorQuery` を付けて質問一覧を取得できます。
@@ -71,6 +78,7 @@ curl -H 'X-Forwarded-User: mock-alice' \
   - `embedding.go`: 埋め込み API クライアント、`FakeEmbedder`、および float16 変換
   - `vector_index.go`: ベクトルのインメモリ保持、類似度検索、およびバックグラウンド同期ワーカー
   - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
+  - `files.go`: Cloudflare R2・ローカルファイルストレージのアダプターおよびファイルのアップロード・メタデータ取得・中継配信・削除
   - `profile.go` / `questions.go` / `tags.go` / `question_reactions.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理
 - `testutil`: テスト用の MySQL コンテナの起動と接続

@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -30,7 +32,7 @@ const (
 
 func validQuestionCategory(category string) bool {
 	switch category {
-	case "algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others":
+	case "creation", "programming", "study", "life", "relationship", "other":
 		return true
 	default:
 		return false
@@ -46,6 +48,29 @@ func querySingleParam(params url.Values, name string) (string, bool, error) {
 		return "", false, badRequest(name + " must be specified once and not be empty")
 	}
 	return values[0], true, nil
+}
+
+func queryTagFilters(params url.Values) ([]string, error) {
+	values, ok := params["tag"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) > maxQuestionTags {
+		return nil, badRequest("tag must be specified at most " + strconv.Itoa(maxQuestionTags) + " times")
+	}
+	tags := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, tag := range values {
+		if err := validateTag(tag); err != nil {
+			return nil, err
+		}
+		if _, dup := seen[tag]; dup {
+			continue
+		}
+		seen[tag] = struct{}{}
+		tags = append(tags, tag)
+	}
+	return tags, nil
 }
 
 // ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
@@ -77,7 +102,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	}
 
 	sort := questionSortNewest
-	if hasVectorQuery {
+	if hasFullText || hasVectorQuery {
 		sort = questionSortRelevance
 	}
 	if rawSort, ok, err := querySingleParam(params, "sort"); err != nil {
@@ -97,8 +122,8 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	case questionSortAnswers:
 		orderBy = `answer_count DESC, ` + newestOrder
 	case questionSortRelevance:
-		if !hasVectorQuery {
-			return badRequest("sort=relevance requires vectorQuery")
+		if !hasFullText && !hasVectorQuery {
+			return badRequest("sort=relevance requires fullText or vectorQuery")
 		}
 	default:
 		return badRequest("sort must be newest, updated, interest, answers or relevance")
@@ -106,30 +131,13 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 
 	var conditions []string
 	var filterArgs []any
+	var fullTextTerms []string
 
 	if hasFullText {
 		if err := checkText("fullText", rawFullText, maxFullTextLength); err != nil {
 			return err
 		}
-		terms := strings.FieldsFunc(strings.TrimSpace(rawFullText), unicode.IsSpace)
-		seenTerms := make(map[string]struct{}, len(terms))
-		for _, term := range terms {
-			if _, dup := seenTerms[term]; dup {
-				continue
-			}
-			seenTerms[term] = struct{}{}
-			pattern := "%" + escapeLike(term) + "%"
-			conditions = append(conditions, `(
-				q.title COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-				OR q.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-				OR EXISTS (
-					SELECT 1 FROM qa_answers a
-					WHERE a.question_id = q.id
-					  AND a.body COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-				)
-			)`)
-			filterArgs = append(filterArgs, pattern, pattern, pattern)
-		}
+		fullTextTerms = parseFullTextTerms(rawFullText)
 	}
 	if hasVectorQuery {
 		if err := checkText("vectorQuery", rawVectorQuery, maxVectorQueryLength); err != nil {
@@ -159,14 +167,17 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 	}
 
-	if tag, ok, err := querySingleParam(params, "tag"); err != nil {
+	tags, err := queryTagFilters(params)
+	if err != nil {
 		return err
-	} else if ok {
-		if err := validateTag(tag); err != nil {
-			return err
+	}
+	if len(tags) > 0 {
+		placeholders := strings.Repeat("?, ", len(tags)-1) + "?"
+		conditions = append(conditions, `q.id IN (SELECT t.question_id FROM qa_question_tags t WHERE t.tag IN (`+placeholders+`) GROUP BY t.question_id HAVING COUNT(*) = ?)`)
+		for _, tag := range tags {
+			filterArgs = append(filterArgs, tag)
 		}
-		conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_question_tags t WHERE t.question_id = q.id AND t.tag = ?)`)
-		filterArgs = append(filterArgs, tag)
+		filterArgs = append(filterArgs, len(tags))
 	}
 
 	if status, ok, err := querySingleParam(params, "status"); err != nil {
@@ -202,17 +213,20 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 	if hasVectorQuery {
 		return h.listQuestionsByVector(c, ctx, me, strings.TrimSpace(rawVectorQuery), filter, filterArgs, sort, orderBy, page, pageSize)
 	}
+	if hasFullText {
+		return h.listQuestionsByFullText(c, ctx, me, fullTextTerms, filter, filterArgs, sort, page, pageSize)
+	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
 		}
-		if err := tx.GetContext(ctx, &result.UnansweredCount, `
-			SELECT COUNT(*) FROM qa_questions q
-			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+		unansweredCount, err := countUnansweredQuestions(ctx, tx)
+		if err != nil {
 			return err
 		}
+		result.UnansweredCount = unansweredCount
 		offset := (int64(page) - 1) * int64(pageSize)
 		if offset >= int64(result.Total) {
 			return nil
@@ -224,29 +238,361 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
-		questionIDs := make([]int32, 0, len(rows))
-		for _, row := range rows {
-			questionIDs = append(questionIDs, row.ID)
-		}
-		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
-		interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			row.Tags = tagsByQuestion[row.ID]
-			row.InterestedMembers = interestedByQuestion[row.ID]
-			result.Items = append(result.Items, row.listItem())
-		}
+		result.Items = items
 		return nil
 	})
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, result)
+}
+
+func countUnansweredQuestions(ctx context.Context, tx *sqlx.Tx) (int32, error) {
+	var count int32
+	if err := tx.GetContext(ctx, &count, `
+		SELECT COUNT(*) FROM qa_questions q
+		WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func loadOrderedQuestions(ctx context.Context, tx *sqlx.Tx, viewerID string, pageIDs []int32) ([]Question, error) {
+	if len(pageIDs) == 0 {
+		return []Question{}, nil
+	}
+	inQuery, inArgs, err := sqlx.In(`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?)`, viewerID, pageIDs)
+	if err != nil {
+		return nil, err
+	}
+	var fetched []questionRow
+	if err := tx.SelectContext(ctx, &fetched, tx.Rebind(inQuery), inArgs...); err != nil {
+		return nil, err
+	}
+	byID := make(map[int32]questionRow, len(fetched))
+	for _, row := range fetched {
+		byID[row.ID] = row
+	}
+	ordered := make([]questionRow, 0, len(pageIDs))
+	for _, id := range pageIDs {
+		row, ok := byID[id]
+		if !ok {
+			continue
+		}
+		ordered = append(ordered, row)
+	}
+	return buildQuestions(ctx, tx, viewerID, ordered)
+}
+
+type fullTextScoredCandidate struct {
+	id             int32
+	createdAt      time.Time
+	lastActivityAt time.Time
+	answerCount    int32
+	interestCount  int32
+	termCounts     []int
+	matchedKinds   int
+	totalMatches   int
+}
+
+// halfwidthKanaToHiragana は U+FF61〜U+FF9D の半角カタカナ・記号を全角ひらがな等へ対応付ける。
+var halfwidthKanaToHiragana = [...]rune{
+	'。', '「', '」', '、', '・', 'を', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ゃ', 'ゅ', 'ょ', 'っ', 'ー',
+	'あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ', 'さ', 'し', 'す', 'せ', 'そ',
+	'た', 'ち', 'つ', 'て', 'と', 'な', 'に', 'ぬ', 'ね', 'の', 'は', 'ひ', 'ふ', 'へ', 'ほ',
+	'ま', 'み', 'む', 'め', 'も', 'や', 'ゆ', 'よ', 'ら', 'り', 'る', 'れ', 'ろ', 'わ', 'ん',
+}
+
+func combineDakuten(r rune) (rune, bool) {
+	switch r {
+	case 'か', 'き', 'く', 'け', 'こ',
+		'さ', 'し', 'す', 'せ', 'そ',
+		'た', 'ち', 'つ', 'て', 'と',
+		'は', 'ひ', 'ふ', 'へ', 'ほ',
+		'ゝ':
+		return r + 1, true
+	case 'う':
+		return 'ゔ', true
+	default:
+		return 0, false
+	}
+}
+
+func combineHandakuten(r rune) (rune, bool) {
+	switch r {
+	case 'は', 'ひ', 'ふ', 'へ', 'ほ':
+		return r + 2, true
+	default:
+		return 0, false
+	}
+}
+
+// normalizeFullText は fullText 検索の照合ルール（大文字・小文字、ひらがな・カタカナ、全角・半角を区別せず、
+// 濁点・半濁点・アクセントは区別する）に合わせて文字列を正規化する。
+func normalizeFullText(s string) string {
+	out := make([]rune, 0, utf8.RuneCountInString(s))
+	for _, r := range s {
+		switch {
+		case r == '\uFF9E' || r == '\u3099': // 半角濁点・結合濁点
+			if len(out) > 0 {
+				if combined, ok := combineDakuten(out[len(out)-1]); ok {
+					out[len(out)-1] = combined
+					continue
+				}
+			}
+			if r == '\uFF9E' {
+				out = append(out, '゛')
+			} else {
+				out = append(out, r)
+			}
+		case r == '\uFF9F' || r == '\u309A': // 半角半濁点・結合半濁点
+			if len(out) > 0 {
+				if combined, ok := combineHandakuten(out[len(out)-1]); ok {
+					out[len(out)-1] = combined
+					continue
+				}
+			}
+			if r == '\uFF9F' {
+				out = append(out, '゜')
+			} else {
+				out = append(out, r)
+			}
+		case r >= '\uFF61' && r <= '\uFF9D':
+			out = append(out, halfwidthKanaToHiragana[r-'\uFF61'])
+		case r >= '\u30A1' && r <= '\u30F6': // 全角カタカナ ァ〜ヶ
+			out = append(out, r-0x60)
+		case r == '\u30FD' || r == '\u30FE': // ヽ ヾ
+			out = append(out, r-0x60)
+		case r >= '\uFF01' && r <= '\uFF5E': // 全角 ASCII 記号・英数字
+			out = append(out, unicode.ToLower(r-0xFEE0))
+		case r == '\u3000': // 全角スペース
+			out = append(out, ' ')
+		case r == '\uFFE0': // ￠
+			out = append(out, '¢')
+		case r == '\uFFE1': // ￡
+			out = append(out, '£')
+		case r == '\uFFE3': // ￣
+			out = append(out, '¯')
+		case r == '\uFFE5': // ￥
+			out = append(out, '¥')
+		default:
+			out = append(out, unicode.ToLower(r))
+		}
+	}
+	return string(out)
+}
+
+func parseFullTextTerms(raw string) []string {
+	fields := strings.FieldsFunc(strings.TrimSpace(raw), unicode.IsSpace)
+	terms := make([]string, 0, len(fields))
+	seen := make(map[string]struct{}, len(fields))
+	for _, field := range fields {
+		norm := normalizeFullText(field)
+		if norm == "" {
+			continue
+		}
+		if _, dup := seen[norm]; dup {
+			continue
+		}
+		seen[norm] = struct{}{}
+		terms = append(terms, norm)
+	}
+	return terms
+}
+
+func addTermCounts(counts []int, terms []string, text string) {
+	norm := normalizeFullText(text)
+	for i, term := range terms {
+		if c := strings.Count(norm, term); c > 0 {
+			counts[i] += c
+		}
+	}
+}
+
+func (h *Handler) listQuestionsByFullText(
+	c echo.Context,
+	ctx context.Context,
+	me member,
+	terms []string,
+	filter string,
+	filterArgs []any,
+	sort questionSort,
+	page, pageSize int32,
+) error {
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
+	err := h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
+		unansweredCount, err := countUnansweredQuestions(ctx, tx)
+		if err != nil {
+			return err
+		}
+		result.UnansweredCount = unansweredCount
+
+		var candidates []*fullTextScoredCandidate
+		byID := make(map[int32]*fullTextScoredCandidate)
+		if err := func() error {
+			rows, err := tx.QueryxContext(ctx, `
+				SELECT q.id, q.created_at, q.last_activity_at,
+					(SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
+					(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
+					q.title, q.body
+				FROM qa_questions q`+filter, filterArgs...)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var id, answerCount, interestCount int32
+				var createdAt, lastActivityAt time.Time
+				var title, body string
+				if err := rows.Scan(&id, &createdAt, &lastActivityAt, &answerCount, &interestCount, &title, &body); err != nil {
+					return err
+				}
+				cand := &fullTextScoredCandidate{
+					id:             id,
+					createdAt:      createdAt,
+					lastActivityAt: lastActivityAt,
+					answerCount:    answerCount,
+					interestCount:  interestCount,
+					termCounts:     make([]int, len(terms)),
+				}
+				addTermCounts(cand.termCounts, terms, title)
+				addTermCounts(cand.termCounts, terms, body)
+				candidates = append(candidates, cand)
+				byID[id] = cand
+			}
+			return rows.Err()
+		}(); err != nil {
+			return err
+		}
+
+		if len(candidates) == 0 {
+			return nil
+		}
+
+		if err := func() error {
+			rows, err := tx.QueryxContext(ctx, `
+				SELECT ans.question_id, ans.body
+				FROM qa_answers ans
+				INNER JOIN qa_questions q ON q.id = ans.question_id`+filter, filterArgs...)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var questionID int32
+				var body string
+				if err := rows.Scan(&questionID, &body); err != nil {
+					return err
+				}
+				if cand, ok := byID[questionID]; ok {
+					addTermCounts(cand.termCounts, terms, body)
+				}
+			}
+			return rows.Err()
+		}(); err != nil {
+			return err
+		}
+
+		matched := make([]*fullTextScoredCandidate, 0, len(candidates))
+		for _, cand := range candidates {
+			for _, c := range cand.termCounts {
+				if c > 0 {
+					cand.matchedKinds++
+					cand.totalMatches += c
+				}
+			}
+			cand.termCounts = nil
+			if cand.matchedKinds > 0 {
+				matched = append(matched, cand)
+			}
+		}
+
+		result.Total = int32(len(matched))
+		offset := (int64(page) - 1) * int64(pageSize)
+		if offset >= int64(result.Total) {
+			return nil
+		}
+
+		slices.SortFunc(matched, func(a, b *fullTextScoredCandidate) int {
+			switch sort {
+			case questionSortRelevance:
+				if c := cmp.Compare(b.matchedKinds, a.matchedKinds); c != 0 {
+					return c
+				}
+				if c := cmp.Compare(b.totalMatches, a.totalMatches); c != 0 {
+					return c
+				}
+			case questionSortUpdated:
+				if c := b.lastActivityAt.Compare(a.lastActivityAt); c != 0 {
+					return c
+				}
+			case questionSortInterest:
+				if c := cmp.Compare(b.interestCount, a.interestCount); c != 0 {
+					return c
+				}
+			case questionSortAnswers:
+				if c := cmp.Compare(b.answerCount, a.answerCount); c != 0 {
+					return c
+				}
+			}
+			if c := b.createdAt.Compare(a.createdAt); c != 0 {
+				return c
+			}
+			return cmp.Compare(b.id, a.id)
+		})
+
+		end := min(offset+int64(pageSize), int64(len(matched)))
+		pageSlice := matched[offset:end]
+		pageIDs := make([]int32, 0, len(pageSlice))
+		for _, item := range pageSlice {
+			pageIDs = append(pageIDs, item.id)
+		}
+
+		items, err := loadOrderedQuestions(ctx, tx, me.traqID, pageIDs)
+		if err != nil {
+			return err
+		}
+		result.Items = items
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, result)
+}
+
+func buildQuestions(ctx context.Context, tx *sqlx.Tx, viewerID string, rows []questionRow) ([]Question, error) {
+	if len(rows) == 0 {
+		return []Question{}, nil
+	}
+	questionIDs := make([]int32, 0, len(rows))
+	for _, row := range rows {
+		questionIDs = append(questionIDs, row.ID)
+	}
+	tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+	if err != nil {
+		return nil, err
+	}
+	interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
+	if err != nil {
+		return nil, err
+	}
+	stampsByQuestion, err := loadQuestionStamps(ctx, tx, questionIDs, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Question, 0, len(rows))
+	for _, row := range rows {
+		row.Tags = tagsByQuestion[row.ID]
+		row.InterestedMembers = interestedByQuestion[row.ID]
+		row.Stamps = stampsByQuestion[row.ID]
+		items = append(items, row.question())
+	}
+	return items, nil
 }
 
 type vectorCandidateRow struct {
@@ -280,13 +626,13 @@ func (h *Handler) listQuestionsByVector(
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "Vector search is currently unavailable").SetInternal(err)
 	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
-		if err := tx.GetContext(ctx, &result.UnansweredCount, `
-			SELECT COUNT(*) FROM qa_questions q
-			WHERE q.status = ? AND NOT EXISTS (SELECT 1 FROM qa_answers a WHERE a.question_id = q.id)`, statusOpen); err != nil {
+		unansweredCount, err := countUnansweredQuestions(ctx, tx)
+		if err != nil {
 			return err
 		}
+		result.UnansweredCount = unansweredCount
 
 		var candidates []vectorCandidateRow
 		if err := tx.SelectContext(ctx, &candidates, `SELECT q.id, q.created_at FROM qa_questions q`+filter, filterArgs...); err != nil {
@@ -314,17 +660,13 @@ func (h *Handler) listQuestionsByVector(
 			return nil
 		}
 
-		var rows []questionRow
 		if sort == questionSortRelevance {
 			slices.SortFunc(matched, func(a, b scoredQuestionCandidate) int {
 				if c := cmp.Compare(b.score, a.score); c != 0 {
 					return c
 				}
-				if !a.createdAt.Equal(b.createdAt) {
-					if b.createdAt.After(a.createdAt) {
-						return 1
-					}
-					return -1
+				if c := b.createdAt.Compare(a.createdAt); c != 0 {
+					return c
 				}
 				return cmp.Compare(b.id, a.id)
 			})
@@ -334,58 +676,34 @@ func (h *Handler) listQuestionsByVector(
 			for _, item := range pageSlice {
 				pageIDs = append(pageIDs, item.id)
 			}
-			inQuery, inArgs, err := sqlx.In(`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?)`, me.traqID, pageIDs)
+			items, err := loadOrderedQuestions(ctx, tx, me.traqID, pageIDs)
 			if err != nil {
 				return err
 			}
-			var fetched []questionRow
-			if err := tx.SelectContext(ctx, &fetched, tx.Rebind(inQuery), inArgs...); err != nil {
-				return err
-			}
-			byID := make(map[int32]questionRow, len(fetched))
-			for _, row := range fetched {
-				byID[row.ID] = row
-			}
-			rows = make([]questionRow, 0, len(pageIDs))
-			for _, id := range pageIDs {
-				if row, ok := byID[id]; ok {
-					rows = append(rows, row)
-				}
-			}
-		} else {
-			matchedIDs := make([]int32, 0, len(matched))
-			for _, item := range matched {
-				matchedIDs = append(matchedIDs, item.id)
-			}
-			inQuery, inArgs, err := sqlx.In(
-				`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?) ORDER BY `+orderBy+` LIMIT ? OFFSET ?`,
-				me.traqID, matchedIDs, pageSize, offset,
-			)
-			if err != nil {
-				return err
-			}
-			if err := tx.SelectContext(ctx, &rows, tx.Rebind(inQuery), inArgs...); err != nil {
-				return err
-			}
+			result.Items = items
+			return nil
 		}
 
-		questionIDs := make([]int32, 0, len(rows))
-		for _, row := range rows {
-			questionIDs = append(questionIDs, row.ID)
+		matchedIDs := make([]int32, 0, len(matched))
+		for _, item := range matched {
+			matchedIDs = append(matchedIDs, item.id)
 		}
-		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		inQuery, inArgs, err := sqlx.In(
+			`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?) ORDER BY `+orderBy+` LIMIT ? OFFSET ?`,
+			me.traqID, matchedIDs, pageSize, offset,
+		)
 		if err != nil {
 			return err
 		}
-		interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
+		var rows []questionRow
+		if err := tx.SelectContext(ctx, &rows, tx.Rebind(inQuery), inArgs...); err != nil {
+			return err
+		}
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			row.Tags = tagsByQuestion[row.ID]
-			row.InterestedMembers = interestedByQuestion[row.ID]
-			result.Items = append(result.Items, row.listItem())
-		}
+		result.Items = items
 		return nil
 	})
 	if err != nil {

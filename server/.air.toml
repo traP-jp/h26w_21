@@ -5,7 +5,7 @@ tmp_dir = "tmp"
 cmd = "/usr/local/go/bin/go build -buildvcs=false -o ./tmp/main ."
 bin = "./tmp/main"
 include_ext = ["go", "sql"]
-exclude_dir = ["tmp", "vendor"]
+exclude_dir = ["tmp", "uploads", "vendor"]
 delay = 300
 
 [log]

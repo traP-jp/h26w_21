@@ -15,13 +15,13 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 	t.Run("create requires a valid category", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		apiRequest(t, e, http.MethodPost, "/api/questions", "", `{"title":"質問","body":"本文","category":"SysAd"}`, http.StatusUnauthorized)
+		apiRequest(t, e, http.MethodPost, "/api/questions", "", `{"title":"質問","body":"本文","category":"programming"}`, http.StatusUnauthorized)
 		apiRequest(t, e, http.MethodPost, "/api/questions", alice, `{"title":"質問","body":"本文"}`, http.StatusBadRequest)
-		for _, value := range []string{`null`, `1`, `""`, `"all"`, `"sysad"`, `"SysAd "`, `"other"`, `"game"`, `"kaggle"`, `"Univ"`, `"日常"`} {
+		for _, value := range []string{`null`, `1`, `""`, `"all"`, `"Creation"`, `"programming "`, `"others"`, `"SysAd"`, `"traP"`, `"日常"`} {
 			payload := `{"title":"質問","body":"本文","category":` + value + `}`
 			apiRequest(t, e, http.MethodPost, "/api/questions", alice, payload, http.StatusBadRequest)
 		}
-		for _, category := range []string{"algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others"} {
+		for _, category := range []string{"creation", "programming", "study", "life", "relationship", "other"} {
 			created := createCategorizedQuestion(t, e, category)
 			if created.Category != category {
 				t.Fatalf("created category = %q, want %q", created.Category, category)
@@ -32,14 +32,14 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 	t.Run("filter before counting and paginating", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		first := createCategorizedQuestion(t, e, "SysAd")
-		second := createCategorizedQuestion(t, e, "SysAd")
-		third := createCategorizedQuestion(t, e, "others")
-		categories := map[int32]string{first.ID: "SysAd", second.ID: "SysAd", third.ID: "others"}
+		first := createCategorizedQuestion(t, e, "programming")
+		second := createCategorizedQuestion(t, e, "programming")
+		third := createCategorizedQuestion(t, e, "other")
+		categories := map[int32]string{first.ID: "programming", second.ID: "programming", third.ID: "other"}
 		assertInterest(t, e, http.MethodPost, first.ID, bob, 2)
 		assertInterest(t, e, http.MethodPost, third.ID, alice, 1)
 		assertInterest(t, e, http.MethodPost, third.ID, bob, 2)
-		for _, query := range []string{"category=", "category=other", "category=sysad", "category=日常", "category=SysAd&category=SysAd"} {
+		for _, query := range []string{"category=", "category=others", "category=Programming", "category=SysAd", "category=日常", "category=programming&category=programming"} {
 			apiRequest(t, e, http.MethodGet, "/api/questions?"+query, alice, "", http.StatusBadRequest)
 		}
 		for _, test := range []struct {
@@ -49,12 +49,12 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 		}{
 			{query: "", count: 3, ids: []int32{third.ID, second.ID, first.ID}},
 			{query: "?category=all", count: 3, ids: []int32{third.ID, second.ID, first.ID}},
-			{query: "?category=SysAd&pageSize=1", count: 2, ids: []int32{second.ID}},
-			{query: "?category=SysAd&pageSize=1&page=2", count: 2, ids: []int32{first.ID}},
-			{query: "?category=SysAd&pageSize=1&page=3", count: 2},
-			{query: "?category=SysAd&sort=interest", count: 2, ids: []int32{first.ID, second.ID}},
-			{query: "?category=others", count: 1, ids: []int32{third.ID}},
-			{query: "?category=univ", count: 0},
+			{query: "?category=programming&pageSize=1", count: 2, ids: []int32{second.ID}},
+			{query: "?category=programming&pageSize=1&page=2", count: 2, ids: []int32{first.ID}},
+			{query: "?category=programming&pageSize=1&page=3", count: 2},
+			{query: "?category=programming&sort=interest", count: 2, ids: []int32{first.ID, second.ID}},
+			{query: "?category=other", count: 1, ids: []int32{third.ID}},
+			{query: "?category=study", count: 0},
 		} {
 			response := apiRequest(t, e, http.MethodGet, "/api/questions"+test.query, alice, "", http.StatusOK)
 			page := decodeResponse[handler.QuestionPage](t, response)
@@ -74,26 +74,26 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 	t.Run("only the author can update a category and lastActivityAt stays unchanged", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		created := createCategorizedQuestion(t, e, "Game")
+		created := createCategorizedQuestion(t, e, "creation")
 		path := fmt.Sprintf("/api/questions/%d", created.ID)
-		change := `{"category":"graphics"}`
+		change := `{"category":"life"}`
 		apiRequest(t, e, http.MethodPatch, path, "", change, http.StatusUnauthorized)
 		for _, member := range []string{bob, carol} {
 			apiRequest(t, e, http.MethodPatch, path, member, change, http.StatusForbidden)
 		}
 		apiRequest(t, e, http.MethodPatch, "/api/questions/2147483647", alice, change, http.StatusNotFound)
-		for _, value := range []string{`null`, `1`, `""`, `"all"`, `"Graphics"`, `"日常"`} {
+		for _, value := range []string{`null`, `1`, `""`, `"all"`, `"Life"`, `"SysAd"`, `"日常"`} {
 			apiRequest(t, e, http.MethodPatch, path, alice, `{"category":`+value+`}`, http.StatusBadRequest)
 		}
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 		updated := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPatch, path, alice, change, http.StatusOK))
 		repeated := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPatch, path, alice, change, http.StatusOK))
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, bob, "", http.StatusOK))
-		if closed.Category != "Game" || updated.Category != "graphics" || updated.Status != "closed" ||
+		if closed.Category != "creation" || updated.Category != "life" || updated.Status != "closed" ||
 			updated.Title != created.Title || updated.Body != created.Body ||
 			updated.UpdatedAt <= closed.UpdatedAt || updated.LastActivityAt != created.LastActivityAt ||
 			repeated.UpdatedAt != updated.UpdatedAt || repeated.LastActivityAt != updated.LastActivityAt ||
-			detail.Category != "graphics" {
+			detail.Category != "life" {
 			t.Fatalf("close = %+v, update = %+v, repeated = %+v, detail = %+v", closed, updated, repeated, detail)
 		}
 	})

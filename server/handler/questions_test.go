@@ -23,9 +23,9 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 		t.Fatalf("expected total and unansweredCount, got %s", emptyResponse.Body)
 	}
 
-	first := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"SysAd"}`)
+	first := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"programming"}`)
 	largeBody := strings.Repeat("😀", 20000)
-	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "SysAd"})
+	payload, err := json.Marshal(map[string]string{"title": "新しい質問", "body": largeBody, "category": "programming"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,9 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 	// open かつ未回答は first のみなので unansweredCount == 1
 	page := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?pageSize=1", bob, "", http.StatusOK))
 	if page.Page != 1 || page.PageSize != 1 || page.Total != 2 || page.UnansweredCount != 1 ||
-		len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" || page.Items[0].Tags == nil {
+		len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Body != largeBody ||
+		page.Items[0].Status != "closed" || page.Items[0].Tags == nil ||
+		page.Items[0].Stamps == nil || len(page.Items[0].Stamps) != 0 {
 		t.Fatalf("newest page = %+v", page)
 	}
 	// first に回答を付けると open な未回答が 0 件になる
@@ -53,7 +55,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	e := testRouter(db)
 	apiRequest(t, e, http.MethodGet, "/api/questions/2147483647", alice, "", http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"SysAd"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"# Markdown\n","category":"programming"}`)
 	if question.ID <= 0 || question.Status != "open" || question.CreatedAt != question.UpdatedAt ||
 		question.CreatedAt != question.LastActivityAt || question.AnswerCount != 0 ||
 		question.Tags == nil || len(question.Tags) != 0 || question.Body != "# Markdown\n" {
@@ -88,7 +90,7 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 		t.Fatalf("persisted question = %+v", detail)
 	}
 	// 同じ内容の再送では updatedAt / lastActivityAt を維持する。
-	repeated := decodeResponse[handler.Question](t, apiRequest(t, restarted, http.MethodPatch, path, alice, `{"title":"訂正","body":"  更新\n","category":"SysAd"}`, http.StatusOK))
+	repeated := decodeResponse[handler.Question](t, apiRequest(t, restarted, http.MethodPatch, path, alice, `{"title":"訂正","body":"  更新\n","category":"programming"}`, http.StatusOK))
 	if repeated.UpdatedAt != detail.UpdatedAt || repeated.LastActivityAt != detail.LastActivityAt {
 		t.Fatalf("repeated patch changed timestamps: %+v vs %+v", repeated, detail.Question)
 	}
@@ -98,7 +100,7 @@ func TestQuestionCloseWithMySQL(t *testing.T) {
 	t.Run("author can close and repeated close keeps timestamps", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, alice, "", http.StatusOK))
@@ -127,7 +129,7 @@ func TestQuestionCloseWithMySQL(t *testing.T) {
 	t.Run("other members cannot close even after closed", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 
 		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, bob, "", http.StatusOK))
