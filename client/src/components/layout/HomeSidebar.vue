@@ -148,7 +148,7 @@ function isCategoryActive(value: Category) {
 
 .side-item {
   --item-color: var(--primary);
-  min-height: 32px;
+  min-height: 40px;
   padding-inline: 12px;
   border-radius: var(--radius-sm);
 }
