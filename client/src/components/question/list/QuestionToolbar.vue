@@ -84,12 +84,7 @@ const searchModes = computed(() => [
 ]);
 
 const sortItems = computed(() => {
-  const hint =
-    mode.value === "lexical"
-      ? "ベクトル検索のみ"
-      : !props.hasSearchText
-        ? "検索語を入力してください"
-        : undefined;
+  const hint = props.hasSearchText ? undefined : "検索語を入力してください";
   return QUESTION_SORTS.map((item) =>
     item.value === "relevance" && hint
       ? { ...item, props: { disabled: true, "aria-disabled": true, subtitle: hint } }

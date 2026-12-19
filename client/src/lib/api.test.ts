@@ -181,6 +181,16 @@ test("タグ補完は query の部分一致（大文字小文字・かな・全�
   await expectApiError(api.getTags({ limit: 51 }, signal), 400);
 });
 
+test("全文検索はいずれかの語を含む質問を返し、省略時は一致した語の種類数と出現回数で並べる", async () => {
+  const ids = async (query: Parameters<typeof api.getQuestions>[0]) =>
+    (await api.getQuestions(query, signal)).items.map((q) => q.id);
+  // 42 は「ヘルスチェック」の出現回数が多いが、1 は 2 語とも含むので先に並ぶ。
+  expect(await ids({ fullText: "エンドポイント ヘルスチェック" })).toEqual([1, 42]);
+  // 語の種類数が同じなら、新着順では後になる 1 も出現回数の多さで 4 より先に並ぶ。
+  expect(await ids({ fullText: "ヘルスチェック 木DP" })).toEqual([42, 1, 4]);
+  expect(await ids({ fullText: "ヘルスチェック 木DP", sort: "newest" })).toEqual([42, 4, 1]);
+});
+
 test("全文検索は質問と複数の回答を横断し、タグと併用して質問単位で集計する", async () => {
   const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: ["Go"], pageSize: 1 };
   const result = await api.getQuestions(query, signal);

@@ -39,15 +39,20 @@ export function parseQuestionSearchQuery(query: LocationQuery): QuestionSearchQu
 
   const text = searchText(query.query);
   const mode = query.mode === "vector" ? "vector" : "lexical";
-  const sort = QUESTION_SORTS.find((item) => item.value === query.sort)?.value ?? "updated";
+  const sort = QUESTION_SORTS.find((item) => item.value === query.sort)?.value ?? defaultSort(text);
   return {
     mode,
     query: text,
-    sort: sort === "relevance" && (mode !== "vector" || !text) ? "updated" : sort,
+    sort: sort === "relevance" && !text ? "updated" : sort,
     category,
     tag,
     author,
   };
+}
+
+// バックエンドと同じく、検索語があるときは関連度順を既定にする。関連度順は検索語がないと選べない。
+function defaultSort(text: string | undefined): QuestionSort {
+  return text ? "relevance" : "updated";
 }
 
 function searchText(value: LocationQuery[string]) {
@@ -61,10 +66,10 @@ export function updateQuestionSearch(
 ) {
   const { query, mode, sort } = parseQuestionSearchQuery({ ...current, ...changes });
   const { query: _query, mode: _mode, sort: _sort, ...params } = current;
-  return { query, mode, sort: sort === "updated" ? undefined : sort, ...params };
+  return { query, mode, sort: sort === defaultSort(query) ? undefined : sort, ...params };
 }
 
-// 旧URLは画面に入るときだけ変換し、従来の vectorQuery の既定順を維持する。
+// 旧URLは画面に入るときだけ変換する。
 export function migrateQuestionSearch(params: LocationQuery) {
   const { fullText, vectorQuery, ...rest } = params;
   if (fullText === undefined && vectorQuery === undefined) return;
@@ -72,12 +77,7 @@ export function migrateQuestionSearch(params: LocationQuery) {
   const lexical = searchText(fullText);
   const vector = searchText(vectorQuery);
   if (lexical) return updateQuestionSearch(rest, { query: lexical, mode: "lexical" });
-  if (vector)
-    return updateQuestionSearch(rest, {
-      query: vector,
-      mode: "vector",
-      sort: QUESTION_SORTS.find((item) => item.value === rest.sort)?.value ?? "relevance",
-    });
+  if (vector) return updateQuestionSearch(rest, { query: vector, mode: "vector" });
   return rest;
 }
 

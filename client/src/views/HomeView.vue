@@ -106,8 +106,9 @@ function removeFilter(key: "tab" | "query" | "category" | "tag" | "author") {
 function clearAllFilters() {
   void router.replace({
     name: "home",
+    // 検索語を消すと関連度順は選べず、最終更新順が既定に戻る。
     query: {
-      sort: route.query.sort === "relevance" ? undefined : route.query.sort,
+      sort: sortBy.value === "relevance" || sortBy.value === "updated" ? undefined : sortBy.value,
     },
   });
 }

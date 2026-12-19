@@ -124,6 +124,18 @@ function vectorScore(queryText: string, question: MockQuestionRecord): number {
   return best;
 }
 
+// 全文検索の関連度。バックエンドと同じく、一致した語の種類数、次にタイトル・本文・回答ごとの重ならない出現回数の合計で比べる。
+function fullTextScore(terms: string[], texts: string[]) {
+  let matchedTerms = 0;
+  let occurrences = 0;
+  for (const term of terms) {
+    const count = texts.reduce((sum, text) => sum + text.split(term).length - 1, 0);
+    if (count > 0) matchedTerms++;
+    occurrences += count;
+  }
+  return { matchedTerms, occurrences };
+}
+
 function parseQuery(params: URLSearchParams) {
   const author = params.get("author") ?? undefined;
   const category = params.get("category") ?? "all";
@@ -136,9 +148,9 @@ function parseQuery(params: URLSearchParams) {
   if (author !== undefined && !TRAQ_ID_PATTERN.test(author)) return;
   if (fullText !== undefined && !validPostText(fullText, MAX_SEARCH_LENGTH)) return;
   if (vectorQuery !== undefined && !validPostText(vectorQuery, MAX_SEARCH_LENGTH)) return;
-  const defaultSort = vectorQuery !== undefined ? "relevance" : "newest";
-  const rawSort = params.get("sort") ?? defaultSort;
-  if (rawSort === "relevance" && !vectorQuery) return;
+  const searching = fullText !== undefined || vectorQuery !== undefined;
+  const rawSort = params.get("sort") ?? (searching ? "relevance" : "newest");
+  if (rawSort === "relevance" && !searching) return;
   const sort = QUESTION_SORTS.find((item) => item.value === rawSort)?.value;
   if (status !== undefined && status !== "open" && status !== "closed") return;
   if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
@@ -221,7 +233,9 @@ export const questionHandlers = [
           .filter(Boolean)
           .map(normalizeForSearch)
       : undefined;
+    const uniqueTerms = terms && [...new Set(terms)];
     const vectorScores = new Map<number, number>();
+    const fullTextScores = new Map<number, ReturnType<typeof fullTextScore>>();
     const filtered = mockQuestions.filter((q) => {
       if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
@@ -235,16 +249,27 @@ export const questionHandlers = [
         vectorScores.set(q.id, score);
         return true;
       }
-      if (!terms) return true;
+      if (!uniqueTerms) return true;
       const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map(
         normalizeForSearch,
       );
-      return terms.every((term) => texts.some((text) => text.includes(term)));
+      // バックエンドと同じく、いずれかの語を含めば一致とする（OR 検索）。
+      const score = fullTextScore(uniqueTerms, texts);
+      if (score.matchedTerms === 0) return false;
+      fullTextScores.set(q.id, score);
+      return true;
     });
     filtered.sort((a, b) => {
       if (sort === "relevance") {
         const diff = (vectorScores.get(b.id) ?? 0) - (vectorScores.get(a.id) ?? 0);
         if (diff) return diff;
+        const scoreA = fullTextScores.get(a.id);
+        const scoreB = fullTextScores.get(b.id);
+        if (scoreA && scoreB) {
+          const diff =
+            scoreB.matchedTerms - scoreA.matchedTerms || scoreB.occurrences - scoreA.occurrences;
+          if (diff) return diff;
+        }
       }
       if (sort === "updated" && a.lastActivityAt !== b.lastActivityAt) {
         const diff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
