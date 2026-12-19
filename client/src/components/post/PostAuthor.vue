@@ -5,11 +5,11 @@
       {{ post.author.traqId.slice(0, 1).toUpperCase() }}
     </v-avatar>
     <strong>{{ post.author.displayName }}</strong>
-    <span class="traq-id">@{{ post.author.traqId }}</span>
-    <span aria-hidden="true">·</span>
-    <time :datetime="post.createdAt">
-      {{ postedAt }}
-    </time>
+    <span class="byline">
+      <span>@{{ post.author.traqId }}</span>
+      <span aria-hidden="true">・</span>
+      <time :datetime="post.createdAt">{{ postedAt }}</time>
+    </span>
   </div>
 </template>
 
@@ -51,8 +51,14 @@ strong {
   color: var(--text);
 }
 
-.traq-id {
-  margin-left: -2px;
+/* 一覧のカードの投稿者表示と同じ書体・詰め方にそろえる。 */
+.byline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-byline);
+  font-size: 13px;
   font-weight: 500;
 }
 </style>

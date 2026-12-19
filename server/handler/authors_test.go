@@ -32,16 +32,16 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
 
-	qAlice := postQuestion(t, e, "alice", `{"title":"q1","body":"b","category":"SysAd"}`)
-	postQuestion(t, e, "alice", `{"title":"q2","body":"b","category":"SysAd"}`)
+	qAlice := postQuestion(t, e, "alice", `{"title":"q1","body":"b","category":"programming"}`)
+	postQuestion(t, e, "alice", `{"title":"q2","body":"b","category":"programming"}`)
 	// クローズ済み質問の質問者も含む
-	postQuestion(t, e, "alice2", `{"title":"q3","body":"b","category":"SysAd"}`)
+	postQuestion(t, e, "alice2", `{"title":"q3","body":"b","category":"programming"}`)
 	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/close", qAlice.ID), "alice", "", http.StatusOK)
 	// 回答のみの部員は含めない
 	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", qAlice.ID), "answer_only_ali", `{"body":"ans"}`, http.StatusCreated)
 
 	// 表示名が同じでも ID ごとに区別され、ID の Unicode コードポイント昇順で返る
-	apiRequest(t, e, http.MethodPatch, "/api/me", "alice", `{"displayName":"Alice"}`, http.StatusOK)
+	apiRequest(t, e, http.MethodPatch, "/api/me", "alice", `{"displayName":"Alice","bio":"UniqueBioKeyword"}`, http.StatusOK)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "alice2", `{"displayName":"Alice"}`, http.StatusOK)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "answer_only_ali", `{"displayName":"Alice"}`, http.StatusOK)
 
@@ -54,10 +54,16 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 		t.Fatalf("authors query=ALI = %+v, want %+v", got.Items, want)
 	}
 
+	// bio は入力補完の照合対象外
+	bioSearch := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query=UniqueBioKeyword", bob, "", http.StatusOK))
+	if bioSearch.Items == nil || len(bioSearch.Items) != 0 {
+		t.Fatalf("authors query=UniqueBioKeyword = %+v, want empty", bioSearch.Items)
+	}
+
 	// 表示名変更後の反映と濁点区別・ワイルドカードエスケープ
-	postQuestion(t, e, "user_01", `{"title":"q4","body":"b","category":"SysAd"}`)
+	postQuestion(t, e, "user_01", `{"title":"q4","body":"b","category":"programming"}`)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "user_01", `{"displayName":"パス_100%!"}`, http.StatusOK)
-	postQuestion(t, e, "user_02", `{"title":"q5","body":"b","category":"SysAd"}`)
+	postQuestion(t, e, "user_02", `{"title":"q5","body":"b","category":"programming"}`)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "user_02", `{"displayName":"バス_100%!"}`, http.StatusOK)
 
 	dakuten := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query="+url.QueryEscape("パス_100%!"), bob, "", http.StatusOK))
@@ -77,7 +83,7 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 
 	// 既定 limit=10 と limit 指定
 	for i := 0; i < 12; i++ {
-		postQuestion(t, e, fmt.Sprintf("bulk_%02d", i), `{"title":"q","body":"b","category":"SysAd"}`)
+		postQuestion(t, e, fmt.Sprintf("bulk_%02d", i), `{"title":"q","body":"b","category":"programming"}`)
 	}
 	bulkDefault := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query=bulk_", bob, "", http.StatusOK))
 	if len(bulkDefault.Items) != 10 {

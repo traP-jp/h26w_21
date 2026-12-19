@@ -42,8 +42,8 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 			tooMany = append(tooMany, fmt.Sprintf("%q", fmt.Sprintf("tag-%02d", i)))
 		}
 		apiRequest(t, e, http.MethodPut, "/api/questions/1/tags", alice, `{"tags":[`+strings.Join(tooMany, ",")+`]}`, http.StatusBadRequest)
-		apiRequest(t, e, http.MethodPost, "/api/questions", alice, `{"title":"質問","body":"本文","category":"SysAd","tags":["`+strings.Repeat("あ", 33)+`"]}`, http.StatusBadRequest)
-		apiRequest(t, e, http.MethodPost, "/api/questions", alice, `{"title":"質問","body":"本文","category":"SysAd","tags":null}`, http.StatusBadRequest)
+		apiRequest(t, e, http.MethodPost, "/api/questions", alice, `{"title":"質問","body":"本文","category":"programming","tags":["`+strings.Repeat("あ", 33)+`"]}`, http.StatusBadRequest)
+		apiRequest(t, e, http.MethodPost, "/api/questions", alice, `{"title":"質問","body":"本文","category":"programming","tags":null}`, http.StatusBadRequest)
 	})
 
 	t.Run("create and replace tags preserving order and timestamps", func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 
 		// 32文字・途中空白・大文字小文字区別・50件上限の確認
 		tag32 := strings.Repeat("あ", 32)
-		created := postQuestion(t, e, alice, fmt.Sprintf(`{"title":"タグ付き質問","body":"本文","category":"SysAd","tags":["Vue","vue","Vue 3",%q]}`, tag32))
+		created := postQuestion(t, e, alice, fmt.Sprintf(`{"title":"タグ付き質問","body":"本文","category":"programming","tags":["Vue","vue","Vue 3",%q]}`, tag32))
 		wantTags := []string{"Vue", "vue", "Vue 3", tag32}
 		if !slices.Equal(created.Tags, wantTags) {
 			t.Fatalf("created tags = %v, want %v", created.Tags, wantTags)
@@ -64,7 +64,7 @@ func TestQuestionTagsValidationAndLifecycle(t *testing.T) {
 			fiftyTags = append(fiftyTags, fmt.Sprintf("t%02d", i))
 		}
 		fiftyJSON := `"` + strings.Join(fiftyTags, `","`) + `"`
-		maxTagged := postQuestion(t, e, alice, `{"title":"50タグ","body":"本文","category":"SysAd","tags":[`+fiftyJSON+`]}`)
+		maxTagged := postQuestion(t, e, alice, `{"title":"50タグ","body":"本文","category":"programming","tags":[`+fiftyJSON+`]}`)
 		if !slices.Equal(maxTagged.Tags, fiftyTags) {
 			t.Fatalf("50 tags = %v", maxTagged.Tags)
 		}
@@ -109,8 +109,8 @@ func TestListTagsWithMySQL(t *testing.T) {
 		t.Fatalf("initial tags = %+v", empty)
 	}
 
-	q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b","category":"SysAd","tags":["vue","Vue","Vuetify","Z","a","a\tb","パス","バス","Vue 3","100%_!tag","一時タグ"]}`)
-	postQuestion(t, e, bob, `{"title":"q2","body":"b","category":"SysAd","tags":["Vue","Go","Ｖｕｅ"]}`)
+	q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b","category":"programming","tags":["vue","Vue","Vuetify","Z","a","a\tb","パス","バス","Vue 3","100%_!tag","一時タグ"]}`)
+	postQuestion(t, e, bob, `{"title":"q2","body":"b","category":"programming","tags":["Vue","Go","Ｖｕｅ"]}`)
 
 	// 外されたタグは一覧から消える
 	apiRequest(t, e, http.MethodPut, fmt.Sprintf("/api/questions/%d/tags", q1.ID), bob, `{"tags":["vue","Vue","Vuetify","Z","a","a\tb","パス","バス","Vue 3","100%_!tag"]}`, http.StatusOK)
@@ -167,7 +167,7 @@ func TestListTagsWithMySQL(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		twelve = append(twelve, fmt.Sprintf("%q", fmt.Sprintf("bulk-%02d", i)))
 	}
-	postQuestion(t, e, alice, `{"title":"bulk","body":"b","category":"SysAd","tags":[`+strings.Join(twelve, ",")+`]}`)
+	postQuestion(t, e, alice, `{"title":"bulk","body":"b","category":"programming","tags":[`+strings.Join(twelve, ",")+`]}`)
 	bulkDefault := decodeResponse[handler.TagList](t, apiRequest(t, e, http.MethodGet, "/api/tags?query=bulk-", alice, "", http.StatusOK))
 	if len(bulkDefault.Items) != 10 {
 		t.Fatalf("default query limit = %d, want 10", len(bulkDefault.Items))

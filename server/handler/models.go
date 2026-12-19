@@ -19,6 +19,27 @@ type MemberProfile struct {
 	TraqID      string `json:"traqId"`
 }
 
+type MemberProfileDetail struct {
+	DisplayName string `json:"displayName"`
+	TraqID      string `json:"traqId"`
+	Bio         string `json:"bio"`
+}
+
+type QuestionListItem struct {
+	ID             int32         `json:"id"`
+	Title          string        `json:"title"`
+	Status         string        `json:"status"`
+	Category       string        `json:"category"`
+	Tags           []string      `json:"tags"`
+	AnswerCount    int32         `json:"answerCount"`
+	Author         MemberProfile `json:"author"`
+	CreatedAt      string        `json:"createdAt"`
+	UpdatedAt      string        `json:"updatedAt"`
+	LastActivityAt string        `json:"lastActivityAt"`
+	Interested     bool          `json:"interested"`
+	InterestCount  int32         `json:"interestCount"`
+}
+
 type Question struct {
 	ID             int32           `json:"id"`
 	Title          string          `json:"title"`
@@ -100,6 +121,20 @@ type AnswerDetail struct {
 
 type AnswerPermissions struct {
 	IsAuthor bool `json:"isAuthor"`
+}
+
+type FileMeta struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	MIME        string          `json:"mime"`
+	Size        int64           `json:"size"`
+	Uploader    MemberProfile   `json:"uploader"`
+	CreatedAt   string          `json:"createdAt"`
+	Permissions FilePermissions `json:"permissions"`
+}
+
+type FilePermissions struct {
+	CanDelete bool `json:"canDelete"`
 }
 
 const (

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -30,7 +31,7 @@ const (
 
 func validQuestionCategory(category string) bool {
 	switch category {
-	case "algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others":
+	case "creation", "programming", "study", "life", "relationship", "other":
 		return true
 	default:
 		return false
@@ -46,6 +47,29 @@ func querySingleParam(params url.Values, name string) (string, bool, error) {
 		return "", false, badRequest(name + " must be specified once and not be empty")
 	}
 	return values[0], true, nil
+}
+
+func queryTagFilters(params url.Values) ([]string, error) {
+	values, ok := params["tag"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) > maxQuestionTags {
+		return nil, badRequest("tag must be specified at most " + strconv.Itoa(maxQuestionTags) + " times")
+	}
+	tags := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, tag := range values {
+		if err := validateTag(tag); err != nil {
+			return nil, err
+		}
+		if _, dup := seen[tag]; dup {
+			continue
+		}
+		seen[tag] = struct{}{}
+		tags = append(tags, tag)
+	}
+	return tags, nil
 }
 
 // ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
@@ -159,14 +183,17 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 	}
 
-	if tag, ok, err := querySingleParam(params, "tag"); err != nil {
+	tags, err := queryTagFilters(params)
+	if err != nil {
 		return err
-	} else if ok {
-		if err := validateTag(tag); err != nil {
-			return err
+	}
+	if len(tags) > 0 {
+		placeholders := strings.Repeat("?, ", len(tags)-1) + "?"
+		conditions = append(conditions, `q.id IN (SELECT t.question_id FROM qa_question_tags t WHERE t.tag IN (`+placeholders+`) GROUP BY t.question_id HAVING COUNT(*) = ?)`)
+		for _, tag := range tags {
+			filterArgs = append(filterArgs, tag)
 		}
-		conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_question_tags t WHERE t.question_id = q.id AND t.tag = ?)`)
-		filterArgs = append(filterArgs, tag)
+		filterArgs = append(filterArgs, len(tags))
 	}
 
 	if status, ok, err := querySingleParam(params, "status"); err != nil {

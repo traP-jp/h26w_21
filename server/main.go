@@ -44,12 +44,13 @@ func main() {
 
 	vectorIndex := buildVectorIndex(workerCtx, db)
 	stampStore := buildStampStore()
+	fileStorage := buildFileStorage()
 	e := echo.New()
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 
-	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore)
+	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore).WithFileStorage(fileStorage)
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
@@ -145,6 +146,58 @@ func buildStampStore() *handler.StampStore {
 		return nil
 	}
 }
+
+func buildFileStorage() handler.FileStorage {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("FILE_STORAGE_PROVIDER")))
+	switch provider {
+	case "", "r2":
+		endpoint := strings.TrimSpace(os.Getenv("R2_ENDPOINT"))
+		if endpoint == "" {
+			if accountID := strings.TrimSpace(os.Getenv("R2_ACCOUNT_ID")); accountID != "" {
+				endpoint = "https://" + accountID + ".r2.cloudflarestorage.com"
+			}
+		}
+		bucket := strings.TrimSpace(os.Getenv("R2_BUCKET"))
+		accessKeyID := strings.TrimSpace(os.Getenv("R2_ACCESS_KEY_ID"))
+		secretAccessKey := strings.TrimSpace(os.Getenv("R2_SECRET_ACCESS_KEY"))
+		if endpoint == "" || bucket == "" || accessKeyID == "" || secretAccessKey == "" {
+			log.Fatalf("R2_ENDPOINT (or R2_ACCOUNT_ID), R2_BUCKET, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY are required when FILE_STORAGE_PROVIDER is r2 (or unset); set FILE_STORAGE_PROVIDER=local or disabled for local development without R2 credentials")
+		}
+		parsed, err := url.Parse(endpoint)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Fatalf("invalid R2_ENDPOINT %q: must be an http or https URL without query or fragment", endpoint)
+		}
+		storage, err := handler.NewR2FileStorage(handler.R2FileStorageConfig{
+			Endpoint:        endpoint,
+			Bucket:          bucket,
+			AccessKeyID:     accessKeyID,
+			SecretAccessKey: secretAccessKey,
+		})
+		if err != nil {
+			log.Fatalf("failed to initialize R2 file storage: %v", err)
+		}
+		log.Printf("file storage enabled with Cloudflare R2 (%s, bucket=%s)", parsed.Redacted(), bucket)
+		return storage
+	case "local":
+		dir := strings.TrimSpace(os.Getenv("FILE_STORAGE_LOCAL_DIR"))
+		if dir == "" {
+			dir = "uploads"
+		}
+		storage, err := handler.NewLocalFileStorage(dir)
+		if err != nil {
+			log.Fatalf("failed to initialize local file storage: %v", err)
+		}
+		log.Printf("file storage enabled with local directory (%s)", dir)
+		return storage
+	case "disabled":
+		log.Printf("file storage disabled (FILE_STORAGE_PROVIDER=disabled)")
+		return nil
+	default:
+		log.Fatalf("invalid FILE_STORAGE_PROVIDER %q: must be r2, local, or disabled", provider)
+		return nil
+	}
+}
+
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

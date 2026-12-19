@@ -11,6 +11,7 @@ type Handler struct {
 	db          *sqlx.DB
 	vectorIndex *VectorIndex
 	stampStore  *StampStore
+	fileStorage FileStorage
 }
 
 func New(db *sqlx.DB) *Handler {
@@ -23,6 +24,11 @@ func NewWithVectorIndex(db *sqlx.DB, vectorIndex *VectorIndex) *Handler {
 
 func (h *Handler) WithStampStore(store *StampStore) *Handler {
 	h.stampStore = store
+	return h
+}
+
+func (h *Handler) WithFileStorage(storage FileStorage) *Handler {
+	h.fileStorage = storage
 	return h
 }
 

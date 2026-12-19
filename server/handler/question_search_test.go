@@ -16,10 +16,19 @@ import (
 func TestQuestionSearchValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
+	var fiftyOneDistinctTags, fiftyOneDuplicateTags []string
+	for i := 0; i < 51; i++ {
+		fiftyOneDistinctTags = append(fiftyOneDistinctTags, fmt.Sprintf("tag=t%02d", i))
+		fiftyOneDuplicateTags = append(fiftyOneDuplicateTags, "tag=Vue")
+	}
 	for _, query := range []string{
 		"fullText=", "fullText=%20%E3%80%80", "fullText=" + strings.Repeat("a", 501), "fullText=a&fullText=b",
 		"author=", "author=@alice", "author=alice&author=bob", "author=" + strings.Repeat("a", 33),
-		"tag=", "tag=%20Vue", "tag=%23Vue", "tag=Vue&tag=Go",
+		"tag", "tag=", "tag=%20Vue", "tag=%23Vue", "tag=&tag=Vue", "tag=Vue&tag=",
+		"tag=Vue&tag=%20Go", "tag=Vue&tag=Go%20", "tag=Vue&tag=%23Go", "tag=Vue&tag=Go%0A",
+		"tag=Vue&tag=" + strings.Repeat("a", 33),
+		strings.Join(fiftyOneDistinctTags, "&"),
+		strings.Join(fiftyOneDuplicateTags, "&"),
 		"status=", "status=reopened", "status=open&status=closed",
 		"unanswered=", "unanswered=1", "unanswered=0", "unanswered=TRUE", "unanswered=False", "unanswered=true&unanswered=false",
 	} {
@@ -32,20 +41,20 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		// q1: タイトルと質問本文に跨る検索対象、SysAd、タグ Vue・TypeScript、open、回答2件（複数回答一致でも1件集計）
-		q1 := postQuestion(t, e, "alice", `{"title":"Vue の型定義","body":"コンポーネントの設計方法とパス確認","category":"SysAd","tags":["Vue","TypeScript"]}`)
+		// q1: タイトルと質問本文に跨る検索対象、programming、タグ Vue・TypeScript、open、回答2件（複数回答一致でも1件集計）
+		q1 := postQuestion(t, e, "alice", `{"title":"Vue の型定義","body":"コンポーネントの設計方法とパス確認","category":"programming","tags":["Vue","TypeScript"]}`)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q1.ID), "bob", `{"body":"TypeScript の interface を使います"}`, http.StatusCreated)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q1.ID), "carol", `{"body":"TypeScript 補足"}`, http.StatusCreated)
 
 		// q2: 質問本文と回答本文に語が分かれている、大文字小文字別のタグ vue、closed、回答1件
-		q2 := postQuestion(t, e, "Alice", `{"title":"開発環境の構築","body":"vue の導入とバスの話 100%_!","category":"SysAd","tags":["vue"]}`)
+		q2 := postQuestion(t, e, "Alice", `{"title":"開発環境の構築","body":"vue の導入とバスの話 100%_!","category":"programming","tags":["vue"]}`)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q2.ID), "alice", `{"body":"別の回答: TypeScript を入れましょう"}`, http.StatusCreated)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/close", q2.ID), "Alice", "", http.StatusOK)
 
 		// q3: open、未回答
-		q3 := postQuestion(t, e, "alice", `{"title":"未回答の質問","body":"誰か教えてください","category":"traP","tags":["Go"]}`)
+		q3 := postQuestion(t, e, "alice", `{"title":"未回答の質問","body":"誰か教えてください","category":"relationship","tags":["Go"]}`)
 		// q4: closed、未回答
-		q4 := postQuestion(t, e, "bob", `{"title":"自己完結した質問","body":"自己解決しました","category":"others","tags":[]}`)
+		q4 := postQuestion(t, e, "bob", `{"title":"自己完結した質問","body":"自己解決しました","category":"other","tags":[]}`)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/close", q4.ID), "bob", "", http.StatusOK)
 
 		// 表示名を変更しても fullText は表示名や traQ ID やカテゴリ名やタグ名にマッチしない
@@ -57,8 +66,8 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			t.Fatalf("fullText 'vue　TypeScript' = %+v", got)
 		}
 
-		// カテゴリ名・タグ名・投稿者情報は fullText 対象外（q3 は category=traP, tag=Go, author=alice; q4 は bob 表示名 VueMaster）
-		for _, word := range []string{"traP", "VueMaster", "alice"} {
+		// カテゴリ名・タグ名・投稿者情報は fullText 対象外（q3 は category=relationship, tag=Go, author=alice; q4 は bob 表示名 VueMaster）
+		for _, word := range []string{"relationship", "VueMaster", "alice"} {
 			res := listQuestionIDs(t, e, "/api/questions?fullText="+url.QueryEscape(word))
 			if len(res.ids) != 0 || res.total != 0 || res.unansweredCount != 1 {
 				t.Fatalf("fullText=%q unexpectedly matched %+v", word, res)
@@ -132,8 +141,8 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			t.Fatalf("unanswered=false = %+v", answeredOnly)
 		}
 
-		// 複合条件 + 一覧項目内の body・tags（順序保持）・stamps・answerCount の検証
-		combinedPage := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?fullText=vue&author=alice&category=SysAd&tag=TypeScript&status=open&unanswered=false&sort=updated", alice, "", http.StatusOK))
+		// 複合条件 + 一覧項目内の tags（順序保持）および answerCount の検証
+		combinedPage := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?fullText=vue&author=alice&category=programming&tag=TypeScript&status=open&unanswered=false&sort=updated", alice, "", http.StatusOK))
 		if len(combinedPage.Items) != 1 || combinedPage.Total != 1 || combinedPage.UnansweredCount != 1 ||
 			combinedPage.Items[0].ID != q1.ID ||
 			combinedPage.Items[0].Body != q1.Body ||
@@ -144,13 +153,76 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		}
 	})
 
+	t.Run("multiple tag AND search", func(t *testing.T) {
+		db, _ := startTestDatabase(t)
+		e := testRouter(db)
+
+		q1 := postQuestion(t, e, alice, `{"title":"Vue + TS + Go","body":"body1","category":"SysAd","tags":["Vue","TypeScript","Go"]}`)
+		q2 := postQuestion(t, e, bob, `{"title":"Vue + TS","body":"body2","category":"SysAd","tags":["Vue","TypeScript"]}`)
+		q3 := postQuestion(t, e, alice, `{"title":"Vue + lowercase go","body":"body3","category":"SysAd","tags":["Vue","go"]}`)
+		q4 := postQuestion(t, e, bob, `{"title":"Go only","body":"body4","category":"traP","tags":["Go"]}`)
+
+		var fiftyTags, fiftyTagParams, fiftyDuplicateParams []string
+		for i := 0; i < 50; i++ {
+			name := fmt.Sprintf("t%02d", i)
+			fiftyTags = append(fiftyTags, fmt.Sprintf("%q", name))
+			fiftyTagParams = append(fiftyTagParams, "tag="+name)
+			fiftyDuplicateParams = append(fiftyDuplicateParams, "tag=Go")
+		}
+		q5 := postQuestion(t, e, alice, `{"title":"50 tags","body":"body5","category":"SysAd","tags":[`+strings.Join(fiftyTags, ",")+`]}`)
+
+		// 複数タグ AND 検索（順序に依存しない）
+		vueAndTS := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript")
+		if !slices.Equal(vueAndTS.ids, []int32{q2.ID, q1.ID}) || vueAndTS.total != 2 {
+			t.Fatalf("tag=Vue&tag=TypeScript = %+v", vueAndTS)
+		}
+		allThree := listQuestionIDs(t, e, "/api/questions?tag=Go&tag=Vue&tag=TypeScript")
+		if !slices.Equal(allThree.ids, []int32{q1.ID}) || allThree.total != 1 {
+			t.Fatalf("tag=Go&tag=Vue&tag=TypeScript = %+v", allThree)
+		}
+
+		// 大文字・小文字を区別した AND 検索
+		caseSensitive := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=go")
+		if !slices.Equal(caseSensitive.ids, []int32{q3.ID}) || caseSensitive.total != 1 {
+			t.Fatalf("tag=Vue&tag=go = %+v", caseSensitive)
+		}
+
+		// 同一タグの重複指定は重複を除去して正常に検索する
+		duplicated := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=Vue&tag=TypeScript")
+		if !slices.Equal(duplicated.ids, []int32{q2.ID, q1.ID}) || duplicated.total != 2 {
+			t.Fatalf("duplicated tags = %+v", duplicated)
+		}
+
+		// 該当なし
+		missing := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=Rust")
+		if len(missing.ids) != 0 || missing.total != 0 {
+			t.Fatalf("tag=Vue&tag=Rust = %+v", missing)
+		}
+
+		// 上限境界: 50 個のユニークなタグ / 50 個の重複タグ
+		maxDistinct := listQuestionIDs(t, e, "/api/questions?"+strings.Join(fiftyTagParams, "&"))
+		if !slices.Equal(maxDistinct.ids, []int32{q5.ID}) || maxDistinct.total != 1 {
+			t.Fatalf("50 distinct tags = %+v", maxDistinct)
+		}
+		maxDup := listQuestionIDs(t, e, "/api/questions?"+strings.Join(fiftyDuplicateParams, "&"))
+		if !slices.Equal(maxDup.ids, []int32{q4.ID, q1.ID}) || maxDup.total != 2 {
+			t.Fatalf("50 duplicate tags = %+v", maxDup)
+		}
+
+		// 他フィルタ（author・category・fullText）との併用
+		combined := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript&author="+alice+"&category=SysAd&fullText=body1")
+		if !slices.Equal(combined.ids, []int32{q1.ID}) || combined.total != 1 {
+			t.Fatalf("combined multiple tags = %+v", combined)
+		}
+	})
+
 	t.Run("sort=updated and sort=answers with tie breakers", func(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b1","category":"SysAd"}`)
-		q2 := postQuestion(t, e, bob, `{"title":"q2","body":"b2","category":"SysAd"}`)
-		q3 := postQuestion(t, e, carol, `{"title":"q3","body":"b3","category":"SysAd"}`)
+		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"b1","category":"programming"}`)
+		q2 := postQuestion(t, e, bob, `{"title":"q2","body":"b2","category":"programming"}`)
+		q3 := postQuestion(t, e, carol, `{"title":"q3","body":"b3","category":"programming"}`)
 
 		// q1 に回答 2 件、q2 に回答 1 件、q3 は 0 件
 		a1 := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q1.ID), bob, `{"body":"a1"}`, http.StatusCreated))
@@ -158,7 +230,7 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q2.ID), alice, `{"body":"a3"}`, http.StatusCreated)
 
 		// q3 のカテゴリ変更・タグ変更・クローズでは lastActivityAt が変わらないので updated 順は q2 -> q1 -> q3 のまま
-		apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d", q3.ID), carol, `{"category":"traP"}`, http.StatusOK)
+		apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d", q3.ID), carol, `{"category":"relationship"}`, http.StatusOK)
 		apiRequest(t, e, http.MethodPut, fmt.Sprintf("/api/questions/%d/tags", q3.ID), alice, `{"tags":["Go"]}`, http.StatusOK)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/close", q3.ID), carol, "", http.StatusOK)
 

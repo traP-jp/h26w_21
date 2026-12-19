@@ -1,41 +1,26 @@
 <template>
-  <AppHeader show-drawer-toggle @toggle-drawer="drawerOpen = !drawerOpen">
+  <AppHeader
+    :show-drawer-toggle="isDrawerMode"
+    :drawer-open="drawerOpen"
+    @toggle-drawer="drawerOpen = !drawerOpen"
+  >
     <template #search><SearchField /></template>
   </AppHeader>
 
   <v-navigation-drawer
-    v-if="smAndDown"
+    v-if="isDrawerMode"
     v-model="drawerOpen"
     temporary
     width="280"
     aria-label="サイドメニュー"
   >
-    <div class="drawer-header">
-      <div class="drawer-brand">
-        <v-avatar color="subtle" rounded="md" border size="30" aria-hidden="true">
-          <v-icon :icon="mdiChatOutline" size="16" class="on-surface" />
-        </v-avatar>
-        <span class="drawer-brand-name">traP知恵袋</span>
-      </div>
-      <v-btn
-        icon
-        variant="text"
-        size="28"
-        rounded="sm"
-        aria-label="メニューを閉じる"
-        class="drawer-close"
-        @click="drawerOpen = false"
-      >
-        <v-icon :icon="mdiClose" size="18" />
-      </v-btn>
-    </div>
     <HomeSidebar :category="category" :tag="tag" :author="author" @navigate="drawerOpen = false" />
   </v-navigation-drawer>
 
   <v-main tag="div">
-    <div class="layout" :class="{ detail }">
+    <div class="layout" :class="{ detail, compact: isDrawerMode }">
       <HomeSidebar
-        v-if="mdAndUp"
+        v-if="!isDrawerMode"
         v-sidebar-scroll
         class="desktop-sidebar"
         :category="category"
@@ -55,8 +40,7 @@ let sidebarScrollTop = 0;
 </script>
 
 <script setup lang="ts">
-import { mdiChatOutline, mdiClose } from "@mdi/js";
-import { nextTick, ref, watch, type ObjectDirective } from "vue";
+import { computed, nextTick, ref, watch, type ObjectDirective } from "vue";
 import { useRoute } from "vue-router";
 import { useDisplay } from "vuetify";
 
@@ -73,7 +57,8 @@ defineProps<{
   author?: string;
 }>();
 
-const { mdAndUp, smAndDown } = useDisplay();
+const { width } = useDisplay();
+const isDrawerMode = computed(() => width.value < 960);
 const vSidebarScroll: ObjectDirective<HTMLElement> = {
   async mounted(element) {
     // AppHeader の高さがレイアウトに反映されてから復元する。
@@ -88,47 +73,21 @@ const vSidebarScroll: ObjectDirective<HTMLElement> = {
 const drawerOpen = ref(false);
 const route = useRoute();
 
-watch(
-  () => route.fullPath,
-  () => {
-    drawerOpen.value = false;
-  },
-);
+watch([isDrawerMode, () => route.fullPath], () => {
+  drawerOpen.value = false;
+});
 </script>
 
 <style scoped>
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 12px 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drawer-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.drawer-brand-name {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.drawer-close {
-  color: var(--text-muted);
-}
-
 .layout {
   display: grid;
   align-items: start;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 24px;
-  max-width: 1440px;
+  grid-template-columns: clamp(180px, 16.33vw, 240px) minmax(0, 1fr);
+  gap: clamp(20px, 4.22vw, 62px);
+  width: calc(100% - 32px);
+  max-width: 1182px;
   margin: 0 auto;
-  padding: 24px 24px 0;
+  padding-top: 41px;
 }
 
 .main {
@@ -137,21 +96,24 @@ watch(
   gap: 16px;
   width: 100%;
   min-width: 0;
-  max-width: 880px;
-  margin: 0 auto;
+}
+
+.layout.compact {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 20px;
 }
 
 @media (min-width: 960px) {
   .desktop-sidebar {
     position: sticky;
-    top: calc(var(--v-layout-top) + 24px);
-    max-height: calc(100dvh - var(--v-layout-top) - 24px);
+    top: calc(var(--v-layout-top) + 21px);
+    max-height: calc(100dvh - var(--v-layout-top) - 21px);
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
 
   .main {
-    padding-bottom: 32px;
+    padding-bottom: 48px;
   }
 
   .detail .main {
@@ -161,12 +123,5 @@ watch(
 
 .detail .main {
   gap: 20px;
-}
-
-@media (max-width: 959.98px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-  }
 }
 </style>

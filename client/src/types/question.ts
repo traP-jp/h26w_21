@@ -15,7 +15,14 @@ export type MemberProfile = Schemas["MemberProfile"];
 export type TagsQuery = NonNullable<operations["listTags"]["parameters"]["query"]>;
 export type AuthorsQuery = NonNullable<operations["listAuthors"]["parameters"]["query"]>;
 export type QuestionsQuery = NonNullable<operations["listQuestions"]["parameters"]["query"]>;
-export type QuestionFilters = Omit<QuestionsQuery, "page" | "pageSize">;
+export type SearchMode = "lexical" | "vector";
+export type QuestionFilters = Omit<
+  QuestionsQuery,
+  "page" | "pageSize" | "fullText" | "vectorQuery"
+> & {
+  query?: string;
+  mode: SearchMode;
+};
 export type QuestionSort = NonNullable<QuestionsQuery["sort"]>;
 
 export type SavedQuestion = Schemas["Question"];

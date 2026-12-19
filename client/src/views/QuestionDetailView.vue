@@ -1,17 +1,5 @@
 <template>
-  <QuestionLayout detail>
-    <nav class="breadcrumbs" aria-label="パンくず">
-      <RouterLink to="/">ホーム</RouterLink>
-      <template v-if="question">
-        <span aria-hidden="true">/</span>
-        <RouterLink :to="questionCategoryLocation(question.category)">
-          {{ question.category }}
-        </RouterLink>
-      </template>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page">質問 #{{ route.params.id }}</span>
-    </nav>
-
+  <QuestionLayout detail :category="question?.category">
     <v-alert v-if="errorMessage" type="error" variant="tonal" class="load-error">
       <div class="error-row">
         <span>{{ errorMessage }}</span>
@@ -96,7 +84,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 
 import QuestionLayout from "@/components/layout/QuestionLayout.vue";
 import PostEditor from "@/components/post/PostEditor.vue";
@@ -104,7 +92,6 @@ import QuestionCloseDialog from "@/components/question/detail/QuestionCloseDialo
 import QuestionPost from "@/components/question/detail/QuestionPost.vue";
 import { useQuestionDetail } from "@/composables/useQuestionDetail";
 import { useScrollRestoration } from "@/composables/useScrollRestoration";
-import { questionCategoryLocation } from "@/lib/questionRoutes";
 
 const route = useRoute();
 const closeDialogOpen = ref(false);
@@ -184,30 +171,6 @@ async function copyPostMarkdown(body: string): Promise<boolean> {
   flex-wrap: wrap;
 }
 
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  line-height: 18px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.breadcrumbs a {
-  color: var(--primary);
-  text-decoration: none;
-}
-
-.breadcrumbs a:hover {
-  text-decoration: underline;
-}
-
-.breadcrumbs [aria-current] {
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
 .answers {
   display: flex;
   flex-direction: column;
@@ -221,15 +184,13 @@ h2 {
 }
 
 .answers-thread {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background-color: var(--surface);
 }
 
 .answer-form,
 .empty {
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background-color: var(--surface);
   padding: 22px 28px;
 }
