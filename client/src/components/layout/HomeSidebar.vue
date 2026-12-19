@@ -49,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { mdiBookmarkOutline, mdiHelp, mdiHome } from "@mdi/js";
+import { mdiHelp, mdiHome, mdiStar } from "@mdi/js";
 import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
@@ -113,11 +113,11 @@ const navItems = computed(() => [
     active: mineActive.value,
   },
   {
-    // ブックマーク機能は未実装のため、デザイン上の項目だけ置いておく。
-    key: "bookmark",
+    // 気になる質問の一覧は未実装のため、項目だけ置いておく。
+    key: "interested",
     to: undefined,
-    icon: mdiBookmarkOutline,
-    label: "ブックマーク",
+    icon: mdiStar,
+    label: "気になる質問",
     disabled: true,
     active: false,
   },
