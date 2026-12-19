@@ -5,9 +5,31 @@ const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
-  interestPreview?: components["schemas"]["MemberProfile"][];
   answers: components["schemas"]["Answer"][];
 };
+
+export function questionReactions(
+  question: MockQuestionRecord,
+): components["schemas"]["QuestionReactions"] {
+  const { interested, interestCount, interestedMembers, unreadCount, stamps } = question;
+  return { interested, interestCount, interestedMembers, unreadCount, stamps };
+}
+
+// 閲覧者が既読にした最後の回答 ID。API のレスポンスに混ざらないよう、質問とは別に持つ。
+const lastReadAnswerIds = new Map<number, number>();
+
+export function markAnswersRead(question: MockQuestionRecord) {
+  lastReadAnswerIds.set(question.id, Math.max(0, ...question.answers.map((answer) => answer.id)));
+}
+
+// 「気になる」を付けている質問だけ、既読より新しい他者の回答を未読として数える。
+function countUnread(question: MockQuestionRecord) {
+  if (!question.interested) return 0;
+  const lastRead = lastReadAnswerIds.get(question.id) ?? 0;
+  return question.answers.filter(
+    (answer) => answer.id > lastRead && answer.author.traqId !== viewer.traqId,
+  ).length;
+}
 
 const createdAt = "2026-12-12T09:30:00.000000Z";
 
@@ -37,12 +59,19 @@ export function mockAnswer(
 function mockQuestion(
   data: Omit<
     MockQuestionRecord,
-    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "stamps"
-  > & { stamps?: StampReaction[] },
+    | "createdAt"
+    | "updatedAt"
+    | "lastActivityAt"
+    | "answerCount"
+    | "stamps"
+    | "interestedMembers"
+    | "unreadCount"
+  > & { stamps?: StampReaction[]; interestedMembers?: components["schemas"]["MemberProfile"][] },
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     stamps: [],
+    interestedMembers: [],
     ...data,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -53,6 +82,9 @@ function mockQuestion(
     ),
     get answerCount() {
       return this.answers.length;
+    },
+    get unreadCount() {
+      return countUnread(this);
     },
   };
 }
@@ -152,7 +184,7 @@ export const mockQuestions = [
         ],
       },
     ],
-    interestPreview: [prime, aiueo],
+    interestedMembers: [prime, aiueo, viewer],
     interestCount: 12,
     interested: true,
   }),
@@ -217,8 +249,10 @@ export function addMockQuestion(data: components["schemas"]["CreateQuestionReque
       author: viewer,
       answers: [],
       status: "open",
-      interestCount: 0,
-      interested: false,
+      // 質問者には自動で「気になる」が付く。
+      interestCount: 1,
+      interested: true,
+      interestedMembers: [viewer],
     },
     new Date().toISOString(),
   );

@@ -6,6 +6,11 @@ import type { QuestionFilters, QuestionSummary } from "@/types/question";
 
 import { useRequestSignal } from "./useRequestSignal";
 
+type InterestState = Pick<
+  QuestionSummary,
+  "interested" | "interestCount" | "interestedMembers" | "unreadCount"
+>;
+
 export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   const page = ref(1);
   const questions = ref<QuestionSummary[]>([]);
@@ -16,10 +21,7 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   const reloadKey = ref(0);
   const pendingInterestQuestionIds = new Set<number>();
   // 一覧取得中に完了した「気になる」の更新を、取得結果より優先する。
-  const interestOverrides = new Map<
-    number,
-    Pick<QuestionSummary, "interested" | "interestCount">
-  >();
+  const interestOverrides = new Map<number, InterestState>();
 
   function reload() {
     reloadKey.value++;
@@ -89,11 +91,9 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
 
     pendingInterestQuestionIds.add(questionId);
     try {
-      const { interested, interestCount } = await setQuestionInterest(
-        questionId,
-        !question.interested,
-      );
-      const updated = { interested, interestCount };
+      const { interested, interestCount, interestedMembers, unreadCount } =
+        await setQuestionInterest(questionId, !question.interested);
+      const updated = { interested, interestCount, interestedMembers, unreadCount };
       if (isLoading.value) interestOverrides.set(questionId, updated);
       questions.value = questions.value.map((item) =>
         item.id === questionId ? { ...item, ...updated } : item,

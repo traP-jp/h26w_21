@@ -55,7 +55,7 @@ import StampImage from "./StampImage.vue";
 const props = defineProps<{
   reaction:
     | StampReaction
-    | Pick<QuestionSummary, "interestCount" | "interested" | "interestPreview">;
+    | Pick<QuestionSummary, "interestCount" | "interested" | "interestedMembers">;
 }>();
 const { me } = useMe();
 const stamp = computed(() => ("stampId" in props.reaction ? props.reaction : undefined));
@@ -70,8 +70,7 @@ const members = computed(() => {
     }
     return icons;
   }
-  const others =
-    reaction.interestPreview?.filter((member) => member.traqId !== me.value?.traqId) ?? [];
+  const others = reaction.interestedMembers.filter((member) => member.traqId !== me.value?.traqId);
   return (reaction.interested && me.value ? [me.value, ...others] : others).slice(0, maxIcons);
 });
 const remaining = computed(() => {

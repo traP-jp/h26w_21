@@ -6,12 +6,19 @@ import {
   DEFAULT_QUESTION_PAGE_SIZE,
   isCategory,
   isValidTag,
+  MAX_TAG_COUNT,
   MAX_TAG_LENGTH,
   normalizeForSearch,
   MAX_SEARCH_LENGTH,
   QUESTION_SORTS,
 } from "@/lib/question";
-import { type MockQuestionRecord, mockQuestions } from "@/mocks/data/questions";
+import {
+  type MockQuestionRecord,
+  markAnswersRead,
+  mockQuestions,
+  questionReactions,
+  viewer,
+} from "@/mocks/data/questions";
 import type { QuestionSummary, QuestionsQuery } from "@/types/question";
 
 import {
@@ -57,12 +64,7 @@ function parseSuggestionQuery(params: URLSearchParams, requireQuery = false) {
   };
 }
 
-function toQuestionSummary({
-  body: _body,
-  answers: _answers,
-  stamps: _stamps,
-  ...summary
-}: MockQuestionRecord): QuestionSummary {
+function toQuestionSummary({ answers: _answers, ...summary }: MockQuestionRecord): QuestionSummary {
   return summary;
 }
 
@@ -73,12 +75,13 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
   if (question.interested !== interested) {
     question.interested = interested;
     question.interestCount += interested ? 1 : -1;
+    question.interestedMembers = interested
+      ? [...question.interestedMembers, viewer]
+      : question.interestedMembers.filter((member) => member.traqId !== viewer.traqId);
+    // 新しく付けた時点までの回答は既読として扱う。
+    if (interested) markAnswersRead(question);
   }
-  return HttpResponse.json<Schemas["QuestionReactions"]>({
-    stamps: question.stamps,
-    interested,
-    interestCount: question.interestCount,
-  });
+  return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
 }
 
 function bigrams(text: string): Set<string> {
@@ -124,7 +127,7 @@ function vectorScore(queryText: string, question: MockQuestionRecord): number {
 function parseQuery(params: URLSearchParams) {
   const author = params.get("author") ?? undefined;
   const category = params.get("category") ?? "all";
-  const tag = params.get("tag");
+  const tags = params.getAll("tag");
   const fullText = params.get("fullText") ?? undefined;
   const vectorQuery = params.get("vectorQuery") ?? undefined;
   const status = params.get("status") ?? undefined;
@@ -143,7 +146,7 @@ function parseQuery(params: URLSearchParams) {
   const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
   if (!page || !pageSize || !sort) return;
   if (category !== "all" && !isCategory(category)) return;
-  if (tag !== null && !isValidTag(tag)) return;
+  if (tags.length > MAX_TAG_COUNT || !tags.every(isValidTag)) return;
 
   const query = {
     author,
@@ -152,13 +155,14 @@ function parseQuery(params: URLSearchParams) {
     vectorQuery,
     status,
     unanswered: unanswered === null ? undefined : unanswered === "true",
-    tag: tag ?? undefined,
+    tag: tags.length > 0 ? [...new Set(tags)] : undefined,
     sort,
     page,
     pageSize,
   } satisfies QuestionsQuery;
   for (const key of params.keys()) {
-    if (!Object.hasOwn(query, key) || params.getAll(key).length > 1) return;
+    if (!Object.hasOwn(query, key)) return;
+    if (key !== "tag" && params.getAll(key).length > 1) return;
   }
   return query;
 }
@@ -221,7 +225,7 @@ export const questionHandlers = [
     const filtered = mockQuestions.filter((q) => {
       if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
-      if (tag && !q.tags.includes(tag)) return false;
+      if (tag && !tag.every((t) => q.tags.includes(t))) return false;
       if (query.status && q.status !== query.status) return false;
       if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
         return false;
@@ -269,4 +273,11 @@ export const questionHandlers = [
   http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
     updateQuestionInterest(params.id, false),
   ),
+
+  http.post(`${apiBase}/api/questions/:id/read`, ({ params }) => {
+    const question = findQuestion(params.id);
+    if (question instanceof Response) return question;
+    if (question.interested) markAnswersRead(question);
+    return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
+  }),
 ];

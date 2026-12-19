@@ -170,6 +170,8 @@ export function useQuestionDetail(questionId: () => number) {
       if (questionId() === id && question.value) {
         question.value.interested = updated.interested;
         question.value.interestCount = updated.interestCount;
+        question.value.interestedMembers = updated.interestedMembers;
+        question.value.unreadCount = updated.unreadCount;
       }
     } catch (cause) {
       if (questionId() === id) {

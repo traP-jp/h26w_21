@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vite-plus/tes
 const server = setupServer();
 let api: typeof import("./api");
 const signal = new AbortController().signal;
+// モックの閲覧者（質問 42 の質問者）。
+const viewerProfile = { displayName: "Ayuto", traqId: "Ayuto1123" };
 
 async function expectApiError(promise: Promise<unknown>, status: number) {
   await expect(promise).rejects.toMatchObject({ name: "ApiError", status });
@@ -32,12 +34,23 @@ afterAll(() => {
 test("カテゴリとタグを組み合わせて完全一致で絞り込み、未回答数は全体から集計する", async () => {
   const category = "study";
   expect(await api.getTags({}, signal)).toContain("C++");
-  const page = await api.getQuestions({ category, tag: "C++" }, signal);
+  const page = await api.getQuestions({ category, tag: ["C++"] }, signal);
   expect(page.total).toBe(1);
   expect(page.items[0].category).toEqual(category);
-  expect(page.items[0]).not.toHaveProperty("body");
+  expect(page.items[0]).toHaveProperty("body");
+  expect(page.items[0]).toHaveProperty("stamps");
   expect(page.unansweredCount).toBe(1);
-  expect((await api.getQuestions({ tag: "C" }, signal)).items).toEqual([]);
+  expect((await api.getQuestions({ tag: ["C"] }, signal)).items).toEqual([]);
+});
+
+test("複数のタグはすべてを持つ質問だけに絞り込み、重複は 1 つとして扱う", async () => {
+  expect((await api.getQuestions({ tag: ["Go"] }, signal)).total).toBe(2);
+  const both = await api.getQuestions({ tag: ["NeoShowcase", "Go"] }, signal);
+  expect(both.items.map((q) => q.tags)).toEqual([["Go", "NeoShowcase"]]);
+  expect((await api.getQuestions({ tag: ["Go", "Go"] }, signal)).total).toBe(2);
+  expect((await api.getQuestions({ tag: ["Go", "C++"] }, signal)).items).toEqual([]);
+  const tooMany = Array.from({ length: 51 }, (_, i) => `t${i}`);
+  await expectApiError(api.getQuestions({ tag: tooMany }, signal), 400);
 });
 
 test("気になる順でページ分割し、付与・解除の再送で人数が変わらない", async () => {
@@ -52,8 +65,32 @@ test("気になる順でページ分割し、付与・解除の再送で人数�
       stamps: [],
       interested,
       interestCount: interested ? 1 : 0,
+      interestedMembers: interested ? [viewerProfile] : [],
+      unreadCount: 0,
     });
   }
+});
+
+test("質問者には自動で「気になる」が付き、未読は他者の新しい回答だけを数える", async () => {
+  const created = await api.createQuestion({ title: "質問", body: "本文", category: "other" });
+  expect(created).toMatchObject({
+    interested: true,
+    interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
+  });
+
+  // 質問 1 は「気になる」を付けたまま、他者の回答 2 件が未読になっている。
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(2);
+  await api.createAnswer(1, "自分の回答");
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(2);
+  expect((await api.markQuestionRead(1)).unreadCount).toBe(0);
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(0);
+
+  // 新しく付けた時点までの回答は既読。付けていない質問の既読化は何も変えない。
+  expect((await api.markQuestionRead(3)).unreadCount).toBe(0);
+  expect((await api.setQuestionInterest(3, true)).unreadCount).toBe(0);
+  await expectApiError(api.markQuestionRead(999), 404);
 });
 
 test("質問の変更は指定項目のみ。クローズ後に権限を再取得できる", async () => {
@@ -89,8 +126,8 @@ test("回答を投稿・編集すると詳細と未回答件数に反映され�
 test("API の入力エラー、権限エラー、未存在のステータスとエラーメッセージを伝える", async () => {
   await expectApiError(api.updateQuestion(42, {}), 400);
   await expectApiError(api.updateQuestion(42, { title: "" }), 400);
-  await expectApiError(api.getQuestions({ tag: "a".repeat(33) }, signal), 400);
-  await expectApiError(api.getQuestions({ tag: "foo\u0085bar" }, signal), 400);
+  await expectApiError(api.getQuestions({ tag: ["a".repeat(33)] }, signal), 400);
+  await expectApiError(api.getQuestions({ tag: ["foo\u0085bar"] }, signal), 400);
   await expectApiError(api.closeQuestion(2), 403);
   await expectApiError(api.getQuestionDetail(999, signal), 404);
 });
@@ -145,14 +182,14 @@ test("タグ補完は query の部分一致（大文字小文字・かな・全�
 });
 
 test("全文検索は質問と複数の回答を横断し、タグと併用して質問単位で集計する", async () => {
-  const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: "Go", pageSize: 1 };
+  const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: ["Go"], pageSize: 1 };
   const result = await api.getQuestions(query, signal);
   expect(result.total).toBe(1);
   expect(result.items[0].id).toBe(42);
   expect(
     (await api.getQuestions({ fullText: "しぇーだー" }, signal)).items.map((q) => q.id),
   ).toEqual([2]);
-  expect((await api.getQuestions({ ...query, tag: "C++" }, signal)).total).toBe(0);
+  expect((await api.getQuestions({ ...query, tag: ["C++"] }, signal)).total).toBe(0);
   expect((await api.getQuestions({ ...query, page: 2 }, signal)).items).toEqual([]);
 });
 
@@ -315,7 +352,7 @@ test("質問スタンプを連続付与しても部員の順序を保ち、取�
   expect(removed.stamps[0]).toEqual(before);
 });
 
-test("質問スタンプを詳細のみに反映し、連続付与と一括取り消しを処理する", async () => {
+test("質問スタンプを詳細と一覧に反映し、連続付与と一括取り消しを処理する", async () => {
   const stamps = await api.getStamps();
   const id = stamps.find((s) => s.name === "heart")!.id;
   const before = await api.getQuestionDetail(42, signal);
@@ -331,7 +368,7 @@ test("質問スタンプを詳細のみに反映し、連続付与と一括取�
   expect(after.answers).toEqual(before.answers);
   expect(after.lastActivityAt).toEqual(before.lastActivityAt);
   const page = await api.getQuestions({}, signal);
-  expect(page.items.find((q) => q.id === 42)).not.toHaveProperty("stamps");
+  expect(page.items.find((q) => q.id === 42)?.stamps).toEqual(after.stamps);
   expect(after.stamps).toMatchObject([
     { stampId: id, count: 2, members: [{ count: 2 }], stamped: true },
   ]);
@@ -339,11 +376,15 @@ test("質問スタンプを詳細のみに反映し、連続付与と一括取�
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,
     interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
     stamps: [],
   });
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,
     interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
     stamps: [],
   });
   await expectApiError(api.setQuestionStamp(42, "invalid", true), 400);

@@ -1,6 +1,5 @@
 <template>
   <article
-    ref="card"
     class="card"
     :class="{ 'is-closed': question.status === 'closed' }"
     @click="navigateToDetail"
@@ -25,7 +24,7 @@
       </RouterLink>
     </h2>
 
-    <p class="body-preview">{{ question.bodyPreview ?? preview }}</p>
+    <p class="body-preview">{{ preview }}</p>
     <div v-if="question.tags.length" class="card-tags">
       <QuestionTags :tags="question.tags" :max-tags="3" />
     </div>
@@ -70,7 +69,7 @@ import { RouterLink, useRouter } from "vue-router";
 import QuestionInterestButton from "@/components/question/QuestionInterestButton.vue";
 import StampChip from "@/components/reaction/StampChip.vue";
 import QuestionTags from "@/components/tag/QuestionTags.vue";
-import { getQuestionDetail, setQuestionStamp } from "@/lib/api";
+import { setQuestionStamp } from "@/lib/api";
 import { formatRelativeOrDate } from "@/lib/post";
 import { bodyPreview, categoryInfo } from "@/lib/question";
 import { rememberStamp } from "@/lib/stamps";
@@ -84,9 +83,10 @@ const emit = defineEmits<{
   "toggle-interest": [questionId: number];
 }>();
 
-const card = ref<HTMLElement>();
-const preview = ref("");
-const stamps = ref<StampReaction[]>([]);
+const preview = computed(() => bodyPreview(props.question.body));
+// スタンプを押したあとは、一覧を取り直すまで API が返した最新の状態を表示する。
+const updatedStamps = ref<StampReaction[]>();
+const stamps = computed(() => updatedStamps.value ?? props.question.stamps);
 const updatingStamp = ref(false);
 const stampError = ref(false);
 
@@ -99,7 +99,7 @@ async function toggleStamp(stampId: string) {
   stampError.value = false;
   try {
     const updated = await setQuestionStamp(id, stampId, add);
-    if (props.question.id === id) stamps.value = updated.stamps;
+    if (props.question.id === id) updatedStamps.value = updated.stamps;
     if (add) rememberStamp(stampId);
   } catch {
     if (props.question.id === id) stampError.value = true;
@@ -108,35 +108,10 @@ async function toggleStamp(stampId: string) {
   }
 }
 
-// 一覧 API に本文がない場合だけ、画面に入ったカードの詳細を取得する。
-watch(
-  [card, () => props.question.id, () => props.question.updatedAt, () => props.question.bodyPreview],
-  ([element, id, , provided], _, cleanup) => {
-    preview.value = "";
-    stamps.value = [];
-    stampError.value = false;
-    if (!element || provided !== undefined) return;
-    const controller = new AbortController();
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting || controller.signal.aborted) return;
-      observer.disconnect();
-      void getQuestionDetail(id, controller.signal)
-        .then((detail) => {
-          if (controller.signal.aborted) return;
-          preview.value = bodyPreview(detail.body);
-          stamps.value = detail.stamps ?? [];
-        })
-        .catch(() => {
-          /* 詳細を取得できない場合も一覧の操作は維持する。 */
-        });
-    });
-    observer.observe(element);
-    cleanup(() => {
-      observer.disconnect();
-      controller.abort();
-    });
-  },
-);
+watch([() => props.question.id, () => props.question.updatedAt], () => {
+  updatedStamps.value = undefined;
+  stampError.value = false;
+});
 const category = computed(() => categoryInfo(props.question.category));
 const router = useRouter();
 const detailLocation = computed(() => ({
