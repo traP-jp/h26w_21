@@ -218,19 +218,21 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			t.Fatalf("close question stamps = %+v", reclosed.Stamps)
 		}
 
-		// GET /api/questions（一覧）には stamps フィールドが含まれない
-		listRec := apiRequest(t, e, http.MethodGet, "/api/questions", alice, "", http.StatusOK)
-		var rawPage struct {
-			Items []map[string]any `json:"items"`
-		}
-		if err := json.Unmarshal(listRec.Body.Bytes(), &rawPage); err != nil {
-			t.Fatal(err)
-		}
-		if len(rawPage.Items) != 1 {
-			t.Fatalf("list items = %+v", rawPage.Items)
-		}
-		if _, hasStamps := rawPage.Items[0]["stamps"]; hasStamps {
-			t.Fatalf("QuestionListItem must not contain stamps: %+v", rawPage.Items[0])
+		// GET /api/questions（一覧・全文検索）にも body と閲覧者ごとの stamps が含まれる
+		for _, listPath := range []string{"/api/questions", "/api/questions?fullText=%E8%B3%AA%E5%95%8F"} {
+			listAlice := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, listPath, alice, "", http.StatusOK))
+			if len(listAlice.Items) != 1 || listAlice.Items[0].Body != q.Body ||
+				len(listAlice.Items[0].Stamps) != 2 ||
+				listAlice.Items[0].Stamps[0].StampID != stampALower || listAlice.Items[0].Stamps[0].Count != 1 || listAlice.Items[0].Stamps[0].Stamped ||
+				!slices.Equal(listAlice.Items[0].Stamps[0].Members, rDel1.Stamps[0].Members) ||
+				listAlice.Items[0].Stamps[1].StampID != stampBLower || listAlice.Items[0].Stamps[1].Count != 1 || !listAlice.Items[0].Stamps[1].Stamped {
+				t.Fatalf("alice %s = %+v", listPath, listAlice)
+			}
+			listBob := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, listPath, bob, "", http.StatusOK))
+			if len(listBob.Items) != 1 || len(listBob.Items[0].Stamps) != 2 ||
+				!listBob.Items[0].Stamps[0].Stamped || listBob.Items[0].Stamps[1].Stamped {
+				t.Fatalf("bob %s = %+v", listPath, listBob)
+			}
 		}
 
 		// 全員が stampA を外すと配列から除かれ、付け直すと末尾になる

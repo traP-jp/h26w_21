@@ -20,7 +20,7 @@
 
 ## `Question`
 
-質問本体を表します。`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
+質問本体を表します。`GET /api/questions` の各要素や、`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -58,7 +58,7 @@
 }
 ```
 
-質問一覧（`GET /api/questions`）の各要素である `QuestionListItem` は、`Question` から `body` と `stamps` を除いた構成です。`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
+`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
 
 ## `QuestionReactions`
 

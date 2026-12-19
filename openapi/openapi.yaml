@@ -995,14 +995,16 @@ components:
       properties:
         body:
           $ref: '#/components/schemas/PostBody'
-    QuestionListItem:
+    Question:
       type: object
-      required: [id, title, status, category, tags, answerCount, author, createdAt, updatedAt, lastActivityAt, interested, interestCount]
+      required: [id, title, body, status, category, tags, answerCount, author, createdAt, updatedAt, lastActivityAt, interested, interestCount, stamps]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
         title:
           $ref: '#/components/schemas/QuestionTitle'
+        body:
+          $ref: '#/components/schemas/PostBody'
         status:
           $ref: '#/components/schemas/QuestionStatus'
         category:
@@ -1030,20 +1032,12 @@ components:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
-    Question:
-      allOf:
-        - $ref: '#/components/schemas/QuestionListItem'
-        - type: object
-          required: [body, stamps]
-          properties:
-            body:
-              $ref: '#/components/schemas/PostBody'
-            stamps:
-              type: array
-              uniqueItems: true
-              description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
-              items:
-                $ref: '#/components/schemas/StampReaction'
+        stamps:
+          type: array
+          uniqueItems: true
+          description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          items:
+            $ref: '#/components/schemas/StampReaction'
     ClosedQuestion:
       allOf:
         - $ref: '#/components/schemas/Question'
@@ -1110,7 +1104,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/QuestionListItem'
+            $ref: '#/components/schemas/Question'
         page:
           $ref: '#/components/schemas/PageNumber'
         pageSize:

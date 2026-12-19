@@ -37,7 +37,9 @@ func TestQuestionPaginationWithMySQL(t *testing.T) {
 	// open かつ未回答は first のみなので unansweredCount == 1
 	page := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?pageSize=1", bob, "", http.StatusOK))
 	if page.Page != 1 || page.PageSize != 1 || page.Total != 2 || page.UnansweredCount != 1 ||
-		len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Status != "closed" || page.Items[0].Tags == nil {
+		len(page.Items) != 1 || page.Items[0].ID != latest.ID || page.Items[0].Body != largeBody ||
+		page.Items[0].Status != "closed" || page.Items[0].Tags == nil ||
+		page.Items[0].Stamps == nil || len(page.Items[0].Stamps) != 0 {
 		t.Fatalf("newest page = %+v", page)
 	}
 	// first に回答を付けると open な未回答が 0 件になる
