@@ -312,7 +312,7 @@ describe("useQuestionDetail", () => {
       expect(detail.question.value?.answers[2].author.displayName).toBe("Ayuto");
       expect(detail.question.value?.answers[0].author.displayName).toBe("prime");
 
-      await meStore.updateDisplayName("あゆと");
+      await meStore.updateProfile({ displayName: "あゆと" });
       await nextTick();
 
       expect(detailFetchCount).toBe(1);

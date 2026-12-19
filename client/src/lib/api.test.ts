@@ -286,14 +286,15 @@ test("質問者補完は質問投稿者のみから traqId・displayName に部�
 });
 
 test("自分のプロフィールを取得し、表示名を更新すると過去の投稿にも反映される", async () => {
-  expect(await api.getMe(signal)).toEqual({ traqId: "Ayuto1123", displayName: "Ayuto" });
-  const updated = await api.updateMe("あゆと");
-  expect(updated).toEqual({ traqId: "Ayuto1123", displayName: "あゆと" });
-  expect(await api.getMe(signal)).toEqual({ traqId: "Ayuto1123", displayName: "あゆと" });
+  expect(await api.getMe(signal)).toEqual({ ...viewerProfile, bio: "" });
+  const updated = await api.updateMe({ displayName: "あゆと" });
+  expect(updated).toEqual({ traqId: "Ayuto1123", displayName: "あゆと", bio: "" });
+  expect(await api.getMe(signal)).toEqual(updated);
   const detail = await api.getQuestionDetail(42, signal);
-  expect(detail.author.displayName).toBe("あゆと");
-  await expectApiError(api.updateMe("   "), 400);
-  await expectApiError(api.updateMe("a".repeat(33)), 400);
+  expect(detail.author).toEqual({ traqId: "Ayuto1123", displayName: "あゆと" });
+  await expectApiError(api.updateMe({ displayName: "   " }), 400);
+  await expectApiError(api.updateMe({ displayName: "a".repeat(33) }), 400);
+  await expectApiError(api.updateMe({}), 400);
 
   const oversized = `${" ".repeat(1 << 20)}{"displayName":"Ayuto"}`;
   const oversizedRes = await fetch(`${api.apiBase}/api/me`, {
@@ -302,6 +303,16 @@ test("自分のプロフィールを取得し、表示名を更新すると過�
     body: oversized,
   });
   expect(oversizedRes.status).toBe(413);
+});
+
+test("自己紹介は指定したときだけ更新し、空白だけの文字列や空文字列もそのまま保存する", async () => {
+  const bio = "## SysAd 班\n\nGo と Vue なら教えられます。";
+  expect(await api.updateMe({ bio })).toEqual({ ...viewerProfile, bio });
+  expect(await api.updateMe({ displayName: "あゆと" })).toMatchObject({ bio });
+  expect((await api.updateMe({ bio: " \n " })).bio).toBe(" \n ");
+  expect((await api.updateMe({ bio: "" })).bio).toBe("");
+  expect((await api.updateMe({ bio: "あ".repeat(1000) })).bio).toHaveLength(1000);
+  await expectApiError(api.updateMe({ bio: "あ".repeat(1001) }), 400);
 });
 
 test("質問者本人のみ回答にハートを付与・取消でき、同じスタンプを複数回付与できる", async () => {
@@ -371,7 +382,7 @@ test("一覧取得の失敗後は再試行でき、同時取得とキャッシ�
 test("質問スタンプを連続付与しても部員の順序を保ち、取り消しで他の人の分を保持する", async () => {
   const before = (await api.getQuestionDetail(1, signal)).stamps![0];
   const id = before.stampId;
-  const viewer = await api.getMe();
+  const viewer = viewerProfile;
   await api.setQuestionStamp(1, id, true);
   const added = await api.setQuestionStamp(1, id, true);
   expect(added.stamps[0]).toMatchObject({

@@ -1,9 +1,9 @@
 import { ref } from "vue";
 
 import { getMe, updateMe } from "@/lib/api";
-import type { MemberProfile } from "@/types/question";
+import type { MemberProfileDetail } from "@/types/question";
 
-const me = ref<MemberProfile | null>(null);
+const me = ref<MemberProfileDetail | null>(null);
 let pendingLoad: Promise<void> | undefined;
 
 export function useMe() {
@@ -23,8 +23,8 @@ export function useMe() {
     return pendingLoad;
   }
 
-  async function updateDisplayName(displayName: string) {
-    const updated = await updateMe(displayName);
+  async function updateProfile(changes: Parameters<typeof updateMe>[0]) {
+    const updated = await updateMe(changes);
     me.value = updated;
     return updated;
   }
@@ -32,6 +32,6 @@ export function useMe() {
   return {
     me,
     loadMe,
-    updateDisplayName,
+    updateProfile,
   };
 }

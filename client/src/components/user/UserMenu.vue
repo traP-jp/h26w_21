@@ -42,14 +42,14 @@
         >
           <v-list-item-title class="menu-label">自分の質問</v-list-item-title>
         </v-list-item>
-        <v-list-item :disabled="!me" :prepend-icon="mdiPencilOutline" @click="renameOpen = true">
-          <v-list-item-title class="menu-label">表示名を変更</v-list-item-title>
+        <v-list-item :disabled="!me" :prepend-icon="mdiPencilOutline" @click="profileOpen = true">
+          <v-list-item-title class="menu-label">表示情報を変更</v-list-item-title>
         </v-list-item>
       </v-list>
     </v-card>
   </v-menu>
 
-  <DisplayNameDialog v-model="renameOpen" />
+  <ProfileDialog v-model="profileOpen" />
 </template>
 
 <script setup lang="ts">
@@ -59,10 +59,10 @@ import { computed, onMounted, ref } from "vue";
 import { useMe } from "@/composables/useMe";
 import { questionAuthorLocation } from "@/lib/questionRoutes";
 
-import DisplayNameDialog from "./DisplayNameDialog.vue";
+import ProfileDialog from "./ProfileDialog.vue";
 
 const { me, loadMe } = useMe();
-const renameOpen = ref(false);
+const profileOpen = ref(false);
 
 onMounted(() => {
   void loadMe();
