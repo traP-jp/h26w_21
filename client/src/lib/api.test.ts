@@ -71,6 +71,28 @@ test("気になる順でページ分割し、付与・解除の再送で人数�
   }
 });
 
+test("質問者には自動で「気になる」が付き、未読は他者の新しい回答だけを数える", async () => {
+  const created = await api.createQuestion({ title: "質問", body: "本文", category: "other" });
+  expect(created).toMatchObject({
+    interested: true,
+    interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
+  });
+
+  // 質問 1 は「気になる」を付けたまま、他者の回答 2 件が未読になっている。
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(2);
+  await api.createAnswer(1, "自分の回答");
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(2);
+  expect((await api.markQuestionRead(1)).unreadCount).toBe(0);
+  expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(0);
+
+  // 新しく付けた時点までの回答は既読。付けていない質問の既読化は何も変えない。
+  expect((await api.markQuestionRead(3)).unreadCount).toBe(0);
+  expect((await api.setQuestionInterest(3, true)).unreadCount).toBe(0);
+  await expectApiError(api.markQuestionRead(999), 404);
+});
+
 test("質問の変更は指定項目のみ。クローズ後に権限を再取得できる", async () => {
   const original = await api.getQuestionDetail(42, signal);
   const edited = await api.updateQuestion(42, { category: "creation" });

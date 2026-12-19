@@ -14,6 +14,7 @@ import {
 } from "@/lib/question";
 import {
   type MockQuestionRecord,
+  markAnswersRead,
   mockQuestions,
   questionReactions,
   viewer,
@@ -77,6 +78,8 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
     question.interestedMembers = interested
       ? [...question.interestedMembers, viewer]
       : question.interestedMembers.filter((member) => member.traqId !== viewer.traqId);
+    // 新しく付けた時点までの回答は既読として扱う。
+    if (interested) markAnswersRead(question);
   }
   return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
 }
@@ -270,4 +273,11 @@ export const questionHandlers = [
   http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
     updateQuestionInterest(params.id, false),
   ),
+
+  http.post(`${apiBase}/api/questions/:id/read`, ({ params }) => {
+    const question = findQuestion(params.id);
+    if (question instanceof Response) return question;
+    if (question.interested) markAnswersRead(question);
+    return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
+  }),
 ];

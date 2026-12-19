@@ -89,6 +89,12 @@ export async function setQuestionInterest(questionId: number, interested: boolea
   );
 }
 
+export async function markQuestionRead(questionId: number) {
+  return unwrap(
+    await api.POST("/api/questions/{questionId}/read", { params: { path: { questionId } } }),
+  );
+}
+
 export async function getQuestionDetail(
   questionId: number,
   signal: AbortSignal,
