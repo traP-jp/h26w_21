@@ -11,12 +11,7 @@
     aria-label="サイドメニュー"
   >
     <div class="drawer-header">
-      <div class="drawer-brand">
-        <v-avatar color="subtle" rounded="md" border size="30" aria-hidden="true">
-          <v-icon :icon="mdiChatOutline" size="16" class="on-surface" />
-        </v-avatar>
-        <span class="drawer-brand-name">traP知恵袋</span>
-      </div>
+      <AppLogo />
       <v-btn
         icon
         variant="text"
@@ -55,7 +50,7 @@ let sidebarScrollTop = 0;
 </script>
 
 <script setup lang="ts">
-import { mdiChatOutline, mdiClose } from "@mdi/js";
+import { mdiClose } from "@mdi/js";
 import { computed, nextTick, ref, watch, type ObjectDirective } from "vue";
 import { useRoute } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -64,6 +59,7 @@ import SearchField from "@/components/search/SearchField.vue";
 import type { Category } from "@/types/question";
 
 import AppHeader from "./AppHeader.vue";
+import AppLogo from "./AppLogo.vue";
 import HomeSidebar from "./HomeSidebar.vue";
 
 defineProps<{
@@ -101,18 +97,6 @@ watch([isDrawerMode, () => route.fullPath], () => {
   justify-content: space-between;
   padding: 14px 12px 14px 16px;
   border-bottom: 1px solid var(--border);
-}
-
-.drawer-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.drawer-brand-name {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 20px;
 }
 
 .drawer-close {
