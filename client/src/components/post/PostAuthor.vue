@@ -1,9 +1,6 @@
 <template>
   <div class="author">
-    <!-- アイコンは仮置き -->
-    <v-avatar size="24" color="border" class="avatar" aria-hidden="true">
-      {{ post.author.traqId.slice(0, 1).toUpperCase() }}
-    </v-avatar>
+    <UserIcon :traq-id="post.author.traqId" :size="24" class="avatar" aria-hidden="true" />
     <strong>{{ post.author.displayName }}</strong>
     <span class="byline">
       <span>@{{ post.author.traqId }}</span>
@@ -16,6 +13,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import UserIcon from "@/components/user/UserIcon.vue";
 import { formatPostDate } from "@/lib/post";
 import type { AnswerDetail, QuestionDetail } from "@/types/question";
 

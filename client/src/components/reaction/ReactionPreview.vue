@@ -17,20 +17,20 @@
       <div class="reaction-info">
         <span v-if="stamp" class="stamp-name">:{{ stampName(stamp.stampId) }}:</span>
         <div v-if="members.length" class="members">
-          <v-avatar
+          <UserIcon
             v-for="(member, index) in members"
             :key="`${member.traqId}-${index}`"
-            size="24"
+            :traq-id="member.traqId"
+            :size="24"
             color="primary-soft"
             class="member"
             role="img"
             :aria-label="'@' + member.traqId"
           >
-            {{ member.traqId[0]?.toUpperCase() }}
             <v-tooltip activator="parent" location="top" :offset="6" :open-on-click="false">
               {{ member.displayName }} @{{ member.traqId }}
             </v-tooltip>
-          </v-avatar>
+          </UserIcon>
           <span
             v-if="remaining > 0"
             class="remaining"
@@ -46,6 +46,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import UserIcon from "@/components/user/UserIcon.vue";
 import { useMe } from "@/composables/useMe";
 import { loadCatalog, stampName } from "@/lib/stamps";
 import type { MemberProfile, QuestionSummary, StampReaction } from "@/types/question";

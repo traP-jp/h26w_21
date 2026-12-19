@@ -7,17 +7,27 @@
         class="avatar-button"
         aria-label="ユーザーメニューを開く"
       >
-        <v-avatar size="36" color="primary-soft" class="user-avatar">
-          {{ avatarInitial }}
-        </v-avatar>
+        <UserIcon
+          v-if="me"
+          :traq-id="me.traqId"
+          :size="36"
+          color="primary-soft"
+          class="user-avatar"
+        />
+        <v-avatar v-else size="36" color="primary-soft" class="user-avatar" />
       </button>
     </template>
 
     <v-card class="user-menu-card" border elevation="6">
       <div class="profile-header">
-        <v-avatar size="32" color="primary-soft" class="user-avatar">
-          {{ avatarInitial }}
-        </v-avatar>
+        <UserIcon
+          v-if="me"
+          :traq-id="me.traqId"
+          :size="32"
+          color="primary-soft"
+          class="user-avatar"
+        />
+        <v-avatar v-else size="32" color="primary-soft" class="user-avatar" />
         <div class="profile-names">
           <p class="display-name">{{ me?.displayName ?? "読み込み中…" }}</p>
           <p v-if="me" class="traq-id">@{{ me.traqId }}</p>
@@ -54,23 +64,19 @@
 
 <script setup lang="ts">
 import { mdiAccountCircleOutline, mdiForumOutline, mdiPencilOutline } from "@mdi/js";
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import { useMe } from "@/composables/useMe";
 import { questionAuthorLocation } from "@/lib/questionRoutes";
 
 import DisplayNameDialog from "./DisplayNameDialog.vue";
+import UserIcon from "./UserIcon.vue";
 
 const { me, loadMe } = useMe();
 const renameOpen = ref(false);
 
 onMounted(() => {
   void loadMe();
-});
-
-const avatarInitial = computed(() => {
-  const source = me.value?.traqId || me.value?.displayName || "A";
-  return source.slice(0, 1).toUpperCase();
 });
 </script>
 

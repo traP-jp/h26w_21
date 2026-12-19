@@ -37,9 +37,12 @@
     </div>
     <div class="card-footer" :class="{ 'with-stamps': stamps.length }">
       <div class="author-meta">
-        <v-avatar size="20" color="border" class="mini-avatar" aria-hidden="true">
-          {{ question.author.traqId.slice(0, 1).toUpperCase() }}
-        </v-avatar>
+        <UserIcon
+          :traq-id="question.author.traqId"
+          :size="20"
+          class="mini-avatar"
+          aria-hidden="true"
+        />
         <span class="author">@{{ question.author.traqId }}</span>
         <span class="dot" aria-hidden="true">・</span>
         <time :datetime="question.lastActivityAt" class="activity-time">
@@ -76,6 +79,7 @@ import { RouterLink, useRouter } from "vue-router";
 import QuestionInterestButton from "@/components/question/QuestionInterestButton.vue";
 import StampChip from "@/components/reaction/StampChip.vue";
 import QuestionTags from "@/components/tag/QuestionTags.vue";
+import UserIcon from "@/components/user/UserIcon.vue";
 import { setQuestionStamp } from "@/lib/api";
 import { formatRelativeOrDate } from "@/lib/post";
 import { bodyPreview, categoryInfo } from "@/lib/question";
