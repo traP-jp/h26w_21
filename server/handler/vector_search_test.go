@@ -434,6 +434,10 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		if !slices.Equal(filtered.ids, []int32{q2.ID, q1.ID}) || filtered.total != 2 {
 			t.Fatalf("filtered = %+v", filtered)
 		}
+		multiTagFiltered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&tag=Go&tag=Docker")
+		if !slices.Equal(multiTagFiltered.ids, []int32{q1.ID}) || multiTagFiltered.total != 1 {
+			t.Fatalf("multiTagFiltered = %+v", multiTagFiltered)
+		}
 		closedOnly := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&status=closed")
 		if !slices.Equal(closedOnly.ids, []int32{q2.ID}) {
 			t.Fatalf("status=closed = %+v, want [%d]", closedOnly, q2.ID)

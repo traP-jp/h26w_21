@@ -16,10 +16,19 @@ import (
 func TestQuestionSearchValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
+	var fiftyOneDistinctTags, fiftyOneDuplicateTags []string
+	for i := 0; i < 51; i++ {
+		fiftyOneDistinctTags = append(fiftyOneDistinctTags, fmt.Sprintf("tag=t%02d", i))
+		fiftyOneDuplicateTags = append(fiftyOneDuplicateTags, "tag=Vue")
+	}
 	for _, query := range []string{
 		"fullText=", "fullText=%20%E3%80%80", "fullText=" + strings.Repeat("a", 501), "fullText=a&fullText=b",
 		"author=", "author=@alice", "author=alice&author=bob", "author=" + strings.Repeat("a", 33),
-		"tag=", "tag=%20Vue", "tag=%23Vue", "tag=Vue&tag=Go",
+		"tag", "tag=", "tag=%20Vue", "tag=%23Vue", "tag=&tag=Vue", "tag=Vue&tag=",
+		"tag=Vue&tag=%20Go", "tag=Vue&tag=Go%20", "tag=Vue&tag=%23Go", "tag=Vue&tag=Go%0A",
+		"tag=Vue&tag=" + strings.Repeat("a", 33),
+		strings.Join(fiftyOneDistinctTags, "&"),
+		strings.Join(fiftyOneDuplicateTags, "&"),
 		"status=", "status=reopened", "status=open&status=closed",
 		"unanswered=", "unanswered=1", "unanswered=0", "unanswered=TRUE", "unanswered=False", "unanswered=true&unanswered=false",
 	} {
@@ -139,6 +148,69 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			!slices.Equal(combinedPage.Items[0].Tags, []string{"Vue", "TypeScript"}) ||
 			combinedPage.Items[0].AnswerCount != 2 {
 			t.Fatalf("combined = %+v", combinedPage)
+		}
+	})
+
+	t.Run("multiple tag AND search", func(t *testing.T) {
+		db, _ := startTestDatabase(t)
+		e := testRouter(db)
+
+		q1 := postQuestion(t, e, alice, `{"title":"Vue + TS + Go","body":"body1","category":"SysAd","tags":["Vue","TypeScript","Go"]}`)
+		q2 := postQuestion(t, e, bob, `{"title":"Vue + TS","body":"body2","category":"SysAd","tags":["Vue","TypeScript"]}`)
+		q3 := postQuestion(t, e, alice, `{"title":"Vue + lowercase go","body":"body3","category":"SysAd","tags":["Vue","go"]}`)
+		q4 := postQuestion(t, e, bob, `{"title":"Go only","body":"body4","category":"traP","tags":["Go"]}`)
+
+		var fiftyTags, fiftyTagParams, fiftyDuplicateParams []string
+		for i := 0; i < 50; i++ {
+			name := fmt.Sprintf("t%02d", i)
+			fiftyTags = append(fiftyTags, fmt.Sprintf("%q", name))
+			fiftyTagParams = append(fiftyTagParams, "tag="+name)
+			fiftyDuplicateParams = append(fiftyDuplicateParams, "tag=Go")
+		}
+		q5 := postQuestion(t, e, alice, `{"title":"50 tags","body":"body5","category":"SysAd","tags":[`+strings.Join(fiftyTags, ",")+`]}`)
+
+		// 複数タグ AND 検索（順序に依存しない）
+		vueAndTS := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript")
+		if !slices.Equal(vueAndTS.ids, []int32{q2.ID, q1.ID}) || vueAndTS.total != 2 {
+			t.Fatalf("tag=Vue&tag=TypeScript = %+v", vueAndTS)
+		}
+		allThree := listQuestionIDs(t, e, "/api/questions?tag=Go&tag=Vue&tag=TypeScript")
+		if !slices.Equal(allThree.ids, []int32{q1.ID}) || allThree.total != 1 {
+			t.Fatalf("tag=Go&tag=Vue&tag=TypeScript = %+v", allThree)
+		}
+
+		// 大文字・小文字を区別した AND 検索
+		caseSensitive := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=go")
+		if !slices.Equal(caseSensitive.ids, []int32{q3.ID}) || caseSensitive.total != 1 {
+			t.Fatalf("tag=Vue&tag=go = %+v", caseSensitive)
+		}
+
+		// 同一タグの重複指定は重複を除去して正常に検索する
+		duplicated := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=Vue&tag=TypeScript")
+		if !slices.Equal(duplicated.ids, []int32{q2.ID, q1.ID}) || duplicated.total != 2 {
+			t.Fatalf("duplicated tags = %+v", duplicated)
+		}
+
+		// 該当なし
+		missing := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=Rust")
+		if len(missing.ids) != 0 || missing.total != 0 {
+			t.Fatalf("tag=Vue&tag=Rust = %+v", missing)
+		}
+
+		// 上限境界: 50 個のユニークなタグ / 50 個の重複タグ
+		maxDistinct := listQuestionIDs(t, e, "/api/questions?"+strings.Join(fiftyTagParams, "&"))
+		if !slices.Equal(maxDistinct.ids, []int32{q5.ID}) || maxDistinct.total != 1 {
+			t.Fatalf("50 distinct tags = %+v", maxDistinct)
+		}
+		maxDup := listQuestionIDs(t, e, "/api/questions?"+strings.Join(fiftyDuplicateParams, "&"))
+		if !slices.Equal(maxDup.ids, []int32{q4.ID, q1.ID}) || maxDup.total != 2 {
+			t.Fatalf("50 duplicate tags = %+v", maxDup)
+		}
+
+		// 他フィルタ（author・category・fullText）との併用
+		combined := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript&author="+alice+"&category=SysAd&fullText=body1")
+		if !slices.Equal(combined.ids, []int32{q1.ID}) || combined.total != 1 {
+			t.Fatalf("combined multiple tags = %+v", combined)
 		}
 	})
 
