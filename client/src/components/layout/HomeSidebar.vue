@@ -123,8 +123,9 @@ const navItems = computed(() => [
   },
 ]);
 
+// 一覧では絞り込み中のカテゴリ、詳細では表示中の質問のカテゴリを選択中として扱う。
 function isCategoryActive(value: Category) {
-  return route.name === "home" && props.category === value;
+  return props.category === value;
 }
 </script>
 
