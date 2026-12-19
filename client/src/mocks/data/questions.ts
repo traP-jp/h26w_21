@@ -216,8 +216,9 @@ export const mockQuestions = [
         "2026-12-12T10:03:00Z",
       ),
     ],
+    interestedMembers: [viewer],
     interestCount: 24,
-    interested: false,
+    interested: true,
   }),
   mockQuestion({
     id: 4,

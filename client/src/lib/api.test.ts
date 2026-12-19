@@ -88,9 +88,30 @@ test("質問者には自動で「気になる」が付き、未読は他者の�
   expect((await api.getQuestionDetail(1, signal)).unreadCount).toBe(0);
 
   // 新しく付けた時点までの回答は既読。付けていない質問の既読化は何も変えない。
-  expect((await api.markQuestionRead(3)).unreadCount).toBe(0);
-  expect((await api.setQuestionInterest(3, true)).unreadCount).toBe(0);
+  expect((await api.markQuestionRead(4)).unreadCount).toBe(0);
+  expect((await api.setQuestionInterest(4, true)).unreadCount).toBe(0);
   await expectApiError(api.markQuestionRead(999), 404);
+});
+
+test("気になる一覧は未読のある質問を先に並べ、未読の合計はページをまたいで数える", async () => {
+  const ids = (page: { items: { id: number }[] }) => page.items.map((q) => q.id);
+  const first = await api.getMyInterests({ pageSize: 1 }, signal);
+  expect(ids(first)).toEqual([1]);
+  expect(first).toMatchObject({ page: 1, pageSize: 1, total: 2, totalUnreadCount: 2 });
+  expect(ids(await api.getMyInterests({ page: 2, pageSize: 1 }, signal))).toEqual([3]);
+  expect((await api.getMyInterests({ page: 3 }, signal)).items).toEqual([]);
+
+  // 作成した質問は自動で加わり、既読にした質問は未読のある質問より後ろに回る。
+  const created = await api.createQuestion({ title: "質問", body: "本文", category: "other" });
+  await api.markQuestionRead(1);
+  const all = await api.getMyInterests({}, signal);
+  expect(ids(all)).toEqual([created.id, 1, 3]);
+  expect(all.totalUnreadCount).toBe(0);
+  await api.createAnswer(3, "自分の回答");
+  await api.setQuestionInterest(1, false);
+  expect(ids(await api.getMyInterests({}, signal))).toEqual([3, created.id]);
+
+  await expectApiError(api.getMyInterests({ pageSize: 101 }, signal), 400);
 });
 
 test("質問の変更は指定項目のみ。クローズ後に権限を再取得できる", async () => {

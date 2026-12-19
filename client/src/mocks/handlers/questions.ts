@@ -274,6 +274,35 @@ export const questionHandlers = [
     updateQuestionInterest(params.id, false),
   ),
 
+  http.get(`${apiBase}/api/me/interests`, ({ request }) => {
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    for (const key of params.keys()) {
+      if ((key !== "page" && key !== "pageSize") || params.getAll(key).length > 1) return invalid();
+    }
+    const page = positiveInt(params.get("page") ?? "1");
+    const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
+    if (!page || !pageSize) return invalid();
+
+    // 未読がある質問を先に、それぞれの中では最終活動の新しい順に並べる。
+    const interests = mockQuestions
+      .filter((q) => q.interested)
+      .sort(
+        (a, b) =>
+          Number(b.unreadCount > 0) - Number(a.unreadCount > 0) ||
+          Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt) ||
+          Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+          b.id - a.id,
+      );
+    return HttpResponse.json<Schemas["InterestedQuestionPage"]>({
+      items: interests.slice((page - 1) * pageSize, page * pageSize).map(toQuestionSummary),
+      page,
+      pageSize,
+      total: interests.length,
+      totalUnreadCount: interests.reduce((sum, q) => sum + q.unreadCount, 0),
+    });
+  }),
+
   http.post(`${apiBase}/api/questions/:id/read`, ({ params }) => {
     const question = findQuestion(params.id);
     if (question instanceof Response) return question;
