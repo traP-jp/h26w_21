@@ -49,7 +49,7 @@ const rangeEnd = computed(() => Math.min(page.value * props.pageSize, props.tota
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 42px;
+  min-height: 40px;
 }
 
 .pagination-summary {

@@ -160,7 +160,7 @@ function copyMarkdown() {
 
 .bar-divider {
   width: 1px;
-  height: 14px;
+  height: 16px;
   margin-inline: 2px;
   background-color: var(--primary-border);
 }
@@ -169,7 +169,7 @@ function copyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  width: 24px;
   height: 24px;
   border: 0;
   border-radius: 3px;

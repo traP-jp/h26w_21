@@ -67,7 +67,7 @@ const titleCounter = computed(() => `${postTextLength(draft.value.title)} / ${MA
 .meta-row {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: start;
 }
 

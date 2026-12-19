@@ -90,7 +90,7 @@ textarea,
 .preview {
   width: 100%;
   min-height: var(--editor-height, 180px);
-  padding: 10px 14px;
+  padding: 10px 16px;
 }
 
 .preview.is-empty {

@@ -24,13 +24,13 @@
       <p v-if="error" role="alert" class="text-error error-text">{{ error }}</p>
 
       <div class="dialog-actions">
-        <v-btn variant="text" height="38" :disabled="closing" @click="open = false">
+        <v-btn variant="text" height="40" :disabled="closing" @click="open = false">
           キャンセル
         </v-btn>
         <v-btn
           color="primary"
           variant="flat"
-          height="38"
+          height="40"
           :loading="closing"
           @click="emit('confirm')"
         >
@@ -56,7 +56,7 @@ const emit = defineEmits<{ confirm: [] }>();
 <style scoped>
 .dialog-card {
   gap: 16px;
-  padding: 22px 24px;
+  padding: 24px;
   border-color: var(--border);
 }
 

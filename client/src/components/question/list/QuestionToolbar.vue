@@ -28,7 +28,7 @@
           :items="searchModes"
           :menu-icon="mdiChevronDown"
           :menu-props="{
-            width: 'min(302px, calc(100vw - 40px))',
+            width: 'min(304px, calc(100vw - 40px))',
             contentClass: 'question-select-menu search-mode-menu',
           }"
           single-line
@@ -145,7 +145,7 @@ function onTabUpdate(value: unknown) {
   gap: 10px;
   margin-left: auto;
   padding-bottom: 6px;
-  width: 306px;
+  width: 304px;
   max-width: 100%;
 }
 
@@ -165,7 +165,7 @@ function onTabUpdate(value: unknown) {
 }
 
 /*
- * タブ（約316px）とセレクト（306px）を横並びにすると 640px に収まる。
+ * タブ（約316px）とセレクト（304px）を横並びにすると 640px に収まる。
  * 640px より狭まったときにセレクトを全幅にし、その結果として 2 段目に折り返す。
  * レイアウトの変更に伴う描画崩れを避けるため、画面幅ではなくツールバーの幅で測定する。
  */

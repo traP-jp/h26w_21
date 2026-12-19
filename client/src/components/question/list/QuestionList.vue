@@ -152,7 +152,7 @@ const emit = defineEmits<{
 }
 
 .skel-badge-md {
-  width: 54px;
+  width: 56px;
   height: 20px;
 }
 
@@ -178,8 +178,8 @@ const emit = defineEmits<{
 }
 
 .skel-name {
-  width: 110px;
-  height: 14px;
+  width: 112px;
+  height: 16px;
 }
 
 .skel-pill {
