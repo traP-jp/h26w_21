@@ -238,7 +238,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
-		items, err := buildQuestionListItems(ctx, tx, rows)
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
@@ -261,29 +261,9 @@ func countUnansweredQuestions(ctx context.Context, tx *sqlx.Tx) (int32, error) {
 	return count, nil
 }
 
-func buildQuestionListItems(ctx context.Context, tx *sqlx.Tx, rows []questionRow) ([]QuestionListItem, error) {
-	if len(rows) == 0 {
-		return []QuestionListItem{}, nil
-	}
-	questionIDs := make([]int32, 0, len(rows))
-	for _, row := range rows {
-		questionIDs = append(questionIDs, row.ID)
-	}
-	tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]QuestionListItem, 0, len(rows))
-	for _, row := range rows {
-		row.Tags = tagsByQuestion[row.ID]
-		items = append(items, row.listItem())
-	}
-	return items, nil
-}
-
-func loadOrderedQuestionListItems(ctx context.Context, tx *sqlx.Tx, viewerID string, pageIDs []int32) ([]QuestionListItem, error) {
+func loadOrderedQuestions(ctx context.Context, tx *sqlx.Tx, viewerID string, pageIDs []int32) ([]Question, error) {
 	if len(pageIDs) == 0 {
-		return []QuestionListItem{}, nil
+		return []Question{}, nil
 	}
 	inQuery, inArgs, err := sqlx.In(`SELECT `+questionColumns+questionsWithProfile+` WHERE q.id IN (?)`, viewerID, pageIDs)
 	if err != nil {
@@ -305,7 +285,7 @@ func loadOrderedQuestionListItems(ctx context.Context, tx *sqlx.Tx, viewerID str
 		}
 		ordered = append(ordered, row)
 	}
-	return buildQuestionListItems(ctx, tx, ordered)
+	return buildQuestions(ctx, tx, viewerID, ordered)
 }
 
 type fullTextScoredCandidate struct {
@@ -443,7 +423,7 @@ func (h *Handler) listQuestionsByFullText(
 	sort questionSort,
 	page, pageSize int32,
 ) error {
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err := h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		unansweredCount, err := countUnansweredQuestions(ctx, tx)
 		if err != nil {
@@ -572,7 +552,7 @@ func (h *Handler) listQuestionsByFullText(
 			pageIDs = append(pageIDs, item.id)
 		}
 
-		items, err := loadOrderedQuestionListItems(ctx, tx, me.traqID, pageIDs)
+		items, err := loadOrderedQuestions(ctx, tx, me.traqID, pageIDs)
 		if err != nil {
 			return err
 		}
@@ -691,7 +671,7 @@ func (h *Handler) listQuestionsByVector(
 			for _, item := range pageSlice {
 				pageIDs = append(pageIDs, item.id)
 			}
-			items, err := loadOrderedQuestionListItems(ctx, tx, me.traqID, pageIDs)
+			items, err := loadOrderedQuestions(ctx, tx, me.traqID, pageIDs)
 			if err != nil {
 				return err
 			}
@@ -714,7 +694,7 @@ func (h *Handler) listQuestionsByVector(
 		if err := tx.SelectContext(ctx, &rows, tx.Rebind(inQuery), inArgs...); err != nil {
 			return err
 		}
-		items, err := buildQuestionListItems(ctx, tx, rows)
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
