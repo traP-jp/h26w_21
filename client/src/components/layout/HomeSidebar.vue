@@ -35,19 +35,19 @@
         class="categories pa-0"
       >
         <v-list-item
-          v-for="item in QUESTION_CATEGORIES"
-          :key="item"
-          :active="isCategoryActive(item)"
-          :aria-current="isCategoryActive(item) ? 'true' : undefined"
+          v-for="item in CATEGORIES"
+          :key="item.slug"
+          :active="isCategoryActive(item.slug)"
+          :aria-current="isCategoryActive(item.slug) ? 'true' : undefined"
           class="category-item"
-          :to="questionCategoryLocation(item, categoryBaseQuery)"
+          :to="questionCategoryLocation(item.slug, categoryBaseQuery)"
           :replace="route.name === 'home'"
           @click="emit('navigate')"
         >
           <template #prepend>
             <span class="category-dot" aria-hidden="true" />
           </template>
-          <v-list-item-title class="category-label">{{ item }}</v-list-item-title>
+          <v-list-item-title class="category-label">{{ item.label }}</v-list-item-title>
         </v-list-item>
       </v-list>
     </div>
@@ -60,7 +60,7 @@ import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
 import { useMe } from "@/composables/useMe";
-import { QUESTION_CATEGORIES } from "@/lib/question";
+import { CATEGORIES } from "@/lib/question";
 import {
   parseQuestionSearchQuery,
   questionAuthorLocation,

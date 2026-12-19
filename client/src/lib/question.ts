@@ -1,3 +1,5 @@
+import { mdiAccount, mdiFlag, mdiMapMarker, mdiPalette, mdiSchool, mdiWrench } from "@mdi/js";
+
 import type { Category, QuestionSort, QuestionSummary } from "@/types/question";
 
 import { postTextLength } from "./post";
@@ -90,31 +92,22 @@ export function questionTagsError(tags: readonly string[]) {
   return "";
 }
 
-const CATEGORIES = {
-  algorithm: "algorithm",
-  CTF: "CTF",
-  Game: "Game",
-  graphics: "graphics",
-  Kaggle: "Kaggle",
-  sound: "sound",
-  SysAd: "SysAd",
-  traP: "traP",
-  univ: "univ",
-  others: "others",
-} satisfies { [K in Category]: K };
-
-export const QUESTION_CATEGORIES: readonly Category[] = Object.values(CATEGORIES);
+export const CATEGORIES = [
+  { slug: "creation", icon: mdiPalette, label: "創作・アイデア" },
+  { slug: "programming", icon: mdiWrench, label: "プログラミング" },
+  { slug: "study", icon: mdiSchool, label: "学業・研究" },
+  { slug: "life", icon: mdiMapMarker, label: "趣味・生活" },
+  { slug: "relationship", icon: mdiAccount, label: "交流・traP" },
+  { slug: "other", icon: mdiFlag, label: "その他" },
+] satisfies readonly { slug: Category; icon: string; label: string }[];
 
 export const QUESTION_CATEGORY_OPTIONS: readonly {
   value: Category | undefined;
   label: string;
-}[] = [
-  { value: undefined, label: "すべて" },
-  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
-];
+}[] = CATEGORIES.map((item) => ({ value: item.slug, label: item.label }));
 
 export function isCategory(value: unknown): value is Category {
-  return QUESTION_CATEGORIES.some((category) => category === value);
+  return CATEGORIES.some((category) => category.slug === value);
 }
 
 export function sameTags(a: readonly string[], b: readonly string[]) {
