@@ -123,7 +123,7 @@ const filters = computed(() => ({
         : undefined,
   unanswered: tab.value === "unanswered" ? true : undefined,
   category: category.value,
-  tag: tag.value,
+  tag: tag.value ? [tag.value] : undefined,
   author: author.value,
   sort: sortBy.value,
 }));

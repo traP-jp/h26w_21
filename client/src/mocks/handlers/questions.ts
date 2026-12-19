@@ -6,6 +6,7 @@ import {
   DEFAULT_QUESTION_PAGE_SIZE,
   isCategory,
   isValidTag,
+  MAX_TAG_COUNT,
   MAX_TAG_LENGTH,
   normalizeForSearch,
   MAX_SEARCH_LENGTH,
@@ -124,7 +125,7 @@ function vectorScore(queryText: string, question: MockQuestionRecord): number {
 function parseQuery(params: URLSearchParams) {
   const author = params.get("author") ?? undefined;
   const category = params.get("category") ?? "all";
-  const tag = params.get("tag");
+  const tags = params.getAll("tag");
   const fullText = params.get("fullText") ?? undefined;
   const vectorQuery = params.get("vectorQuery") ?? undefined;
   const status = params.get("status") ?? undefined;
@@ -143,7 +144,7 @@ function parseQuery(params: URLSearchParams) {
   const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
   if (!page || !pageSize || !sort) return;
   if (category !== "all" && !isCategory(category)) return;
-  if (tag !== null && !isValidTag(tag)) return;
+  if (tags.length > MAX_TAG_COUNT || !tags.every(isValidTag)) return;
 
   const query = {
     author,
@@ -152,13 +153,14 @@ function parseQuery(params: URLSearchParams) {
     vectorQuery,
     status,
     unanswered: unanswered === null ? undefined : unanswered === "true",
-    tag: tag ?? undefined,
+    tag: tags.length > 0 ? [...new Set(tags)] : undefined,
     sort,
     page,
     pageSize,
   } satisfies QuestionsQuery;
   for (const key of params.keys()) {
-    if (!Object.hasOwn(query, key) || params.getAll(key).length > 1) return;
+    if (!Object.hasOwn(query, key)) return;
+    if (key !== "tag" && params.getAll(key).length > 1) return;
   }
   return query;
 }
@@ -221,7 +223,7 @@ export const questionHandlers = [
     const filtered = mockQuestions.filter((q) => {
       if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
-      if (tag && !q.tags.includes(tag)) return false;
+      if (tag && !tag.every((t) => q.tags.includes(t))) return false;
       if (query.status && q.status !== query.status) return false;
       if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
         return false;

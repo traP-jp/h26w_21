@@ -32,12 +32,22 @@ afterAll(() => {
 test("カテゴリとタグを組み合わせて完全一致で絞り込み、未回答数は全体から集計する", async () => {
   const category = "study";
   expect(await api.getTags({}, signal)).toContain("C++");
-  const page = await api.getQuestions({ category, tag: "C++" }, signal);
+  const page = await api.getQuestions({ category, tag: ["C++"] }, signal);
   expect(page.total).toBe(1);
   expect(page.items[0].category).toEqual(category);
   expect(page.items[0]).not.toHaveProperty("body");
   expect(page.unansweredCount).toBe(1);
-  expect((await api.getQuestions({ tag: "C" }, signal)).items).toEqual([]);
+  expect((await api.getQuestions({ tag: ["C"] }, signal)).items).toEqual([]);
+});
+
+test("複数のタグはすべてを持つ質問だけに絞り込み、重複は 1 つとして扱う", async () => {
+  expect((await api.getQuestions({ tag: ["Go"] }, signal)).total).toBe(2);
+  const both = await api.getQuestions({ tag: ["NeoShowcase", "Go"] }, signal);
+  expect(both.items.map((q) => q.tags)).toEqual([["Go", "NeoShowcase"]]);
+  expect((await api.getQuestions({ tag: ["Go", "Go"] }, signal)).total).toBe(2);
+  expect((await api.getQuestions({ tag: ["Go", "C++"] }, signal)).items).toEqual([]);
+  const tooMany = Array.from({ length: 51 }, (_, i) => `t${i}`);
+  await expectApiError(api.getQuestions({ tag: tooMany }, signal), 400);
 });
 
 test("気になる順でページ分割し、付与・解除の再送で人数が変わらない", async () => {
@@ -89,8 +99,8 @@ test("回答を投稿・編集すると詳細と未回答件数に反映され�
 test("API の入力エラー、権限エラー、未存在のステータスとエラーメッセージを伝える", async () => {
   await expectApiError(api.updateQuestion(42, {}), 400);
   await expectApiError(api.updateQuestion(42, { title: "" }), 400);
-  await expectApiError(api.getQuestions({ tag: "a".repeat(33) }, signal), 400);
-  await expectApiError(api.getQuestions({ tag: "foo\u0085bar" }, signal), 400);
+  await expectApiError(api.getQuestions({ tag: ["a".repeat(33)] }, signal), 400);
+  await expectApiError(api.getQuestions({ tag: ["foo\u0085bar"] }, signal), 400);
   await expectApiError(api.closeQuestion(2), 403);
   await expectApiError(api.getQuestionDetail(999, signal), 404);
 });
@@ -145,14 +155,14 @@ test("タグ補完は query の部分一致（大文字小文字・かな・全�
 });
 
 test("全文検索は質問と複数の回答を横断し、タグと併用して質問単位で集計する", async () => {
-  const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: "Go", pageSize: 1 };
+  const query = { fullText: "neoshowcase　LOCALHOST  待受ポート", tag: ["Go"], pageSize: 1 };
   const result = await api.getQuestions(query, signal);
   expect(result.total).toBe(1);
   expect(result.items[0].id).toBe(42);
   expect(
     (await api.getQuestions({ fullText: "しぇーだー" }, signal)).items.map((q) => q.id),
   ).toEqual([2]);
-  expect((await api.getQuestions({ ...query, tag: "C++" }, signal)).total).toBe(0);
+  expect((await api.getQuestions({ ...query, tag: ["C++"] }, signal)).total).toBe(0);
   expect((await api.getQuestions({ ...query, page: 2 }, signal)).items).toEqual([]);
 });
 
