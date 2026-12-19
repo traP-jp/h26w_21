@@ -2,6 +2,7 @@ import { computed, ref, watch } from "vue";
 
 import {
   closeQuestion,
+  createAnswer,
   getQuestionDetail,
   markQuestionRead,
   replaceQuestionTags,
@@ -155,19 +156,35 @@ export function useQuestionDetail(questionId: () => number) {
     if (needsReload) reloadRequest.value = { afterSave: true };
   }
 
-  async function close() {
+  // お礼のコメントを投稿し終えた質問。閉じるのに失敗して再試行するとき、コメントを二重に投稿しない。
+  let thanksPostedFor: number | undefined;
+
+  /** お礼のコメントを回答として投稿してから、質問を閉じる。 */
+  async function close(thanks: string) {
     const current = question.value;
     if (!current?.permissions.canClose || writesDisabled.value) return false;
     const { id } = current;
     closing.value = true;
     closeError.value = "";
+    let postedThanks: SavedPost | undefined;
     try {
+      if (thanksPostedFor !== id) {
+        postedThanks = await createAnswer(id, thanks);
+        thanksPostedFor = id;
+      }
       const saved = await closeQuestion(id);
+      // 回答の追加で始まる再取得が、閉じる前の状態で上書きしないよう、両方終えてから反映する。
+      if (postedThanks) onSaved(postedThanks);
       onSaved(saved);
       return true;
     } catch (cause) {
+      if (postedThanks) onSaved(postedThanks);
       if (questionId() === id) {
-        closeError.value = cause instanceof Error ? cause.message : "質問を閉じられませんでした。";
+        const message = cause instanceof Error ? cause.message : "質問を閉じられませんでした。";
+        closeError.value =
+          thanksPostedFor === id
+            ? `お礼のコメントは投稿しましたが、質問を閉じられませんでした。${message}`
+            : message;
       }
       return false;
     } finally {

@@ -430,4 +430,40 @@ describe("useQuestionDetail", () => {
       server.events.removeAllListeners();
     }
   });
+
+  test("お礼のコメントを回答として投稿してから閉じ、閉じるのに失敗しても再試行でコメントを二重に投稿しない", async () => {
+    let failClose = true;
+    let answerPosts = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/api/questions/42/answers"))
+        answerPosts++;
+    });
+    server.use(
+      http.post(`${API_BASE}/api/questions/42/close`, () =>
+        failClose ? HttpResponse.json({ message: "一時的なエラー" }, { status: 500 }) : undefined,
+      ),
+    );
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.answers).toHaveLength(3));
+
+      expect(await detail.close("ありがとうございました！")).toBe(false);
+      expect(detail.closeError.value).toContain("お礼のコメントは投稿しましたが");
+      await vi.waitFor(() => expect(detail.isLoading.value).toBe(false));
+
+      failClose = false;
+      expect(await detail.close("ありがとうございました！")).toBe(true);
+      const question = detail.question.value!;
+      expect(question.status).toBe("closed");
+      expect(question.permissions.canClose).toBe(false);
+      await vi.waitFor(() =>
+        expect(question.answers.at(-1)?.body).toBe("ありがとうございました！"),
+      );
+      expect(answerPosts).toBe(1);
+    } finally {
+      scope.stop();
+      server.events.removeAllListeners();
+    }
+  });
 });
