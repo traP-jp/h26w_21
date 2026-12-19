@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -643,4 +644,67 @@ func TestGetStampImage(t *testing.T) {
 		t.Fatalf("fake image response = (%d, %q, len=%d)", fakeRes.Code, fakeRes.Header().Get(echo.HeaderContentType), fakeRes.Body.Len())
 	}
 	apiRequest(t, fakeRouter, http.MethodGet, "/api/stamps/00000000-0000-4000-8000-000000000000/image", alice, "", http.StatusNotFound)
+}
+
+type stubStampFetcher struct {
+	fn func(ctx context.Context) ([]handler.Stamp, error)
+}
+
+func (s *stubStampFetcher) FetchStamps(ctx context.Context) ([]handler.Stamp, error) {
+	return s.fn(ctx)
+}
+
+func (s *stubStampFetcher) FetchStampImage(_ context.Context, _ string) (handler.StampImage, error) {
+	return handler.StampImage{}, handler.ErrStampNotFound
+}
+
+func TestStampStoreInitialCooldown(t *testing.T) {
+	t.Parallel()
+
+	var fetchCalls atomic.Int32
+	shouldFail := atomic.Bool{}
+	shouldFail.Store(true)
+	fetcher := &stubStampFetcher{
+		fn: func(ctx context.Context) ([]handler.Stamp, error) {
+			fetchCalls.Add(1)
+			if shouldFail.Load() {
+				return nil, errors.New("upstream down")
+			}
+			return []handler.Stamp{{ID: stampALower, Name: "thumbsup"}}, nil
+		},
+	}
+
+	now := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	var clockMu sync.Mutex
+	store := handler.NewStampStore(fetcher, handler.StampStoreConfig{
+		TTL:          time.Minute,
+		MissCooldown: 30 * time.Second,
+		Now: func() time.Time {
+			clockMu.Lock()
+			defer clockMu.Unlock()
+			return now
+		},
+	})
+
+	// 初回失敗直後はクールダウン中のため traQ API を再呼び出ししない
+	if _, err := store.List(context.Background()); !errors.Is(err, handler.ErrStampServiceUnavailable) {
+		t.Fatalf("first List err = %v, want ErrStampServiceUnavailable", err)
+	}
+	if _, err := store.List(context.Background()); !errors.Is(err, handler.ErrStampServiceUnavailable) {
+		t.Fatalf("second List during cooldown err = %v, want ErrStampServiceUnavailable", err)
+	}
+	if got := fetchCalls.Load(); got != 1 {
+		t.Fatalf("fetchCalls during initial cooldown = %d, want 1", got)
+	}
+
+	// クールダウン経過後は再試行して取得できる
+	clockMu.Lock()
+	now = now.Add(31 * time.Second)
+	clockMu.Unlock()
+	shouldFail.Store(false)
+
+	stamps, err := store.List(context.Background())
+	if err != nil || len(stamps) != 1 || stamps[0].ID != stampALower {
+		t.Fatalf("List after cooldown = (%+v, %v), want 1 stamp", stamps, err)
+	}
 }
