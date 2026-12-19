@@ -8,7 +8,7 @@ Go + Echo + MySQL のバックエンドです。[OpenAPI 定義](../openapi/open
 mise run server
 ```
 
-`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時に DB を `schema/schema.sql` の形に合わせます。
+`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時に DB を `schema/schema.sql` の形に合わせます。フロントエンドの開発用プロキシを含めたローカル開発での利用方法は [ローカル開発での利用](../docs/local-dev.md) を参照してください。
 
 API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の任意の ID を指定します。
 
