@@ -147,7 +147,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | 環境変数 | 内容 |
 | --- | --- |
 | `EMBEDDING_PROVIDER` | 既定は `http`。`fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`disabled` を指定するとベクトル検索を無効化し、`vectorQuery` を指定した検索で `503` を返す。 |
-| `EMBEDDING_API_BASE_URL` | `EMBEDDING_PROVIDER` が `http` または省略時に必須となる、外部のテキスト埋め込み API のベース URL |
+| `EMBEDDING_API_BASE_URL` | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL |
 | `EMBEDDING_API_KEY` | 外部のテキスト埋め込み API の認証キー |
 | `VECTOR_SEARCH_MIN_SCORE` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定し、省略時は `0.4` になる。 |
 
@@ -156,7 +156,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | 環境変数 | 内容 |
 | --- | --- |
 | `TRAQ_STAMP_PROVIDER` | 既定は `traq`。`fake` を指定するとローカル開発用の固定ダミースタンプとダミー PNG 画像を返す。`disabled` を指定するとスタンプ連携を無効化し、`GET /api/stamps` と `GET /api/stamps/{stampId}/image` は `503`、スタンプ付与時の存在確認はスキップする。 |
-| `TRAQ_BOT_ACCESS_TOKEN` | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
+| `TRAQ_BOT_ACCESS_TOKEN` | `TRAQ_STAMP_PROVIDER=traq` のときに必須となる traQ BOT のアクセストークン |
 | `TRAQ_API_BASE_URL` | traQ API のベース URL。省略時は `https://q.trap.jp/api/v3` になる。 |
 
 ファイルストレージは既定で Cloudflare R2 の認証情報を要求し、未設定のまま起動するとエラーになります。ローカルで R2 を用意せずに起動する場合は `FILE_STORAGE_PROVIDER=local` または `disabled` を指定します。
