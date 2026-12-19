@@ -1,22 +1,23 @@
 import { HttpResponse, http } from "msw/http";
 
-import { apiBase } from "../../lib/api";
+import { apiBase } from "@/lib/api";
 import {
   MAX_BODY_LENGTH,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   validPostText,
-} from "../../lib/post";
-import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "../../lib/question";
-import type { QuestionChanges, QuestionDetail } from "../../types/question";
+} from "@/lib/post";
+import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "@/lib/question";
 import {
   type MockQuestionRecord,
   mockAnswer,
   addMockQuestion,
   mockQuestions,
   viewer,
-} from "../data/questions";
-import { stampData } from "../data/stamps";
+} from "@/mocks/data/questions";
+import { stampData } from "@/mocks/data/stamps";
+import type { QuestionChanges, QuestionDetail } from "@/types/question";
+
 import {
   type Schemas,
   findQuestion,

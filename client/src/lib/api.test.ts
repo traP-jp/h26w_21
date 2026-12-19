@@ -19,8 +19,8 @@ beforeEach(async () => {
   // openapi-fetch は生成時の fetch を使う。MSW 起動後に読み込み、各テストのデータも初期化する。
   vi.resetModules();
   api = await import("./api");
-  const { questionHandlers } = await import("../mocks/handlers/questions");
-  const { questionDetailHandlers } = await import("../mocks/handlers/questionDetail");
+  const { questionHandlers } = await import("@/mocks/handlers/questions");
+  const { questionDetailHandlers } = await import("@/mocks/handlers/questionDetail");
   server.resetHandlers(...questionHandlers, ...questionDetailHandlers);
 });
 
@@ -167,7 +167,7 @@ test("受付中かつ未回答の件数は全体のバッジと一致し、回�
 });
 
 test("更新順と回答数順はそれぞれ最終活動日時と回答数の降順になる", async () => {
-  const { mockQuestions } = await import("../mocks/data/questions");
+  const { mockQuestions } = await import("@/mocks/data/questions");
   mockQuestions[1].lastActivityAt = "2030-01-01T00:00:00Z";
   const updated = await api.getQuestions({ sort: "updated" }, signal);
   expect(updated.items[0].id).toBe(mockQuestions[1].id);

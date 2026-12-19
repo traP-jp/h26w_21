@@ -1,8 +1,9 @@
 import { ref, watch, type Ref } from "vue";
 
-import { getQuestions, setQuestionInterest } from "../lib/api";
-import { DEFAULT_QUESTION_PAGE_SIZE } from "../lib/question";
-import type { QuestionFilters, QuestionSummary } from "../types/question";
+import { getQuestions, setQuestionInterest } from "@/lib/api";
+import { DEFAULT_QUESTION_PAGE_SIZE } from "@/lib/question";
+import type { QuestionFilters, QuestionSummary } from "@/types/question";
+
 import { useRequestSignal } from "./useRequestSignal";
 
 export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {

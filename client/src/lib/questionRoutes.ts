@@ -1,6 +1,7 @@
 import type { LocationQuery } from "vue-router";
 
-import type { Category } from "../types/question";
+import type { Category } from "@/types/question";
+
 import { validPostText } from "./post";
 import {
   isCategory,

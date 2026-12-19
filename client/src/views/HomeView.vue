@@ -43,21 +43,21 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import PaginationBar from "../components/PaginationBar.vue";
-import QuestionLayout from "../components/QuestionLayout.vue";
-import QuestionList from "../components/QuestionList.vue";
-import QuestionToolbar from "../components/QuestionToolbar.vue";
-import SearchSummaryBar from "../components/SearchSummaryBar.vue";
-import { useQuestions } from "../composables/useQuestions";
-import { useScrollRestoration } from "../composables/useScrollRestoration";
+import PaginationBar from "@/components/common/PaginationBar.vue";
+import QuestionLayout from "@/components/layout/QuestionLayout.vue";
+import QuestionList from "@/components/question/list/QuestionList.vue";
+import QuestionToolbar from "@/components/question/list/QuestionToolbar.vue";
+import SearchSummaryBar from "@/components/search/SearchSummaryBar.vue";
+import { useQuestions } from "@/composables/useQuestions";
+import { useScrollRestoration } from "@/composables/useScrollRestoration";
 import {
   DEFAULT_QUESTION_PAGE_SIZE,
   QUESTION_SORTS,
   QUESTION_TABS,
   type QuestionTab,
-} from "../lib/question";
-import { parseQuestionSearchQuery } from "../lib/questionRoutes";
-import type { QuestionSort } from "../types/question";
+} from "@/lib/question";
+import { parseQuestionSearchQuery } from "@/lib/questionRoutes";
+import type { QuestionSort } from "@/types/question";
 
 const route = useRoute();
 const router = useRouter();
