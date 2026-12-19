@@ -93,13 +93,20 @@ export function questionTagsError(tags: readonly string[]) {
 }
 
 export const CATEGORIES = [
-  { slug: "creation", icon: mdiPalette, label: "創作・アイデア" },
-  { slug: "programming", icon: mdiWrench, label: "プログラミング" },
-  { slug: "study", icon: mdiSchool, label: "学業・研究" },
-  { slug: "life", icon: mdiMapMarker, label: "趣味・生活" },
-  { slug: "relationship", icon: mdiAccount, label: "交流・traP" },
-  { slug: "other", icon: mdiFlag, label: "その他" },
-] satisfies readonly { slug: Category; icon: string; label: string }[];
+  { slug: "creation", icon: mdiPalette, label: "創作・アイデア", color: "#fe9a00" },
+  { slug: "programming", icon: mdiWrench, label: "プログラミング", color: "#00bc7d" },
+  { slug: "study", icon: mdiSchool, label: "学業・研究", color: "#615fff" },
+  { slug: "life", icon: mdiMapMarker, label: "趣味・生活", color: "#f6339a" },
+  { slug: "relationship", icon: mdiAccount, label: "交流・traP", color: "#00a6f4" },
+  { slug: "other", icon: mdiFlag, label: "その他", color: "#737373" },
+] satisfies readonly { slug: Category; icon: string; label: string; color: string }[];
+
+export type CategoryInfo = (typeof CATEGORIES)[number];
+
+export function categoryInfo(slug: Category): CategoryInfo {
+  // CATEGORIES は Category をすべて網羅しているため必ず見つかる。
+  return CATEGORIES.find((item) => item.slug === slug)!;
+}
 
 export const QUESTION_CATEGORY_OPTIONS: readonly {
   value: Category | undefined;

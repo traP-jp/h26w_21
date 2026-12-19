@@ -49,6 +49,11 @@ export const vuetify = createVuetify({
           "unanswered-bg": "#fef3c7",
           "unanswered-text": "#b45309",
           heart: "#e11d48",
+          tag: "#006dc1",
+          "answer-count": "#ededed",
+          "on-answer-count": "#606060",
+          "answer-count-zero": "#ff5c43",
+          "on-answer-count-zero": "#ffffff",
           "surface-hover": "#fff4f4",
         },
         variables: {
