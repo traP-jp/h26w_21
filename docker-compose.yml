@@ -27,7 +27,7 @@ services:
     command: ["air", "-c", ".air.toml"]
     environment:
       API_ADDR: ":8080"
-      DB_DSN: app:app@tcp(mysql:3306)/app?parseTime=true&multiStatements=true
+      NS_MARIADB_HOSTNAME: mysql
       ASSETS_DIR: ""
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
       EMBEDDING_API_BASE_URL: ${EMBEDDING_API_BASE_URL:-}

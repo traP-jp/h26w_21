@@ -34,10 +34,16 @@ DB の形は `schema/schema.sql` の `CREATE TABLE` で宣言し、サーバー�
 
 ## 環境変数
 
+DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動で設定する `NS_MARIADB_*` をそのまま使います。未設定のときはローカル開発用の値で接続します。
+
 | 環境変数 | 既定値 | 内容 |
 | --- | --- | --- |
 | `API_ADDR` | `:8080` | サーバーのリッスンアドレス |
-| `DB_DSN` | `app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true` | MySQL の接続先 DSN |
+| `NS_MARIADB_HOSTNAME` | `localhost` | MySQL のホスト名 |
+| `NS_MARIADB_PORT` | `3306` | MySQL のポート番号 |
+| `NS_MARIADB_USER` | `app` | MySQL のユーザー名 |
+| `NS_MARIADB_PASSWORD` | `app` | MySQL のパスワード |
+| `NS_MARIADB_DATABASE` | `app` | MySQL のデータベース名 |
 | `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ |
 | `EMBEDDING_PROVIDER` | なし | `fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`http` または省略時は `EMBEDDING_API_BASE_URL` の設定に従う。 |
 | `EMBEDDING_API_BASE_URL` | なし | 外部のテキスト埋め込み API を使う場合のベース URL。`EMBEDDING_PROVIDER` が `fake` 以外で未設定のときはベクトル検索を無効にする。 |

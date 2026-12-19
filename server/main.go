@@ -20,14 +20,7 @@ import (
 )
 
 func main() {
-	dsn := getenv("DB_DSN", "app:app@tcp(localhost:3306)/app?parseTime=true&multiStatements=true")
-	dbConfig, err := mysql.ParseDSN(dsn)
-	if err != nil {
-		log.Fatalf("invalid DB_DSN: %v", err)
-	}
-	// DATETIME を UTC の時刻として読み書きする。
-	dbConfig.ParseTime = true
-	dbConfig.Loc = time.UTC
+	dbConfig := buildDBConfig()
 	db, err := sqlx.Connect("mysql", dbConfig.FormatDSN())
 	if err != nil {
 		log.Fatalf("failed to connect db: %v", err)
@@ -97,6 +90,24 @@ func assetsMiddleware(dir string) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return files(spa(next))
 	}
+}
+
+// buildDBConfig は、NeoShowcase が MariaDB の接続情報として渡す NS_MARIADB_* から
+// DB の接続設定を組み立てる。未設定の項目はローカル開発用の値になる。
+func buildDBConfig() *mysql.Config {
+	// NewConfig は AllowNativePasswords などドライバの既定値を入れた設定を返す。
+	conf := mysql.NewConfig()
+	conf.User = getenv("NS_MARIADB_USER", "app")
+	conf.Passwd = getenv("NS_MARIADB_PASSWORD", "app")
+	conf.Net = "tcp"
+	conf.Addr = getenv("NS_MARIADB_HOSTNAME", "localhost") + ":" + getenv("NS_MARIADB_PORT", "3306")
+	conf.DBName = getenv("NS_MARIADB_DATABASE", "app")
+	// DATETIME を UTC の時刻として読み書きする。
+	conf.ParseTime = true
+	conf.Loc = time.UTC
+	// 起動時のスキーマ反映で、複数の文をまとめて実行する。
+	conf.MultiStatements = true
+	return conf
 }
 
 func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
