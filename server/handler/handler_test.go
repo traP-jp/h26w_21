@@ -75,8 +75,6 @@ func testRouter(db *sqlx.DB) *echo.Echo {
 	h := handler.New(db)
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
-	// 本番と同じく、画面配信用のフォールバックも登録する。
-	e.GET("/*", func(c echo.Context) error { return c.String(http.StatusOK, "index.html") })
 	return e
 }
 

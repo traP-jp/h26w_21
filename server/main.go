@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -57,9 +56,7 @@ func main() {
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
-		indexPath := filepath.Join(assetsDir, "index.html")
-		e.Static("/", assetsDir)
-		e.File("/*", indexPath)
+		e.Use(assetsMiddleware(assetsDir))
 		log.Printf("serving assets from %s", assetsDir)
 	}
 
@@ -67,6 +64,38 @@ func main() {
 	log.Printf("api listening on %s", addr)
 	if err := e.Start(addr); err != nil {
 		log.Fatalf("server exited: %v", err)
+	}
+}
+
+// assetsMiddleware は、ビルド済みの画面を dir から配信するミドルウェアを返す。
+// /api 以下には何もしない。それ以外では、dir にファイルがあればそれを返し、
+// 無ければ index.html を返す（SPA のため）。ただし /assets/ 以下で無いものは 404 にする。
+// デプロイ前のビルドの JS を古いタブが読みに来たとき、HTML を返して原因をわかりにくくしないため。
+func assetsMiddleware(dir string) echo.MiddlewareFunc {
+
+	// パスが /api・/api/ 以下または /assets/ 以下のどちらでもない場合は SPA ルーティング
+	spa := middleware.StaticWithConfig(middleware.StaticConfig{
+		Root:  dir,
+		HTML5: true,
+		Skipper: func(c echo.Context) bool {
+			p := c.Request().URL.Path
+			return p == "/api" ||
+				strings.HasPrefix(p, "/api/") ||
+				strings.HasPrefix(p, "/assets/")
+		},
+	})
+
+	// パスが /assets/ 以下の場合は静的ファイルを返し、なければ 404
+	files := middleware.StaticWithConfig(middleware.StaticConfig{
+		Root: dir,
+		Skipper: func(c echo.Context) bool {
+			return !strings.HasPrefix(c.Request().URL.Path, "/assets/")
+		},
+	})
+
+	// このミドルウェアでは /api/ 以下を処理しない
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return files(spa(next))
 	}
 }
 

@@ -5,7 +5,9 @@ import (
 	"testing"
 )
 
-func TestUnknownAPIRouteDoesNotServeIndex(t *testing.T) {
+func TestUnknownAPIRouteReturnsNotFound(t *testing.T) {
 	t.Parallel()
-	apiRequest(t, testRouter(nil), http.MethodGet, "/api/unknown", alice, "", http.StatusNotFound)
+	e := testRouter(nil)
+	apiRequest(t, e, http.MethodGet, "/api", alice, "", http.StatusNotFound)
+	apiRequest(t, e, http.MethodGet, "/api/unknown", alice, "", http.StatusNotFound)
 }
