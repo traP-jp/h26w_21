@@ -33,7 +33,7 @@
 import { mdiClose, mdiCreationOutline, mdiMagnify } from "@mdi/js";
 import { computed } from "vue";
 
-import { QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import { categoryInfo, QUESTION_TABS, type QuestionTab } from "@/lib/question";
 import type { Category, SearchMode } from "@/types/question";
 
 type FilterKey = "tab" | "query" | "category" | "tag" | "author";
@@ -76,7 +76,7 @@ const chips = computed(() => {
     list.push({
       key: "category",
       label: "カテゴリ:",
-      value: props.category,
+      value: categoryInfo(props.category).label,
       removeLabel: "カテゴリ絞り込みを解除",
     });
   }
