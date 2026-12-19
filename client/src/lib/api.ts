@@ -69,8 +69,8 @@ export async function getMe(signal?: AbortSignal) {
   return unwrap(await api.GET("/api/me", { signal }));
 }
 
-export async function updateMe(displayName: string) {
-  return unwrap(await api.PATCH("/api/me", { body: { displayName } }));
+export async function updateMe(changes: components["schemas"]["UpdateMeRequest"]) {
+  return unwrap(await api.PATCH("/api/me", { body: changes }));
 }
 
 export async function getQuestions(

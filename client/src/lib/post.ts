@@ -1,6 +1,7 @@
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_BODY_LENGTH = 20_000;
 export const MAX_DISPLAY_NAME_LENGTH = 32;
+export const MAX_BIO_LENGTH = 1000;
 
 export function hasPostText(text: string) {
   return /\P{White_Space}/u.test(text);
@@ -24,6 +25,12 @@ export function displayNameError(name: string) {
   return validPostText(name, MAX_DISPLAY_NAME_LENGTH)
     ? ""
     : `表示名は空白以外を含む${MAX_DISPLAY_NAME_LENGTH}文字以内で入力してください。`;
+}
+
+export function bioError(bio: string) {
+  return postTextLength(bio) <= MAX_BIO_LENGTH
+    ? ""
+    : `自己紹介は${MAX_BIO_LENGTH}文字以内で入力してください。`;
 }
 
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {

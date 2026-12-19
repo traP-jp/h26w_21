@@ -9,6 +9,7 @@ export type AnswerDetail = Schemas["AnswerDetail"];
 export type QuestionChanges = Schemas["UpdateQuestionRequest"];
 export type SavedPost = Schemas["Question"] | Schemas["Answer"];
 export type MemberProfile = Schemas["MemberProfile"];
+export type MemberProfileDetail = Schemas["MemberProfileDetail"];
 
 export type TagsQuery = NonNullable<operations["listTags"]["parameters"]["query"]>;
 export type AuthorsQuery = NonNullable<operations["listAuthors"]["parameters"]["query"]>;

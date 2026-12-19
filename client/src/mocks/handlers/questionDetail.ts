@@ -2,9 +2,11 @@ import { HttpResponse, http } from "msw/http";
 
 import { apiBase } from "@/lib/api";
 import {
+  MAX_BIO_LENGTH,
   MAX_BODY_LENGTH,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_TITLE_LENGTH,
+  postTextLength,
   validPostText,
 } from "@/lib/post";
 import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "@/lib/question";
@@ -68,6 +70,9 @@ function validTags(tags: unknown): tags is string[] {
     tags.every(isValidTag)
   );
 }
+
+// 閲覧者の自己紹介。投稿の author に混ざらないよう、viewer とは別に持つ。
+let viewerBio = "";
 
 function isValid(value: unknown, max: number): value is string {
   return typeof value === "string" && validPostText(value, max);
@@ -239,20 +244,26 @@ export const questionDetailHandlers = [
     return HttpResponse.json(found.answer);
   }),
 
-  http.get(`${apiBase}/api/me`, () => HttpResponse.json<Schemas["MemberProfile"]>({ ...viewer })),
+  http.get(`${apiBase}/api/me`, () =>
+    HttpResponse.json<Schemas["MemberProfileDetail"]>({ ...viewer, bio: viewerBio }),
+  ),
 
   http.patch(`${apiBase}/api/me`, async ({ request }) => {
     const data = await readJsonBody(request);
     if (data instanceof Response) return data;
     if (
       !isRecord(data) ||
-      Object.keys(data).length !== 1 ||
-      !isValid(data.displayName, MAX_DISPLAY_NAME_LENGTH)
+      Object.keys(data).length === 0 ||
+      Object.keys(data).some((key) => key !== "displayName" && key !== "bio") ||
+      ("displayName" in data && !isValid(data.displayName, MAX_DISPLAY_NAME_LENGTH)) ||
+      ("bio" in data && (typeof data.bio !== "string" || postTextLength(data.bio) > MAX_BIO_LENGTH))
     ) {
       return invalid();
     }
-    viewer.displayName = data.displayName;
-    return HttpResponse.json<Schemas["MemberProfile"]>({ ...viewer });
+    if (typeof data.displayName === "string") viewer.displayName = data.displayName;
+    // 自己紹介は空文字列でクリアでき、空白や改行だけでもそのまま保存する。
+    if (typeof data.bio === "string") viewerBio = data.bio;
+    return HttpResponse.json<Schemas["MemberProfileDetail"]>({ ...viewer, bio: viewerBio });
   }),
 
   http.post(`${apiBase}/api/answers/:id/heart`, ({ params }) => updateAnswerHeart(params.id, true)),
