@@ -50,7 +50,7 @@ const { width } = useDisplay();
 <style scoped>
 .header-inner {
   display: grid;
-  grid-template-columns: 1fr minmax(248px, 480px) 1fr;
+  grid-template-columns: 1fr minmax(0, 480px) 1fr;
   align-items: center;
   gap: 16px;
   width: 100%;
