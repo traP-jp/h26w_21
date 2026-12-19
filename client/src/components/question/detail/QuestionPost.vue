@@ -25,7 +25,13 @@
             title="ハートを取り消す"
             @click="emit('toggle-heart')"
           >
-            <span class="heart-avatar" aria-hidden="true">{{ questionAuthorInitial }}</span>
+            <UserIcon
+              v-if="questionAuthor"
+              :traq-id="questionAuthor.traqId"
+              :size="24"
+              class="heart-avatar"
+              aria-hidden="true"
+            />
             <span class="heart-badge" aria-hidden="true">
               <v-icon :icon="mdiHeart" size="11" color="heart" />
             </span>
@@ -36,7 +42,13 @@
             aria-label="質問者がハートを付けました"
             title="質問者がハートを付けました"
           >
-            <span class="heart-avatar" aria-hidden="true">{{ questionAuthorInitial }}</span>
+            <UserIcon
+              v-if="questionAuthor"
+              :traq-id="questionAuthor.traqId"
+              :size="24"
+              class="heart-avatar"
+              aria-hidden="true"
+            />
             <span class="heart-badge" aria-hidden="true">
               <v-icon :icon="mdiHeart" size="11" color="heart" />
             </span>
@@ -119,6 +131,7 @@ import PostAuthor from "@/components/post/PostAuthor.vue";
 import PostEditDialog from "@/components/post/PostEditDialog.vue";
 import StampChip from "@/components/reaction/StampChip.vue";
 import StampPickerMenu from "@/components/reaction/StampPickerMenu.vue";
+import UserIcon from "@/components/user/UserIcon.vue";
 import type { AnswerDetail, MemberProfile, QuestionDetail, SavedPost } from "@/types/question";
 
 import HoverActionBar from "./HoverActionBar.vue";
@@ -146,9 +159,6 @@ const question = computed(() => ("title" in props.post ? props.post : undefined)
 const answer = computed(() => ("questionId" in props.post ? props.post : undefined));
 const stamps = computed(() =>
   "title" in props.post ? (props.post.stamps ?? []) : props.post.reactions.stamps,
-);
-const questionAuthorInitial = computed(() =>
-  (props.questionAuthor?.traqId ?? "Q").slice(0, 1).toUpperCase(),
 );
 const editLabel = computed(() => (question.value ? "質問を編集" : "回答を編集"));
 const editing = ref(false);
@@ -220,13 +230,6 @@ function handleCopyMarkdown() {
 }
 
 .heart-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 9999px;
-  background-color: var(--border);
   font-size: 11px;
   font-weight: 700;
   color: var(--text);
