@@ -70,7 +70,7 @@
 
 <script setup lang="ts">
 import { mdiForum } from "@mdi/js";
-import { ref, watch, computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
 import QuestionInterestButton from "@/components/question/QuestionInterestButton.vue";
@@ -165,8 +165,8 @@ function navigateToDetail(event: MouseEvent) {
 /* 未読は、同じく赤い回答数 0 件のバッジと見分けられるよう枠線でも示す。
    border だと幅が変わるため、内側に outline を引く。 */
 .card.has-unread {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
+  outline: 1px solid var(--primary);
+  outline-offset: -1px;
 }
 
 .card-header {

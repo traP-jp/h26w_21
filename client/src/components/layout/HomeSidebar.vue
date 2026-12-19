@@ -203,6 +203,15 @@ function isCategoryActive(value: Category) {
   color: rgb(var(--v-theme-on-primary));
 }
 
+/* Noto Sans JP の数字は行の中央より下に描かれるため、対応ブラウザでは上下を字高で切りそろえて中央に置く。 */
+@supports (text-box: trim-both cap alphabetic) {
+  .unread-badge {
+    padding-block: 6px;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .section-title {
   margin: 0 0 8px;
   padding: 0 12px;
