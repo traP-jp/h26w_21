@@ -142,12 +142,12 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 
 バックエンドの起動は、リポジトリのルートから `mise run server` を実行します。起動すると `http://127.0.0.1:8080` で API を呼び出せます。[サーバーの起動手順](../server/README.md)
 
-既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索の動作を確認する場合は、次の環境変数を設定してバックエンドを起動します。
+ベクトル検索は既定で `EMBEDDING_API_BASE_URL` を要求し、未設定のまま起動するとエラーになります。ローカルで外部の埋め込み API を用意せずに起動する場合は `EMBEDDING_PROVIDER=fake` または `disabled` を指定します。
 
 | 環境変数 | 内容 |
 | --- | --- |
-| `EMBEDDING_PROVIDER` | `fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`http` または省略時は `EMBEDDING_API_BASE_URL` の設定に従う。 |
-| `EMBEDDING_API_BASE_URL` | 外部のテキスト埋め込み API を使う場合のベース URL |
+| `EMBEDDING_PROVIDER` | 既定は `http`。`fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`disabled` を指定するとベクトル検索を無効化し、`vectorQuery` を指定した検索で `503` を返す。 |
+| `EMBEDDING_API_BASE_URL` | `EMBEDDING_PROVIDER` が `http` または省略時に必須となる、外部のテキスト埋め込み API のベース URL |
 | `EMBEDDING_API_KEY` | 外部のテキスト埋め込み API の認証キー |
 | `VECTOR_SEARCH_MIN_SCORE` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定し、省略時は `0.4` になる。 |
 

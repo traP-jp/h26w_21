@@ -45,8 +45,8 @@ DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動�
 | `NS_MARIADB_PASSWORD` | `app` | MySQL のパスワード |
 | `NS_MARIADB_DATABASE` | `app` | MySQL のデータベース名 |
 | `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ |
-| `EMBEDDING_PROVIDER` | なし | `fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`http` または省略時は `EMBEDDING_API_BASE_URL` の設定に従う。 |
-| `EMBEDDING_API_BASE_URL` | なし | 外部のテキスト埋め込み API を使う場合のベース URL。`EMBEDDING_PROVIDER` が `fake` 以外で未設定のときはベクトル検索を無効にする。 |
+| `EMBEDDING_PROVIDER` | `http` | ベクトル検索の埋め込みプロバイダ。`http` または省略時は外部のテキスト埋め込み API を使い、`fake` はローカル用の簡易ベクトル生成で動作する。`disabled` はベクトル検索を無効化する。 |
+| `EMBEDDING_API_BASE_URL` | なし | `EMBEDDING_PROVIDER` が `http` または省略時に必須となる、外部のテキスト埋め込み API のベース URL |
 | `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー |
 | `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
 | `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
@@ -60,7 +60,7 @@ DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動�
 | `R2_ACCESS_KEY_ID` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるアクセスキー ID |
 | `R2_SECRET_ACCESS_KEY` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるシークレットアクセスキー |
 
-既定では `TRAQ_BOT_ACCESS_TOKEN` と Cloudflare R2 の認証情報が必須のため、ローカルで外部の認証情報を用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` と `FILE_STORAGE_PROVIDER=local` を指定します（各機能を無効にする場合は `disabled`）。また、既定ではベクトル検索の接続先が未設定のため、`vectorQuery` を指定すると `503` を返します。ローカルでベクトル検索・スタンプ連携・ファイル添付をすべて外部 API なしで試す場合は次のように起動します。
+既定では `EMBEDDING_API_BASE_URL`、`TRAQ_BOT_ACCESS_TOKEN`、および Cloudflare R2 の認証情報が必須です。外部 API の設定を用意せずにローカルで起動する場合は、各プロバイダにローカル用（`fake` / `local`）または `disabled` を指定します。
 
 ```bash
 TRAQ_STAMP_PROVIDER=fake FILE_STORAGE_PROVIDER=local EMBEDDING_PROVIDER=fake mise run server

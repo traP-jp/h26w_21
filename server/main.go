@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"math"
 	"net/url"
@@ -120,31 +121,18 @@ func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
 		minScore = parsed
 	}
 
-	var embedder handler.Embedder
-	provider := strings.ToLower(strings.TrimSpace(os.Getenv("EMBEDDING_PROVIDER")))
-	baseURL := strings.TrimSpace(os.Getenv("EMBEDDING_API_BASE_URL"))
-	apiKey := strings.TrimSpace(os.Getenv("EMBEDDING_API_KEY"))
-
-	switch provider {
-	case "fake":
-		embedder = handler.NewFakeEmbedder(0)
-		log.Printf("vector search enabled with fake embedder (minScore=%.2f)", minScore)
-	case "", "http":
-		if baseURL == "" {
-			if provider == "http" {
-				log.Fatalf("EMBEDDING_API_BASE_URL is required when EMBEDDING_PROVIDER=http")
-			}
-			log.Printf("vector search disabled (EMBEDDING_API_BASE_URL is not set)")
-		} else {
-			parsed, err := url.Parse(baseURL)
-			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-				log.Fatalf("invalid EMBEDDING_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
-			}
-			embedder = handler.NewHTTPEmbedder(baseURL, apiKey, nil)
-			log.Printf("vector search enabled with http embedder %s (minScore=%.2f)", parsed.Redacted(), minScore)
-		}
-	default:
-		log.Fatalf("invalid EMBEDDING_PROVIDER %q: must be http or fake", provider)
+	embedder, label, err := parseEmbedder(
+		os.Getenv("EMBEDDING_PROVIDER"),
+		os.Getenv("EMBEDDING_API_BASE_URL"),
+		os.Getenv("EMBEDDING_API_KEY"),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if embedder == nil {
+		log.Printf("vector search disabled (EMBEDDING_PROVIDER=disabled)")
+	} else {
+		log.Printf("vector search enabled with %s (minScore=%.2f)", label, minScore)
 	}
 
 	index := handler.NewVectorIndex(db, embedder, handler.VectorIndexConfig{MinScore: minScore})
@@ -155,6 +143,30 @@ func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
 		index.Start(ctx)
 	}
 	return index
+}
+
+func parseEmbedder(rawProvider, rawBaseURL, rawAPIKey string) (handler.Embedder, string, error) {
+	provider := strings.ToLower(strings.TrimSpace(rawProvider))
+	baseURL := strings.TrimSpace(rawBaseURL)
+	apiKey := strings.TrimSpace(rawAPIKey)
+
+	switch provider {
+	case "", "http":
+		if baseURL == "" {
+			return nil, "", fmt.Errorf("EMBEDDING_API_BASE_URL is required when EMBEDDING_PROVIDER is http (or unset); set EMBEDDING_PROVIDER=fake or disabled for local development without an embedding API")
+		}
+		parsed, err := url.Parse(baseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return nil, "", fmt.Errorf("invalid EMBEDDING_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+		}
+		return handler.NewHTTPEmbedder(baseURL, apiKey, nil), fmt.Sprintf("http embedder %s", parsed.Redacted()), nil
+	case "fake":
+		return handler.NewFakeEmbedder(0), "fake embedder", nil
+	case "disabled":
+		return nil, "", nil
+	default:
+		return nil, "", fmt.Errorf("invalid EMBEDDING_PROVIDER %q: must be http, fake, or disabled", provider)
+	}
 }
 
 func buildStampStore() *handler.StampStore {
