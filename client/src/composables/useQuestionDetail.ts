@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import {
   closeQuestion,
   getQuestionDetail,
+  markQuestionRead,
   replaceQuestionTags,
   setAnswerHeart,
   setAnswerStamp,
@@ -78,6 +79,16 @@ export function useQuestionDetail(questionId: () => number) {
     syncAuthorDisplayName(question.value, me.value);
   });
 
+  // 詳細を開いたら、それまでの回答を既読にする。失敗しても表示は続け、次に開いたときに再度試す。
+  async function markRead(id: number) {
+    try {
+      const { unreadCount } = await markQuestionRead(id);
+      if (questionId() === id && question.value) question.value.unreadCount = unreadCount;
+    } catch {
+      // 既読化は表示に必須ではないため、エラーは出さない。
+    }
+  }
+
   function reload() {
     reloadRequest.value = { afterSave: false };
   }
@@ -96,7 +107,10 @@ export function useQuestionDetail(questionId: () => number) {
       errorMessage.value = "";
       try {
         const result = await getQuestionDetail(id, signal);
-        if (!signal.aborted) question.value = result;
+        if (!signal.aborted) {
+          question.value = result;
+          if (result.unreadCount > 0) void markRead(id);
+        }
       } catch (cause) {
         if (signal.aborted) return;
         const message = cause instanceof Error ? cause.message : "質問の読み込みに失敗しました。";
