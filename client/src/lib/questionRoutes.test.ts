@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import { parseQuery, stringifyQuery, type LocationQuery } from "vue-router";
 
-import { MAX_SEARCH_LENGTH, MAX_TAG_LENGTH } from "./question";
+import { MAX_SEARCH_LENGTH, MAX_TAG_COUNT, MAX_TAG_LENGTH } from "./question";
 import {
   migrateQuestionSearch,
   parseQuestionSearchQuery,
   updateQuestionSearch,
+  withQuestionTags,
 } from "./questionRoutes";
 
 describe("parseQuestionSearchQuery", () => {
@@ -21,7 +22,7 @@ describe("parseQuestionSearchQuery", () => {
       mode: "lexical",
       sort: "relevance",
       category: "study",
-      tag: "C++",
+      tags: ["C++"],
       author: "alice_1",
       query: "グラフ探索 について",
     });
@@ -36,7 +37,7 @@ describe("parseQuestionSearchQuery", () => {
       mode: "vector",
       sort: "relevance",
       category: undefined,
-      tag: undefined,
+      tags: [],
       author: undefined,
       query: "コンテナの構築方法",
     });
@@ -54,7 +55,7 @@ describe("parseQuestionSearchQuery", () => {
       mode: "lexical",
       sort: "updated",
       category: undefined,
-      tag: undefined,
+      tags: [],
       author: undefined,
       query: undefined,
     });
@@ -70,7 +71,7 @@ describe("parseQuestionSearchQuery", () => {
       mode: "lexical",
       sort: "updated",
       category: undefined,
-      tag: undefined,
+      tags: ["a", "b"],
       author: undefined,
       query: undefined,
     });
@@ -87,7 +88,7 @@ describe("parseQuestionSearchQuery", () => {
       mode: "lexical",
       sort: "updated",
       category: undefined,
-      tag: undefined,
+      tags: [],
       author: undefined,
       query: undefined,
     });
@@ -101,11 +102,30 @@ describe("parseQuestionSearchQuery", () => {
       mode: "lexical",
       sort: "relevance",
       category: undefined,
-      tag: undefined,
+      tags: [],
       author: undefined,
       query: "あ".repeat(MAX_SEARCH_LENGTH),
     });
   });
+});
+
+test("タグは複数を正規化して受け取り、不正なものと重複を除いて上限までにする", () => {
+  const tag = [
+    " #Go ",
+    "Go",
+    "###",
+    "a\nb",
+    "#C++",
+    ...Array.from({ length: 60 }, (_, i) => `t${i}`),
+  ];
+  const { tags } = parseQuestionSearchQuery({ tag });
+  expect(tags.slice(0, 3)).toEqual(["Go", "C++", "t0"]);
+  expect(tags).toHaveLength(MAX_TAG_COUNT);
+  expect(withQuestionTags({ tag: "Go", sort: "newest" }, [])).toEqual({
+    sort: "newest",
+    tag: undefined,
+  });
+  expect(stringifyQuery(withQuestionTags({}, ["Go", "C++"]))).toBe("tag=Go&tag=C%2B%2B");
 });
 
 describe("updateQuestionSearch", () => {

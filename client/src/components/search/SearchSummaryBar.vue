@@ -7,7 +7,7 @@
       </template>
 
       <div class="chip-list">
-        <span v-for="chip in chips" :key="chip.key" class="filter-chip">
+        <span v-for="chip in chips" :key="chip.id" class="filter-chip">
           <v-icon v-if="chip.icon" :icon="chip.icon" size="13" color="primary" />
           <span v-if="chip.label" class="chip-key">{{ chip.label }}</span>
           <span class="chip-value">{{ chip.value }}</span>
@@ -15,7 +15,7 @@
             type="button"
             class="chip-remove"
             :aria-label="chip.removeLabel"
-            @click="emit('remove', chip.key)"
+            @click="emit('remove', chip.key, chip.tag)"
           >
             <v-icon :icon="mdiClose" size="13" />
           </button>
@@ -44,18 +44,21 @@ const props = defineProps<{
   query?: string;
   mode: SearchMode;
   category?: Category;
-  tag?: string;
+  tags: string[];
   author?: string;
 }>();
 
 const emit = defineEmits<{
-  remove: [key: FilterKey];
+  remove: [key: FilterKey, tag?: string];
   "clear-all": [];
 }>();
 
 const chips = computed(() => {
   const list: {
+    id: string;
     key: FilterKey;
+    /** タグのチップのとき、外すタグ。 */
+    tag?: string;
     icon?: string;
     label?: string;
     value: string;
@@ -65,6 +68,7 @@ const chips = computed(() => {
   if (props.query) {
     const vector = props.mode === "vector";
     list.push({
+      id: "query",
       key: "query",
       icon: vector ? mdiCreationOutline : mdiMagnify,
       label: vector ? "ベクトル検索:" : undefined,
@@ -74,22 +78,26 @@ const chips = computed(() => {
   }
   if (props.category) {
     list.push({
+      id: "category",
       key: "category",
       label: "カテゴリ:",
       value: categoryInfo(props.category).label,
       removeLabel: "カテゴリ絞り込みを解除",
     });
   }
-  if (props.tag) {
+  for (const tag of props.tags) {
     list.push({
+      id: `tag:${tag}`,
       key: "tag",
+      tag,
       label: "タグ:",
-      value: `#${props.tag}`,
-      removeLabel: "タグ絞り込みを解除",
+      value: `#${tag}`,
+      removeLabel: `タグ「${tag}」の絞り込みを解除`,
     });
   }
   if (props.author) {
     list.push({
+      id: "author",
       key: "author",
       label: "質問者:",
       value: `@${props.author}`,
@@ -99,6 +107,7 @@ const chips = computed(() => {
   const tab = QUESTION_TABS.find((t) => t.value === props.tab);
   if (tab && tab.value !== "all")
     list.push({
+      id: "tab",
       key: "tab",
       label: "状態:",
       value: tab.label,

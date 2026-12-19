@@ -71,7 +71,7 @@
             :open="filterMenuOpen"
             :tab="appliedTab"
             :category="appliedCategory"
-            :tag="appliedTag"
+            :tags="appliedTags"
             :author="appliedAuthor"
             @close="filterMenuOpen = false"
             @apply="applyFilters"
@@ -93,7 +93,11 @@ import { type LocationQueryRaw, useRoute, useRouter } from "vue-router";
 
 import { hasPostText, postTextLength } from "@/lib/post";
 import { QUESTION_TABS, MAX_SEARCH_LENGTH, type QuestionTab } from "@/lib/question";
-import { parseQuestionSearchQuery, updateQuestionSearch } from "@/lib/questionRoutes";
+import {
+  parseQuestionSearchQuery,
+  updateQuestionSearch,
+  withQuestionTags,
+} from "@/lib/questionRoutes";
 import type { Category } from "@/types/question";
 
 import SearchFilterPanel from "./SearchFilterPanel.vue";
@@ -112,14 +116,14 @@ const appliedTab = computed(() =>
 );
 const appliedText = computed(() => appliedQuery.value.query ?? "");
 const appliedCategory = computed(() => appliedQuery.value.category);
-const appliedTag = computed(() => appliedQuery.value.tag ?? "");
+const appliedTags = computed(() => appliedQuery.value.tags);
 const appliedAuthor = computed(() => appliedQuery.value.author ?? "");
 
 const activeFilterCount = computed(
   () =>
     (appliedTab.value === "all" ? 0 : 1) +
     (appliedCategory.value ? 1 : 0) +
-    (appliedTag.value ? 1 : 0) +
+    (appliedTags.value.length > 0 ? 1 : 0) +
     (appliedAuthor.value ? 1 : 0),
 );
 
@@ -165,14 +169,17 @@ function clearSearch() {
   if (appliedText.value) navigateHome(updateQuestionSearch(homeQuery.value, { query: "" }));
 }
 
-function applyFilters(filters: {
+function applyFilters({
+  tags,
+  ...filters
+}: {
   tab?: QuestionTab;
   category?: Category;
-  tag?: string;
+  tags: string[];
   author?: string;
 }) {
   filterMenuOpen.value = false;
-  navigateHome({ ...homeQuery.value, ...filters });
+  navigateHome(withQuestionTags({ ...homeQuery.value, ...filters }, tags));
 }
 </script>
 
