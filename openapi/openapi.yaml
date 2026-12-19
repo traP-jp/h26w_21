@@ -236,6 +236,140 @@ paths:
           $ref: '#/components/responses/InternalServerError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/files:
+    post:
+      operationId: uploadFile
+      summary: ファイルをアップロードする
+      description: |
+        質問や回答に添付するファイルをアップロードし、メタデータを返す。
+        multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定、空ファイル（0 バイト）は 400 になる。
+        ファイル種別は制限せず全形式を受け付ける。1 ファイルの上限は 30 MiB で、超過時は 413 になる。
+        返された id を使って質問・回答の Markdown 本文に {origin}/files/{id} を記載することで、traq-markdown-it の埋め込みファイル抽出と連携できる。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: アップロードするファイル（1 バイト以上 30 MiB 以下）
+      responses:
+        '201':
+          description: アップロードしたファイルのメタデータ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/FilePayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/FileId'
+    get:
+      operationId: getFile
+      summary: ファイル本体を取得する
+      description: |
+        指定されたファイル ID のバイナリ本体をストレージから中継して返す。
+        Stored XSS 対策として常に Content-Disposition: attachment、X-Content-Type-Options: nosniff、Content-Security-Policy: default-src 'none'; sandbox を付与する。
+        ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+      responses:
+        '200':
+          description: ファイルのバイナリ本体
+          headers:
+            Cache-Control:
+              description: ブラウザーキャッシュ制御ヘッダー（private, max-age=86400）
+              schema:
+                type: string
+            Content-Disposition:
+              description: ダウンロードを強制する Content-Disposition ヘッダー（attachment; filename=...）
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: MIME スニッフィング防止ヘッダー（nosniff）
+              schema:
+                type: string
+            Content-Security-Policy:
+              description: スクリプト実行等を禁止するサンドボックスヘッダー（default-src 'none'; sandbox）
+              schema:
+                type: string
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteFile
+      summary: 自分がアップロードしたファイルを削除する
+      description: |
+        指定されたファイルのメタデータと本体を削除する。
+        アップロードした本人以外は 403、存在しない場合は 404 になる。
+      responses:
+        '204':
+          description: 削除完了
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/files/{fileId}/meta:
+    parameters:
+      - $ref: '#/components/parameters/FileId'
+    get:
+      operationId: getFileMeta
+      summary: ファイルのメタデータを取得する
+      description: 指定されたファイル ID のファイル名、MIME タイプ、サイズ、アップロード者情報、削除権限を返す。
+      responses:
+        '200':
+          description: ファイルのメタデータ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/questions:
     get:
       operationId: listQuestions
@@ -772,6 +906,13 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/PostId'
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+      schema:
+        $ref: '#/components/schemas/FileId'
   responses:
     MemberProfile:
       description: 自分の現在のプロフィール
@@ -816,13 +957,19 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
     NotFound:
-      description: 指定された質問、回答、またはスタンプが存在しない
+      description: 指定された質問、回答、スタンプ、またはファイルが存在しない
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
     PayloadTooLarge:
       description: リクエストボディが 1 MiB を超えている
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    FilePayloadTooLarge:
+      description: アップロードされたファイルが 30 MiB を超えている
       content:
         application/json:
           schema:
@@ -834,7 +981,7 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
     ServiceUnavailable:
-      description: ベクトル検索やスタンプ連携などの依存機能が一時的に利用できない、または未設定
+      description: ベクトル検索、スタンプ連携、またはファイルストレージなどの依存機能が一時的に利用できない、または未設定
       content:
         application/json:
           schema:
@@ -1284,6 +1431,56 @@ components:
         isAuthor:
           type: boolean
           description: 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。
+    FileId:
+      type: string
+      format: uuid
+      minLength: 36
+      maxLength: 36
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      description: ファイルを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+    FilePermissions:
+      type: object
+      required: [canDelete]
+      properties:
+        canDelete:
+          type: boolean
+          description: 閲覧者がこのファイルをアップロードした本人なら true。
+    FileMeta:
+      type: object
+      required: [id, name, mime, size, uploader, createdAt, permissions]
+      examples:
+        - id: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+          name: screenshot.png
+          mime: image/png
+          size: 12345
+          uploader: { traqId: alice, displayName: Alice }
+          createdAt: '2026-12-19T03:00:00.000000Z'
+          permissions: { canDelete: true }
+      properties:
+        id:
+          $ref: '#/components/schemas/FileId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: ファイル名。制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列。
+        mime:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: '判定された MIME タイプ（例: image/png、application/octet-stream）。'
+        size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 31457280
+          description: ファイルサイズ（バイト単位）。1 バイト以上 30 MiB 以下。
+        uploader:
+          $ref: '#/components/schemas/MemberProfile'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        permissions:
+          $ref: '#/components/schemas/FilePermissions'
     ApiError:
       type: object
       required: [message]

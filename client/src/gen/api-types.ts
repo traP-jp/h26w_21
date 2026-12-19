@@ -128,6 +128,82 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * ファイルをアップロードする
+     * @description 質問や回答に添付するファイルをアップロードし、メタデータを返す。
+     *     multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定、空ファイル（0 バイト）は 400 になる。
+     *     ファイル種別は制限せず全形式を受け付ける。1 ファイルの上限は 30 MiB で、超過時は 413 になる。
+     *     返された id を使って質問・回答の Markdown 本文に {origin}/files/{id} を記載することで、traq-markdown-it の埋め込みファイル抽出と連携できる。
+     */
+    post: operations["uploadFile"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files/{fileId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * ファイル本体を取得する
+     * @description 指定されたファイル ID のバイナリ本体をストレージから中継して返す。
+     *     Stored XSS 対策として常に Content-Disposition: attachment、X-Content-Type-Options: nosniff、Content-Security-Policy: default-src 'none'; sandbox を付与する。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     */
+    get: operations["getFile"];
+    put?: never;
+    post?: never;
+    /**
+     * 自分がアップロードしたファイルを削除する
+     * @description 指定されたファイルのメタデータと本体を削除する。
+     *     アップロードした本人以外は 403、存在しない場合は 404 になる。
+     */
+    delete: operations["deleteFile"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files/{fileId}/meta": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * ファイルのメタデータを取得する
+     * @description 指定されたファイル ID のファイル名、MIME タイプ、サイズ、アップロード者情報、削除権限を返す。
+     */
+    get: operations["getFileMeta"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/questions": {
     parameters: {
       query?: never;
@@ -702,6 +778,46 @@ export interface components {
       /** @description 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。 */
       isAuthor: boolean;
     };
+    /**
+     * Format: uuid
+     * @description ファイルを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+     */
+    FileId: string;
+    FilePermissions: {
+      /** @description 閲覧者がこのファイルをアップロードした本人なら true。 */
+      canDelete: boolean;
+    };
+    /**
+     * @example {
+     *       "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *       "name": "screenshot.png",
+     *       "mime": "image/png",
+     *       "size": 12345,
+     *       "uploader": {
+     *         "traqId": "alice",
+     *         "displayName": "Alice"
+     *       },
+     *       "createdAt": "2026-12-19T03:00:00.000000Z",
+     *       "permissions": {
+     *         "canDelete": true
+     *       }
+     *     }
+     */
+    FileMeta: {
+      id: components["schemas"]["FileId"];
+      /** @description ファイル名。制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列。 */
+      name: string;
+      /** @description 判定された MIME タイプ（例: image/png、application/octet-stream）。 */
+      mime: string;
+      /**
+       * Format: int64
+       * @description ファイルサイズ（バイト単位）。1 バイト以上 30 MiB 以下。
+       */
+      size: number;
+      uploader: components["schemas"]["MemberProfile"];
+      createdAt: components["schemas"]["UtcTimestamp"];
+      permissions: components["schemas"]["FilePermissions"];
+    };
     ApiError: {
       message: string;
     };
@@ -770,7 +886,7 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description 指定された質問、回答、またはスタンプが存在しない */
+    /** @description 指定された質問、回答、スタンプ、またはファイルが存在しない */
     NotFound: {
       headers: {
         [name: string]: unknown;
@@ -788,6 +904,15 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
+    /** @description アップロードされたファイルが 30 MiB を超えている */
+    FilePayloadTooLarge: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
     /** @description サーバーで予期しない障害が発生した */
     InternalServerError: {
       headers: {
@@ -797,7 +922,7 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description ベクトル検索やスタンプ連携などの依存機能が一時的に利用できない、または未設定 */
+    /** @description ベクトル検索、スタンプ連携、またはファイルストレージなどの依存機能が一時的に利用できない、または未設定 */
     ServiceUnavailable: {
       headers: {
         [name: string]: unknown;
@@ -810,6 +935,8 @@ export interface components {
   parameters: {
     QuestionId: components["schemas"]["PostId"];
     AnswerId: components["schemas"]["PostId"];
+    /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+    FileId: components["schemas"]["FileId"];
   };
   requestBodies: never;
   headers: never;
@@ -1017,6 +1144,135 @@ export interface operations {
         };
         content: {
           "image/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  uploadFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /**
+           * Format: binary
+           * @description アップロードするファイル（1 バイト以上 30 MiB 以下）
+           */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description アップロードしたファイルのメタデータ */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FileMeta"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      413: components["responses"]["FilePayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ファイルのバイナリ本体 */
+      200: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          /** @description ダウンロードを強制する Content-Disposition ヘッダー（attachment; filename=...） */
+          "Content-Disposition"?: string;
+          /** @description MIME スニッフィング防止ヘッダー（nosniff） */
+          "X-Content-Type-Options"?: string;
+          /** @description スクリプト実行等を禁止するサンドボックスヘッダー（default-src 'none'; sandbox） */
+          "Content-Security-Policy"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  deleteFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 削除完了 */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getFileMeta: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ファイルのメタデータ */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FileMeta"];
         };
       };
       400: components["responses"]["BadRequest"];

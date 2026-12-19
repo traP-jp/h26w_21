@@ -188,3 +188,37 @@
   "count": 2
 }
 ```
+
+## `FileMeta`
+
+アップロードされたファイルのメタデータを表します。`POST /api/files`、`GET /api/files/{fileId}/meta` のレスポンスで使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `id` | ファイル ID（ハイフン付き 36 文字の小文字 UUID） |
+| `name` | ファイル名（制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列） |
+| `mime` | 判定された MIME タイプ |
+| `size` | ファイルサイズ（1 バイト以上 30 MiB 以下のバイト数） |
+| `uploader` | アップロードした部員の [`MemberProfile`](#memberprofile) |
+| `createdAt` | アップロード日時 |
+| `permissions` | 閲覧者の操作権限（[`FilePermissions`](#filepermissions)） |
+
+```json
+{
+  "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+  "name": "screenshot.png",
+  "mime": "image/png",
+  "size": 12345,
+  "uploader": {"traqId": "alice", "displayName": "Alice"},
+  "createdAt": "2026-12-19T03:00:00.000000Z",
+  "permissions": {"canDelete": true}
+}
+```
+
+## `FilePermissions`
+
+閲覧者がファイルに対して行える操作を表します。`FileMeta.permissions` で使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `canDelete` | 閲覧者がこのファイルをアップロードした本人なら `true` |
