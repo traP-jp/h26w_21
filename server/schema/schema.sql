@@ -4,7 +4,8 @@
 
 CREATE TABLE qa_profiles (
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
-  display_name VARCHAR(32) NOT NULL
+  display_name VARCHAR(32) NOT NULL,
+  bio VARCHAR(1000) NOT NULL DEFAULT ''
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE qa_questions (
