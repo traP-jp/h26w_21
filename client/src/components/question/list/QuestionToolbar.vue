@@ -83,14 +83,12 @@ const searchModes = computed(() => [
   },
 ]);
 
-const sortItems = computed(() => {
-  const hint = props.hasSearchText ? undefined : "検索語を入力してください";
-  return QUESTION_SORTS.map((item) =>
-    item.value === "relevance" && hint
-      ? { ...item, props: { disabled: true, "aria-disabled": true, subtitle: hint } }
-      : item,
-  );
-});
+// 関連度順は検索語があるときだけ意味を持つので、検索語がなければ選択肢に出さない。
+const sortItems = computed(() =>
+  props.hasSearchText
+    ? QUESTION_SORTS
+    : QUESTION_SORTS.filter((item) => item.value !== "relevance"),
+);
 
 const emit = defineEmits<{
   "update:tab": [value: QuestionTab];
