@@ -127,7 +127,7 @@ export function updateTags(current: readonly string[], values: readonly string[]
   return [...retained, ...next];
 }
 
-export const MAX_SEARCH_LENGTH = 120;
+export const MAX_SEARCH_LENGTH = 500;
 export const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 export function normalizeAuthor(input: string) {
