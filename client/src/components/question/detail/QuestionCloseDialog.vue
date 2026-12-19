@@ -40,7 +40,16 @@
               :disabled="closing"
               @click="insertTemplate(text)"
             >
-              {{ text }}
+              <template v-for="(part, i) in splitStamps(text)" :key="i">
+                <img
+                  v-if="'stamp' in part"
+                  class="template-stamp"
+                  :src="stampImageUrl(part.stamp.id)"
+                  :alt="`:${part.stamp.name}:`"
+                  :title="`:${part.stamp.name}:`"
+                />
+                <template v-else>{{ part.text }}</template>
+              </template>
             </button>
           </div>
         </FormField>
@@ -74,13 +83,18 @@
 
 <script setup lang="ts">
 import { mdiClose } from "@mdi/js";
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
 
 import FormField from "@/components/common/FormField.vue";
 import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
+import { loadCatalog, splitStamps, stampImageUrl } from "@/lib/stamps";
 
 // よく使う書き出し。押すとコメント欄の先頭に入る。
-const TEMPLATES = ["解決しました！ありがとうございました。", "自己解決しました。"];
+// スタンプは本番の traQ にあるもの。一覧に無い環境（モックなど）では、ボタンでも本文でも文字のまま表示される。
+const TEMPLATES = [
+  "解決しました！ありがとうございました :thanks-nya:",
+  "自己解決しました :itsumo-sumanai-nya:",
+];
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{
@@ -106,6 +120,14 @@ const thanksError = computed(() => {
 });
 const canConfirm = computed(
   () => !props.closing && hasPostText(thanks.value) && length.value <= MAX_BODY_LENGTH,
+);
+
+watch(
+  open,
+  (value) => {
+    if (value) void loadCatalog().catch(() => undefined);
+  },
+  { immediate: true },
 );
 
 function insertTemplate(text: string) {
@@ -165,6 +187,13 @@ function confirm() {
   line-height: 18px;
   color: var(--text-secondary);
   cursor: pointer;
+}
+
+.template-stamp {
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  vertical-align: top;
 }
 
 .template:hover:not(:disabled) {
