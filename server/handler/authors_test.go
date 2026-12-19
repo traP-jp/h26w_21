@@ -74,6 +74,10 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 	if !slices.Equal(kana.Items, []handler.MemberProfile{{TraqID: "user_01", DisplayName: "パス_100%!"}}) {
 		t.Fatalf("authors kana/wildcard = %+v", kana.Items)
 	}
+	halfKana := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query="+url.QueryEscape("ﾊﾟｽ_100%!"), bob, "", http.StatusOK))
+	if !slices.Equal(halfKana.Items, []handler.MemberProfile{{TraqID: "user_01", DisplayName: "パス_100%!"}}) {
+		t.Fatalf("authors half-width kana = %+v", halfKana.Items)
+	}
 
 	// 先頭の @ は自動除去しない（該当なし 200 空配列）
 	atSign := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query="+url.QueryEscape("@alice"), bob, "", http.StatusOK))
