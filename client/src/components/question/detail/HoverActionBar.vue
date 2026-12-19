@@ -153,9 +153,8 @@ function copyMarkdown() {
   gap: 2px;
   height: 28px;
   padding-inline: 4px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background-color: var(--surface);
+  background-color: var(--surface-hover);
   box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
 }
 
@@ -163,7 +162,7 @@ function copyMarkdown() {
   width: 1px;
   height: 14px;
   margin-inline: 2px;
-  background-color: var(--border);
+  background-color: var(--primary-border);
 }
 
 .action-btn {
@@ -175,7 +174,7 @@ function copyMarkdown() {
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--primary);
   cursor: pointer;
   position: relative;
 }

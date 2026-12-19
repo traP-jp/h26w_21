@@ -1,7 +1,7 @@
 import type { components, operations } from "@/gen/api-types";
 
 type Schemas = components["schemas"];
-export type Category = Schemas["Category"];
+export type Category = "creation" | "programming" | "study" | "life" | "relationship" | "other";
 export type StampReaction = Schemas["StampReaction"];
 // 現行の Go API では省略されるプレビュー用の情報。
 export type QuestionExtras = { bodyPreview?: string; interestPreview?: MemberProfile[] };

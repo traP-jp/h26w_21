@@ -184,7 +184,7 @@ const chips = computed(() => {
 }
 
 .chip-remove:hover {
-  background-color: rgba(0, 91, 172, 0.12);
+  background-color: rgba(var(--v-theme-primary), 0.12);
 }
 
 .clear-all-btn {
