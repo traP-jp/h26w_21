@@ -3,7 +3,7 @@
     class="post-form"
     :class="{ 'is-reply': isReply, 'is-creating': creating }"
     novalidate
-    @submit.prevent="emit('submit')"
+    @submit.prevent="!uploading && emit('submit')"
   >
     <slot />
 
@@ -15,6 +15,7 @@
     >
       <PostBodyEditor
         v-model="body"
+        v-model:uploading="uploading"
         :input-id="id"
         :error-id="invalid ? errorId : undefined"
         :label="isReply ? '回答本文' : undefined"
@@ -50,7 +51,7 @@
         color="primary"
         height="40"
         :loading="saving"
-        :disabled="disabled"
+        :disabled="disabled || uploading"
       >
         {{ submitLabels[mode] }}
       </v-btn>
@@ -60,7 +61,7 @@
 
 <script setup lang="ts">
 import { mdiCheckCircleOutline } from "@mdi/js";
-import { computed, useId } from "vue";
+import { computed, ref, useId } from "vue";
 
 import FormField from "@/components/common/FormField.vue";
 import { MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
@@ -89,6 +90,8 @@ const emit = defineEmits<{ submit: []; cancel: []; close: [] }>();
 const isReply = computed(() => props.mode === "reply");
 const creating = computed(() => props.mode === "create-question");
 const errorId = useId();
+// 添付のアップロードが終わるまでは送らない（URL が本文に入る前に投稿されるのを防ぐ）。
+const uploading = ref(false);
 const bodyCounter = computed(
   () =>
     `${postTextLength(body.value).toLocaleString("ja-JP")} / ${MAX_BODY_LENGTH.toLocaleString("ja-JP")}`,

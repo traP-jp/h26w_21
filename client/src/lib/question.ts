@@ -4,8 +4,13 @@ import type { Category, QuestionSort } from "@/types/question";
 
 import { postTextLength } from "./post";
 
+// 添付ファイルの URL（`{オリジン}/files/{UUID}`）。一覧の抜粋には出さない。
+const FILE_URL_PATTERN =
+  /https?:\/\/[^\s/]+\/files\/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/giu;
+
 export function bodyPreview(body: string) {
-  const chars = Array.from(body.trim().replace(/\s+/gu, " "));
+  const text = body.replace(FILE_URL_PATTERN, "");
+  const chars = Array.from(text.trim().replace(/\s+/gu, " "));
   return chars.slice(0, 30).join("") + (chars.length > 30 ? "..." : "");
 }
 

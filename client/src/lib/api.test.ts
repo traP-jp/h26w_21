@@ -23,7 +23,8 @@ beforeEach(async () => {
   api = await import("./api");
   const { questionHandlers } = await import("@/mocks/handlers/questions");
   const { questionDetailHandlers } = await import("@/mocks/handlers/questionDetail");
-  server.resetHandlers(...questionHandlers, ...questionDetailHandlers);
+  const { fileHandlers } = await import("@/mocks/handlers/files");
+  server.resetHandlers(...questionHandlers, ...questionDetailHandlers, ...fileHandlers);
 });
 
 afterAll(() => {
@@ -455,4 +456,36 @@ test("ベクトル検索と関連度順ソート、不正な併用を検証す�
     400,
   );
   await expectApiError(api.getQuestions({ sort: "relevance" }, signal), 400);
+});
+
+test("ファイルをアップロードしてメタデータと本体を取得し、削除すると見つからなくなる", async () => {
+  const file = new File(["hello"], "dir/メモ.txt", { type: "text/plain" });
+  const meta = await api.uploadFile(file);
+  expect(meta).toMatchObject({
+    name: "メモ.txt",
+    mime: "text/plain",
+    size: 5,
+    uploader: viewerProfile,
+    permissions: { canDelete: true },
+  });
+  expect(await api.getFileMeta(meta.id.toUpperCase(), signal)).toEqual(meta);
+  const content = await fetch(api.fileContentUrl(meta.id));
+  expect(content.headers.get("Content-Type")).toBe("text/plain");
+  expect(content.headers.get("Content-Disposition")).toContain("attachment");
+  expect(await content.text()).toBe("hello");
+
+  await api.deleteFile(meta.id);
+  await expectApiError(api.getFileMeta(meta.id, signal), 404);
+  await expectApiError(api.deleteFile(meta.id), 404);
+  await expectApiError(api.uploadFile(new File([], "empty.txt")), 400);
+  await expectApiError(api.getFileMeta("not-a-uuid", signal), 400);
+});
+
+test("質問 42 には最初からファイルが添付されている", async () => {
+  const { attachedFileIds } = await import("./markdown");
+  const { body } = await api.getQuestionDetail(42, signal);
+  const ids = attachedFileIds(body);
+  expect(ids).toHaveLength(2);
+  const metas = await Promise.all(ids.map((id) => api.getFileMeta(id, signal)));
+  expect(metas.map((meta) => meta.mime)).toEqual(["image/svg+xml", "text/plain"]);
 });
