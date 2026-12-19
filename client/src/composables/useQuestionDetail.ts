@@ -8,9 +8,10 @@ import {
   setAnswerStamp,
   setQuestionStamp,
   setQuestionInterest,
-} from "../lib/api";
-import { rememberStamp } from "../lib/stamps";
-import type { MemberProfile, QuestionDetail, SavedPost } from "../types/question";
+} from "@/lib/api";
+import { rememberStamp } from "@/lib/stamps";
+import type { MemberProfile, QuestionDetail, SavedPost } from "@/types/question";
+
 import { useMe } from "./useMe";
 import { useRequestSignal } from "./useRequestSignal";
 

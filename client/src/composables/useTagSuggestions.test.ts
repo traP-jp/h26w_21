@@ -16,7 +16,7 @@ beforeAll(() => {
 beforeEach(async () => {
   vi.resetModules();
   ({ useTagInputSuggestions } = await import("./useTagSuggestions"));
-  const { questionHandlers } = await import("../mocks/handlers/questions");
+  const { questionHandlers } = await import("@/mocks/handlers/questions");
   server.resetHandlers(...questionHandlers);
 });
 

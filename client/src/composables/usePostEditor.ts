@@ -1,6 +1,6 @@
 import { computed, inject, ref, type InjectionKey, type Ref } from "vue";
 
-import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "../lib/post";
+import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
 
 export const postSavingKey: InjectionKey<Ref<boolean>> = Symbol("postSaving");
 export const postDirtyKey: InjectionKey<Ref<boolean>> = Symbol("postDirty");

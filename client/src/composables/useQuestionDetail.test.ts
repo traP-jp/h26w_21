@@ -3,8 +3,8 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { effectScope, nextTick, ref } from "vue";
 
-import { viewer } from "../mocks/data/questions";
-import type { StampReaction } from "../types/question";
+import { viewer } from "@/mocks/data/questions";
+import type { StampReaction } from "@/types/question";
 
 const API_BASE = "http://localhost:8080";
 const server = setupServer();
@@ -29,8 +29,8 @@ beforeEach(async () => {
   vi.resetModules();
   ({ useQuestionDetail } = await import("./useQuestionDetail"));
   ({ useMe } = await import("./useMe"));
-  const { questionHandlers } = await import("../mocks/handlers/questions");
-  const { questionDetailHandlers } = await import("../mocks/handlers/questionDetail");
+  const { questionHandlers } = await import("@/mocks/handlers/questions");
+  const { questionDetailHandlers } = await import("@/mocks/handlers/questionDetail");
   server.resetHandlers(...questionHandlers, ...questionDetailHandlers);
 });
 

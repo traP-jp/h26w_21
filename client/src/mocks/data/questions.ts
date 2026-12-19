@@ -1,5 +1,5 @@
-import type { components } from "../../gen/api-types";
-import type { StampReaction } from "../../types/question";
+import type { components } from "@/gen/api-types";
+import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };

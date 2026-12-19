@@ -1,4 +1,5 @@
-import type { Category, QuestionSort, QuestionSummary } from "../types/question";
+import type { Category, QuestionSort, QuestionSummary } from "@/types/question";
+
 import { postTextLength } from "./post";
 
 export function bodyPreview(body: string) {

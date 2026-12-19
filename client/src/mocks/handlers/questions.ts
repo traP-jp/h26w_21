@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw/http";
 
-import { apiBase } from "../../lib/api";
-import { validPostText } from "../../lib/post";
+import { apiBase } from "@/lib/api";
+import { validPostText } from "@/lib/post";
 import {
   DEFAULT_QUESTION_PAGE_SIZE,
   isCategory,
@@ -10,9 +10,10 @@ import {
   normalizeForSearch,
   MAX_SEARCH_LENGTH,
   QUESTION_SORTS,
-} from "../../lib/question";
-import type { QuestionSummary, QuestionsQuery } from "../../types/question";
-import { type MockQuestionRecord, mockQuestions } from "../data/questions";
+} from "@/lib/question";
+import { type MockQuestionRecord, mockQuestions } from "@/mocks/data/questions";
+import type { QuestionSummary, QuestionsQuery } from "@/types/question";
+
 import {
   type Schemas,
   findQuestion,

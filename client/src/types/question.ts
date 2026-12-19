@@ -1,4 +1,4 @@
-import type { components, operations } from "../gen/api-types";
+import type { components, operations } from "@/gen/api-types";
 
 type Schemas = components["schemas"];
 export type Category = Schemas["Category"];

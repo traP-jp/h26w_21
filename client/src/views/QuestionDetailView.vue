@@ -98,13 +98,13 @@
 import { ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import PostEditor from "../components/PostEditor.vue";
-import QuestionCloseDialog from "../components/QuestionCloseDialog.vue";
-import QuestionLayout from "../components/QuestionLayout.vue";
-import QuestionPost from "../components/QuestionPost.vue";
-import { useQuestionDetail } from "../composables/useQuestionDetail";
-import { useScrollRestoration } from "../composables/useScrollRestoration";
-import { questionCategoryLocation } from "../lib/questionRoutes";
+import QuestionLayout from "@/components/layout/QuestionLayout.vue";
+import PostEditor from "@/components/post/PostEditor.vue";
+import QuestionCloseDialog from "@/components/question/detail/QuestionCloseDialog.vue";
+import QuestionPost from "@/components/question/detail/QuestionPost.vue";
+import { useQuestionDetail } from "@/composables/useQuestionDetail";
+import { useScrollRestoration } from "@/composables/useScrollRestoration";
+import { questionCategoryLocation } from "@/lib/questionRoutes";
 
 const route = useRoute();
 const closeDialogOpen = ref(false);

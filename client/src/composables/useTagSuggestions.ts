@@ -1,8 +1,9 @@
 import { computed, ref, watch } from "vue";
 
-import { getTags } from "../lib/api";
-import { validPostText } from "../lib/post";
-import { MAX_TAG_LENGTH, normalizeForSearch, normalizeTag } from "../lib/question";
+import { getTags } from "@/lib/api";
+import { validPostText } from "@/lib/post";
+import { MAX_TAG_LENGTH, normalizeForSearch, normalizeTag } from "@/lib/question";
+
 import { useSuggestions, type SuggestionWatchOptions } from "./useSuggestions";
 
 export function useTagSuggestions(input: () => string, options?: SuggestionWatchOptions) {
