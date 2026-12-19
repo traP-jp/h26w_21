@@ -160,7 +160,7 @@ function onTabUpdate(value: unknown) {
 }
 
 .search-controls :deep(.v-field__input) {
-  min-height: 32px;
+  min-height: 40px;
   padding-block: 0;
 }
 
