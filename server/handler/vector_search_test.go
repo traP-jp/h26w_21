@@ -390,7 +390,7 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		e := testRouterWithVectorIndex(db, index)
 
 		// q1, q2 は同スコア (0.8)、q3 は高スコア (1.0)
-		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"programming","tags":["Go"]}`)
+		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"programming","tags":["Go","Docker"]}`)
 		q2 := postQuestion(t, e, alice, `{"title":"q2","body":"tie topic","category":"programming","tags":["Go"]}`)
 		q3 := postQuestion(t, e, bob, `{"title":"q3","body":"top topic","category":"relationship","tags":["Vue"]}`)
 
