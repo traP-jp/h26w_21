@@ -148,8 +148,8 @@ export function authorValidationError(author: string) {
 
 export const QUESTION_TABS = [
   { value: "all", label: "すべて" },
-  { value: "unanswered", label: "未回答" },
   { value: "open", label: "受付中" },
+  { value: "unanswered", label: "未回答" },
   { value: "closed", label: "クローズ済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
