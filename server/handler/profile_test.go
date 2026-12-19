@@ -94,7 +94,7 @@ func TestProfileWithMySQL(t *testing.T) {
 		db, dsn := startTestDatabase(t)
 		e := testRouter(db)
 
-		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 		apiRequest(t, e, http.MethodPost, path+"/answers", alice, `{"body":"回答"}`, http.StatusCreated)
 
