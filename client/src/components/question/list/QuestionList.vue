@@ -43,7 +43,7 @@
 
   <div v-else class="empty-box" role="status">
     <v-icon :icon="mdiMagnify" size="28" color="muted" aria-hidden="true" />
-    <p class="empty-text">条件に一致する質問がありません。</p>
+    <p class="empty-text">{{ emptyText }}</p>
     <v-btn
       v-if="hasFilters"
       variant="flat"
@@ -64,12 +64,16 @@ import type { QuestionSummary } from "@/types/question";
 
 import QuestionCard from "./QuestionCard.vue";
 
-defineProps<{
-  questions: QuestionSummary[];
-  isLoading: boolean;
-  errorMessage: string;
-  hasFilters?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    questions: QuestionSummary[];
+    isLoading: boolean;
+    errorMessage: string;
+    hasFilters?: boolean;
+    emptyText?: string;
+  }>(),
+  { emptyText: "条件に一致する質問がありません。" },
+);
 
 const emit = defineEmits<{
   retry: [];

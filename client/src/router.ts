@@ -19,6 +19,11 @@ const router = createRouter({
       component: HomeView,
     },
     {
+      path: "/interests",
+      name: "interests",
+      component: () => import("./views/InterestsView.vue"),
+    },
+    {
       path: "/profile",
       name: "profile",
       component: PlaceholderView,

@@ -13,6 +13,7 @@ import {
 import { rememberStamp } from "@/lib/stamps";
 import type { MemberProfile, QuestionDetail, SavedPost } from "@/types/question";
 
+import { refreshInterestUnread } from "./useInterestUnread";
 import { useMe } from "./useMe";
 import { useRequestSignal } from "./useRequestSignal";
 
@@ -84,6 +85,7 @@ export function useQuestionDetail(questionId: () => number) {
     try {
       const { unreadCount } = await markQuestionRead(id);
       if (questionId() === id && question.value) question.value.unreadCount = unreadCount;
+      void refreshInterestUnread();
     } catch {
       // 既読化は表示に必須ではないため、エラーは出さない。
     }
@@ -187,6 +189,7 @@ export function useQuestionDetail(questionId: () => number) {
         question.value.interestedMembers = updated.interestedMembers;
         question.value.unreadCount = updated.unreadCount;
       }
+      void refreshInterestUnread();
     } catch (cause) {
       if (questionId() === id) {
         actionError.value =

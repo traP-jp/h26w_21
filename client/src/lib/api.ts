@@ -80,6 +80,13 @@ export async function getQuestions(
   return unwrap(await api.GET("/api/questions", { params: { query }, signal }));
 }
 
+export async function getMyInterests(
+  query: NonNullable<paths["/api/me/interests"]["get"]["parameters"]["query"]>,
+  signal?: AbortSignal,
+) {
+  return unwrap(await api.GET("/api/me/interests", { params: { query }, signal }));
+}
+
 export async function setQuestionInterest(questionId: number, interested: boolean) {
   const params = { path: { questionId } };
   return unwrap(

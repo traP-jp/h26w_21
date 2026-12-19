@@ -4,6 +4,7 @@ import { ApiError, getQuestions, setQuestionInterest } from "@/lib/api";
 import { DEFAULT_QUESTION_PAGE_SIZE } from "@/lib/question";
 import type { QuestionFilters, QuestionSummary } from "@/types/question";
 
+import { refreshInterestUnread } from "./useInterestUnread";
 import { useRequestSignal } from "./useRequestSignal";
 
 type InterestState = Pick<
@@ -11,7 +12,41 @@ type InterestState = Pick<
   "interested" | "interestCount" | "interestedMembers" | "unreadCount"
 >;
 
+type QuestionPage = { items: QuestionSummary[]; total: number };
+
+type QuestionPageOptions<T> = {
+  /** 取得に失敗したときの文言。undefined なら例外のメッセージを使う。 */
+  errorMessage?: (cause: unknown, source: T) => string | undefined;
+  /** 「気になる」を切り替えたあと、並び順が変わるので取り直すかどうか。 */
+  reloadAfterInterest?: (source: T) => boolean;
+};
+
 export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
+  return useQuestionPages(
+    filters,
+    ({ query, mode, ...otherFilters }, page, signal) => {
+      const search = mode === "vector" ? { vectorQuery: query } : { fullText: query };
+      return getQuestions(
+        { ...otherFilters, ...search, page, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
+        signal,
+      );
+    },
+    {
+      errorMessage: (cause, { mode, query }) =>
+        mode === "vector" && query && cause instanceof ApiError && cause.status === 503
+          ? "現在、ベクトル検索を利用できません。字句検索に切り替えるか、時間をおいて再試行してください。"
+          : undefined,
+      reloadAfterInterest: ({ sort }) => sort === "interest",
+    },
+  );
+}
+
+/** source が変わるたびに 1 ページ目から質問を取り直し、ページ送りと「気になる」の切り替えを扱う。 */
+export function useQuestionPages<T>(
+  source: Readonly<Ref<T>>,
+  fetchPage: (source: T, page: number, signal: AbortSignal) => Promise<QuestionPage>,
+  options: QuestionPageOptions<T> = {},
+) {
   const page = ref(1);
   const questions = ref<QuestionSummary[]>([]);
   const totalQuestions = ref(0);
@@ -28,7 +63,7 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   }
 
   watch(
-    filters,
+    source,
     () => {
       page.value = 1;
     },
@@ -36,7 +71,7 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   );
 
   watch(
-    [filters, page, reloadKey],
+    [source, page, reloadKey],
     async ([criteria, requestedPage]) => {
       const signal = useRequestSignal();
 
@@ -45,12 +80,7 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       errorMessage.value = "";
 
       try {
-        const { query, mode, ...otherFilters } = criteria;
-        const search = mode === "vector" ? { vectorQuery: query } : { fullText: query };
-        const result = await getQuestions(
-          { ...otherFilters, ...search, page: requestedPage, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
-          signal,
-        );
+        const result = await fetchPage(criteria, requestedPage, signal);
         if (signal.aborted) return;
 
         const lastPage = Math.max(1, Math.ceil(result.total / DEFAULT_QUESTION_PAGE_SIZE));
@@ -67,14 +97,8 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       } catch (cause) {
         if (!signal.aborted) {
           errorMessage.value =
-            criteria.mode === "vector" &&
-            criteria.query &&
-            cause instanceof ApiError &&
-            cause.status === 503
-              ? "現在、ベクトル検索を利用できません。字句検索に切り替えるか、時間をおいて再試行してください。"
-              : cause instanceof Error
-                ? cause.message
-                : "質問の読み込みに失敗しました。";
+            options.errorMessage?.(cause, criteria) ??
+            (cause instanceof Error ? cause.message : "質問の読み込みに失敗しました。");
         }
       } finally {
         if (!signal.aborted) isLoading.value = false;
@@ -99,8 +123,9 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
         item.id === questionId ? { ...item, ...updated } : item,
       );
 
-      // 気になる数で順位が変わる場合はページをまたぐ移動も反映する。
-      if (filters.value.sort === "interest") reload();
+      void refreshInterestUnread();
+      // 順位が変わる場合はページをまたぐ移動も反映する。
+      if (options.reloadAfterInterest?.(source.value)) reload();
     } catch {
       showInterestError.value = true;
     } finally {
