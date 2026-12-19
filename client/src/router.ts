@@ -46,6 +46,11 @@ const router = createRouter({
       component: () => import("./views/QuestionDetailView.vue"),
     },
     {
+      path: "/files/:id",
+      name: "file",
+      component: () => import("./views/FileView.vue"),
+    },
+    {
       path: "/:pathMatch(.*)*",
       name: "not-found",
       component: PlaceholderView,

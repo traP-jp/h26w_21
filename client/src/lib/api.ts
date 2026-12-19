@@ -168,3 +168,36 @@ export async function setQuestionStamp(questionId: number, stampId: string, stam
       : await api.DELETE("/api/questions/{questionId}/stamps/{stampId}", { params }),
   );
 }
+
+export type FileMeta = components["schemas"]["FileMeta"];
+
+/** ファイル本体の URL。`Content-Disposition: attachment` なので、開くとダウンロードになる。 */
+export function fileContentUrl(fileId: string) {
+  return `${apiBase}/api/files/${encodeURIComponent(fileId)}`;
+}
+
+export async function uploadFile(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return unwrap(
+    await api.POST("/api/files", {
+      // openapi-fetch の型は file を string として扱うため、FormData をそのまま送る。
+      body: body as unknown as { file: string },
+      bodySerializer: (value) => value as unknown as FormData,
+    }),
+  );
+}
+
+export async function getFileMeta(fileId: string, signal?: AbortSignal) {
+  return unwrap(
+    await api.GET("/api/files/{fileId}/meta", { params: { path: { fileId } }, signal }),
+  );
+}
+
+export async function deleteFile(fileId: string) {
+  const { response, error } = await api.DELETE("/api/files/{fileId}", {
+    params: { path: { fileId } },
+  });
+  // 成功時は 204 で本文がないため、unwrap は使わない。
+  if (!response.ok) unwrap({ error, response });
+}

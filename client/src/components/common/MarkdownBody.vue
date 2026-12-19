@@ -1,5 +1,6 @@
 <template>
-  <div class="markdown-body" @click="toggleSpoiler" v-html="html" />
+  <div class="markdown-body" @click="toggleSpoiler" v-html="rendered.html" />
+  <FileAttachmentList :file-ids="rendered.fileIds" />
 </template>
 
 <script setup lang="ts">
@@ -7,11 +8,12 @@ import "@traptitech/traq-markdown-it/index.css";
 import "katex/dist/katex.min.css";
 import { computed, watchEffect } from "vue";
 
+import FileAttachmentList from "@/components/file/FileAttachmentList.vue";
 import { hasStampSyntax, renderMarkdown } from "@/lib/markdown";
 import { loadCatalog } from "@/lib/stamps";
 
 const props = defineProps<{ body: string }>();
-const html = computed(() => renderMarkdown(props.body));
+const rendered = computed(() => renderMarkdown(props.body));
 
 watchEffect(() => {
   if (hasStampSyntax(props.body)) void loadCatalog().catch(() => undefined);

@@ -1,4 +1,5 @@
 import type { components } from "@/gen/api-types";
+import { fileEmbedUrl } from "@/lib/markdown";
 import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
@@ -32,6 +33,10 @@ function countUnread(question: MockQuestionRecord) {
 }
 
 const createdAt = "2026-12-12T09:30:00.000000Z";
+
+// 質問 42 に最初から添付しておくファイル。本体は mocks/data/files.ts に置く。
+export const SEEDED_IMAGE_ID = "3f0b6a52-6f2e-4c1d-9a3b-2d5f7e8c9a10";
+export const SEEDED_LOG_ID = "8d4e2c71-1b5a-4f3e-8c6d-7a9b0e1f2c34";
 
 let nextAnswerId = 1;
 export function mockAnswer(
@@ -104,6 +109,8 @@ export const mockQuestions = [
       "$ curl -i https://example.trap.jp/healthz",
       "HTTP/2 502",
       "```",
+      fileEmbedUrl(SEEDED_IMAGE_ID),
+      fileEmbedUrl(SEEDED_LOG_ID),
     ].join("\n"),
     answers: [
       mockAnswer(
