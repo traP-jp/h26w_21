@@ -408,4 +408,26 @@ describe("useQuestionDetail", () => {
       scope.stop();
     }
   });
+
+  test("未読がある質問を開くと既読にし、未読がなければ既読化を送らない", async () => {
+    const readIds: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      const match = new URL(request.url).pathname.match(/^\/api\/questions\/(\d+)\/read$/);
+      if (request.method === "POST" && match) readIds.push(match[1]);
+    });
+    const scope = effectScope();
+    try {
+      // 質問 1 は「気になる」を付けたまま、他者の回答 2 件が未読になっている。
+      const unread = scope.run(() => useQuestionDetail(() => 1))!;
+      await vi.waitFor(() => expect(unread.question.value?.unreadCount).toBe(0));
+      expect(readIds).toEqual(["1"]);
+
+      const read = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(read.question.value).toBeDefined());
+      expect(readIds).toEqual(["1"]);
+    } finally {
+      scope.stop();
+      server.events.removeAllListeners();
+    }
+  });
 });
