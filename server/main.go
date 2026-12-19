@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -57,9 +56,7 @@ func main() {
 
 	assetsDir := getenv("ASSETS_DIR", "")
 	if assetsDir != "" {
-		indexPath := filepath.Join(assetsDir, "index.html")
-		e.Static("/", assetsDir)
-		e.File("/*", indexPath)
+		registerAssets(e, assetsDir)
 		log.Printf("serving assets from %s", assetsDir)
 	}
 
@@ -68,6 +65,18 @@ func main() {
 	if err := e.Start(addr); err != nil {
 		log.Fatalf("server exited: %v", err)
 	}
+}
+
+func registerAssets(e *echo.Echo, assetsDir string) {
+	e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
+		Root:  assetsDir,
+		Index: "index.html",
+		HTML5: true,
+		Skipper: func(c echo.Context) bool {
+			p := c.Request().URL.Path
+			return p == "/api" || strings.HasPrefix(p, "/api/")
+		},
+	}))
 }
 
 func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {

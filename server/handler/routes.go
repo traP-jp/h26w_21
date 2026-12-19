@@ -53,7 +53,4 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.DELETE("/answers/:answerId/heart", h.RemoveAnswerHeart)
 	api.POST("/answers/:answerId/stamps/:stampId", h.AddAnswerStamp)
 	api.DELETE("/answers/:answerId/stamps/:stampId", h.RemoveAnswerStamp)
-
-	// 未定義の /api/... が、画面配信用の e.File("/*") に拾われて index.html を返さないようにする。
-	api.Any("/*", func(c echo.Context) error { return echo.ErrNotFound })
 }
