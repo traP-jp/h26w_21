@@ -16,6 +16,13 @@
               <v-icon :icon="item.icon" size="18" class="side-icon" />
             </template>
             <v-list-item-title class="side-label">{{ item.label }}</v-list-item-title>
+            <template v-if="item.badge" #append>
+              <span class="unread-badge">
+                <span class="d-sr-only">未読の回答</span>
+                {{ item.badge }}
+                <span class="d-sr-only">件</span>
+              </span>
+            </template>
           </v-list-item>
         </li>
       </ul>
@@ -53,6 +60,7 @@ import { mdiHelp, mdiHome, mdiStar } from "@mdi/js";
 import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
+import { refreshInterestUnread, useInterestUnread } from "@/composables/useInterestUnread";
 import { useMe } from "@/composables/useMe";
 import { CATEGORIES } from "@/lib/question";
 import {
@@ -71,8 +79,10 @@ const props = defineProps<{
 const emit = defineEmits<{ navigate: [] }>();
 
 const { me, loadMe } = useMe();
+const totalUnreadCount = useInterestUnread();
 onMounted(() => {
   void loadMe();
+  void refreshInterestUnread();
 });
 
 const route = useRoute();
@@ -113,13 +123,13 @@ const navItems = computed(() => [
     active: mineActive.value,
   },
   {
-    // 気になる質問の一覧は未実装のため、項目だけ置いておく。
     key: "interested",
-    to: undefined,
+    to: { name: "interests" },
     icon: mdiStar,
     label: "気になる質問",
-    disabled: true,
-    active: false,
+    disabled: false,
+    active: route.name === "interests",
+    badge: totalUnreadCount.value,
   },
 ]);
 
@@ -178,6 +188,19 @@ function isCategoryActive(value: Category) {
 
 .side-item.v-list-item--active .side-label {
   font-weight: 700;
+}
+
+.unread-badge {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  color: rgb(var(--v-theme-on-primary));
 }
 
 .section-title {

@@ -1,7 +1,7 @@
 <template>
   <article
     class="card"
-    :class="{ 'is-closed': question.status === 'closed' }"
+    :class="{ 'is-closed': question.status === 'closed', 'has-unread': question.unreadCount > 0 }"
     @click="navigateToDetail"
   >
     <div class="card-header">
@@ -9,7 +9,14 @@
         <v-icon :icon="category.icon" size="16" aria-hidden="true" />
         {{ category.label }}
       </span>
-      <span v-if="question.status === 'closed'" class="resolved-badge">解決済</span>
+      <!-- 未読の回答は、解決済みかどうかより優先して知らせる。 -->
+      <span v-if="question.unreadCount > 0" class="answer-count is-unread">
+        <v-icon :icon="mdiForum" size="16" aria-hidden="true" />
+        <span class="d-sr-only">未読の回答</span>
+        +{{ question.unreadCount }}
+        <span class="d-sr-only">件</span>
+      </span>
+      <span v-else-if="question.status === 'closed'" class="resolved-badge">解決済</span>
       <span v-else class="answer-count" :class="{ 'is-zero': question.answerCount === 0 }">
         <v-icon :icon="mdiForum" size="16" aria-hidden="true" />
         <span class="d-sr-only">回答数</span>
@@ -155,6 +162,13 @@ function navigateToDetail(event: MouseEvent) {
   opacity: 0.5;
 }
 
+/* 未読は、同じく赤い回答数 0 件のバッジと見分けられるよう枠線でも示す。
+   border だと幅が変わるため、内側に outline を引く。 */
+.card.has-unread {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
 .card-header {
   display: flex;
   align-items: center;
@@ -196,6 +210,11 @@ function navigateToDetail(event: MouseEvent) {
   font-weight: 700;
   line-height: 16px;
   color: var(--on-resolved);
+}
+
+.answer-count.is-unread {
+  background-color: var(--primary);
+  color: rgb(var(--v-theme-on-primary));
 }
 
 .answer-count.is-zero {
