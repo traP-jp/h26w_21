@@ -63,7 +63,6 @@ const { width } = useDisplay();
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 
 .menu-toggle {
