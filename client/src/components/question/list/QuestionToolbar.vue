@@ -1,50 +1,52 @@
 <template>
   <div class="toolbar">
-    <v-tabs
-      :model-value="tab"
-      aria-label="ステータス切り替え"
-      color="primary"
-      height="42"
-      :gap="4"
-      class="tabs"
-      @update:model-value="onTabUpdate"
-    >
-      <v-tab
-        v-for="item in QUESTION_TABS"
-        :key="item.value"
-        :value="item.value"
-        :ripple="false"
-        min-width="0"
-        class="tab-item"
+    <div class="toolbar-inner">
+      <v-tabs
+        :model-value="tab"
+        aria-label="ステータス切り替え"
+        color="primary"
+        height="42"
+        :gap="4"
+        class="tabs"
+        @update:model-value="onTabUpdate"
       >
-        {{ item.label }}
-      </v-tab>
-    </v-tabs>
+        <v-tab
+          v-for="item in QUESTION_TABS"
+          :key="item.value"
+          :value="item.value"
+          :ripple="false"
+          min-width="0"
+          class="tab-item"
+        >
+          {{ item.label }}
+        </v-tab>
+      </v-tabs>
 
-    <div class="search-controls">
-      <v-select
-        v-model="mode"
-        :items="searchModes"
-        :menu-icon="mdiChevronDown"
-        :menu-props="{
-          width: 'min(302px, calc(100vw - 40px))',
-          contentClass: 'question-select-menu search-mode-menu',
-        }"
-        single-line
-        aria-label="検索方法"
-        class="mode-select"
-      />
-      <v-select
-        v-model="sort"
-        :items="sortItems"
-        :menu-props="{ contentClass: 'question-select-menu' }"
-        item-title="label"
-        item-value="value"
-        :menu-icon="mdiChevronDown"
-        single-line
-        aria-label="並び替え"
-        class="sort-select"
-      />
+      <div class="search-controls">
+        <v-select
+          v-model="mode"
+          :items="searchModes"
+          :menu-icon="mdiChevronDown"
+          :menu-props="{
+            width: 'min(302px, calc(100vw - 40px))',
+            contentClass: 'question-select-menu search-mode-menu',
+          }"
+          single-line
+          aria-label="検索方法"
+          class="mode-select"
+        />
+        <v-select
+          v-model="sort"
+          :items="sortItems"
+          :menu-props="{ contentClass: 'question-select-menu' }"
+          item-title="label"
+          item-value="value"
+          :menu-icon="mdiChevronDown"
+          single-line
+          aria-label="並び替え"
+          class="sort-select"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -110,12 +112,15 @@ function onTabUpdate(value: unknown) {
 
 <style scoped>
 .toolbar {
+  container-type: inline-size;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-inner {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  border-bottom: 1px solid var(--border);
 }
 
 .tabs {
@@ -154,7 +159,15 @@ function onTabUpdate(value: unknown) {
   font-size: 13px;
 }
 
-@media (max-width: 640px) {
+/*
+ * タブ（約316px）とセレクト（306px）を横並びにすると 640px に収まる。
+ * 640px より狭まったときにセレクトを全幅にし、その結果として 2 段目に折り返す。
+ * レイアウトの変更に伴う描画崩れを避けるため、画面幅ではなくツールバーの幅で測定する。
+ */
+@container (max-width: 640px) {
+  .toolbar-inner {
+    flex-wrap: wrap;
+  }
   .search-controls {
     width: 100%;
   }
