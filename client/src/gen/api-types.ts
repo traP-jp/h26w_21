@@ -138,7 +138,7 @@ export interface paths {
     /**
      * 質問を検索して一覧を取得する
      * @description 開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
-     *     同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
+     *     tag を除く同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
      *     fullText と vectorQuery は同時に指定できない。どちらも省略した場合も他の絞り込み条件を適用する。
      *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
      *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
@@ -1056,8 +1056,13 @@ export interface operations {
          * @example SysAd
          */
         category?: components["schemas"]["Category"] | "all";
-        /** @description 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。 */
-        tag?: components["schemas"]["Tag"];
+        /**
+         * @description 指定したタグをすべて持つ質問だけを AND 検索で返す。大文字と小文字を区別して完全一致で検索する。
+         *     同じパラメータを複数回指定できる（例: ?tag=Vue&tag=TypeScript）。
+         *     同じタグを重複して指定した場合は重複を除いて検索する。
+         *     重複を含めて 51 回以上指定した場合や、空文字・不正な形式のタグが含まれる場合は 400 になる。
+         */
+        tag?: components["schemas"]["Tag"][];
         /** @description open は受付中、closed はクローズ済みの質問を返す。省略時は両方を含む。 */
         status?: components["schemas"]["QuestionStatus"];
         /**
