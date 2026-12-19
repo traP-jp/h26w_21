@@ -391,7 +391,7 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		e := testRouterWithVectorIndex(db, index)
 
 		// q1, q2 は同スコア (0.8)、q3 は高スコア (1.0)
-		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"SysAd","tags":["Go"]}`)
+		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"SysAd","tags":["Go","Docker"]}`)
 		q2 := postQuestion(t, e, alice, `{"title":"q2","body":"tie topic","category":"SysAd","tags":["Go"]}`)
 		q3 := postQuestion(t, e, bob, `{"title":"q3","body":"top topic","category":"traP","tags":["Vue"]}`)
 
@@ -433,6 +433,10 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		filtered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&category=SysAd&author="+alice+"&tag=Go")
 		if !slices.Equal(filtered.ids, []int32{q2.ID, q1.ID}) || filtered.total != 2 {
 			t.Fatalf("filtered = %+v", filtered)
+		}
+		multiTagFiltered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&tag=Go&tag=Docker")
+		if !slices.Equal(multiTagFiltered.ids, []int32{q1.ID}) || multiTagFiltered.total != 1 {
+			t.Fatalf("multiTagFiltered = %+v", multiTagFiltered)
 		}
 		closedOnly := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&status=closed")
 		if !slices.Equal(closedOnly.ids, []int32{q2.ID}) {
