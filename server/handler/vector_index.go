@@ -74,9 +74,10 @@ type cachedAnswerVector struct {
 }
 
 type inFlightQuery struct {
-	done chan struct{}
-	vec  []float32
-	err  error
+	done         chan struct{}
+	vec          []float32
+	err          error
+	leaderCtxErr bool
 }
 
 // VectorIndex は質問・回答の埋め込みベクトルを MySQL に永続化しつつインメモリで保持し、
@@ -478,8 +479,9 @@ func (v *VectorIndex) EmbedQuery(ctx context.Context, query string) ([]float32, 
 			v.queryMu.Unlock()
 			select {
 			case <-flight.done:
-				// 先頭リクエストがセマフォ待機中にキャンセルされた場合は、自身が未キャンセルなら再試行する。
-				if errors.Is(flight.err, context.Canceled) && ctx.Err() == nil {
+				// 先頭リクエストが自身のコンテキスト終了（キャンセル・デッドライン超過）で
+				// セマフォ待機から抜けた場合は、自身が未終了なら再試行する。
+				if flight.leaderCtxErr && ctx.Err() == nil {
 					continue
 				}
 				return flight.vec, flight.err
@@ -491,41 +493,61 @@ func (v *VectorIndex) EmbedQuery(ctx context.Context, query string) ([]float32, 
 		v.queryInFlight[query] = flight
 		v.queryMu.Unlock()
 
-		var vec []float32
-		var err error
-		func() {
+		queueTimer := time.NewTimer(defaultQueryQueueTimeout)
+		select {
+		case v.querySem <- struct{}{}:
+			queueTimer.Stop()
+		case <-queueTimer.C:
+			flight.err = errors.New("vector search queue timed out")
+			v.queryMu.Lock()
+			delete(v.queryInFlight, query)
+			v.queryMu.Unlock()
+			close(flight.done)
+			return nil, flight.err
+		case <-ctx.Done():
+			queueTimer.Stop()
+			flight.err = ctx.Err()
+			flight.leaderCtxErr = true
+			v.queryMu.Lock()
+			delete(v.queryInFlight, query)
+			v.queryMu.Unlock()
+			close(flight.done)
+			return nil, flight.err
+		}
+
+		// 先頭リクエストの切断が singleflight で合流した他のリクエストへ波及しないよう、
+		// また先頭クライアント切断時に先頭ハンドラーが上流完了までブロックし続けないよう、
+		// キャンセルを切り離した上限付きコンテキストで別 goroutine にて上流 API を呼び出す。
+		callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultQueryEmbedTimeout)
+		go func() {
+			var vec []float32
+			var err error
 			defer func() {
+				if r := recover(); r != nil {
+					vec = nil
+					err = fmt.Errorf("embedding panicked: %v", r)
+				}
+				cancel()
+				<-v.querySem
 				flight.vec = vec
 				flight.err = err
 				v.queryMu.Lock()
 				delete(v.queryInFlight, query)
-				if err == nil {
+				if err == nil && len(vec) > 0 {
 					v.putQueryCacheLocked(query, vec)
 				}
 				v.queryMu.Unlock()
 				close(flight.done)
 			}()
-
-			queueTimer := time.NewTimer(defaultQueryQueueTimeout)
-			defer queueTimer.Stop()
-			select {
-			case v.querySem <- struct{}{}:
-				defer func() { <-v.querySem }()
-			case <-queueTimer.C:
-				err = errors.New("vector search queue timed out")
-				return
-			case <-ctx.Done():
-				err = ctx.Err()
-				return
-			}
-
-			// 先頭リクエストの切断が singleflight で合流した他のリクエストへ波及しないよう、
-			// キャンセルを切り離した上限付きコンテキストで上流 API を呼び出す。
-			callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultQueryEmbedTimeout)
-			defer cancel()
 			vec, err = v.embedder.EmbedText(callCtx, query)
 		}()
-		return vec, err
+
+		select {
+		case <-flight.done:
+			return flight.vec, flight.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 }
 
