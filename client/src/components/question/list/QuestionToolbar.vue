@@ -5,7 +5,7 @@
         :model-value="tab"
         aria-label="ステータス切り替え"
         color="primary"
-        height="42"
+        height="44"
         :gap="4"
         class="tabs"
         @update:model-value="onTabUpdate"
@@ -157,6 +157,11 @@ function onTabUpdate(value: unknown) {
 .search-controls :deep(.v-field) {
   font-weight: 500;
   font-size: 13px;
+}
+
+.search-controls :deep(.v-field__input) {
+  min-height: 34px;
+  padding-block: 0;
 }
 
 /*

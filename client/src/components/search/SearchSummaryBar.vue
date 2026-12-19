@@ -33,7 +33,7 @@
 import { mdiClose, mdiCreationOutline, mdiMagnify } from "@mdi/js";
 import { computed } from "vue";
 
-import { QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import { categoryInfo, QUESTION_TABS, type QuestionTab } from "@/lib/question";
 import type { Category, SearchMode } from "@/types/question";
 
 type FilterKey = "tab" | "query" | "category" | "tag" | "author";
@@ -76,7 +76,7 @@ const chips = computed(() => {
     list.push({
       key: "category",
       label: "カテゴリ:",
-      value: props.category,
+      value: categoryInfo(props.category).label,
       removeLabel: "カテゴリ絞り込みを解除",
     });
   }
@@ -184,7 +184,7 @@ const chips = computed(() => {
 }
 
 .chip-remove:hover {
-  background-color: rgba(0, 91, 172, 0.12);
+  background-color: rgba(var(--v-theme-primary), 0.12);
 }
 
 .clear-all-btn {

@@ -1,4 +1,6 @@
-import type { Category, QuestionSort, QuestionSummary } from "@/types/question";
+import { mdiAccount, mdiFlag, mdiMapMarker, mdiPalette, mdiSchool, mdiWrench } from "@mdi/js";
+
+import type { Category, QuestionSort } from "@/types/question";
 
 import { postTextLength } from "./post";
 
@@ -10,11 +12,6 @@ export function bodyPreview(body: string) {
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
 export const MAX_TAG_LENGTH = 32;
 export const MAX_TAG_COUNT = 50;
-
-export const QUESTION_STATUS_LABELS = {
-  open: "受付中",
-  closed: "クローズ済み",
-} satisfies Record<QuestionSummary["status"], string>;
 
 export const QUESTION_SORTS = [
   { value: "updated", label: "最終更新順" },
@@ -90,31 +87,28 @@ export function questionTagsError(tags: readonly string[]) {
   return "";
 }
 
-const CATEGORIES = {
-  algorithm: "algorithm",
-  CTF: "CTF",
-  Game: "Game",
-  graphics: "graphics",
-  Kaggle: "Kaggle",
-  sound: "sound",
-  SysAd: "SysAd",
-  traP: "traP",
-  univ: "univ",
-  others: "others",
-} satisfies { [K in Category]: K };
+export const CATEGORIES = [
+  { slug: "creation", icon: mdiPalette, label: "創作・アイデア", color: "#fe9a00" },
+  { slug: "programming", icon: mdiWrench, label: "プログラミング", color: "#00bc7d" },
+  { slug: "study", icon: mdiSchool, label: "学業・研究", color: "#615fff" },
+  { slug: "life", icon: mdiMapMarker, label: "趣味・生活", color: "#f6339a" },
+  { slug: "relationship", icon: mdiAccount, label: "交流・traP", color: "#00a6f4" },
+  { slug: "other", icon: mdiFlag, label: "その他", color: "#737373" },
+] satisfies readonly { slug: Category; icon: string; label: string; color: string }[];
 
-export const QUESTION_CATEGORIES: readonly Category[] = Object.values(CATEGORIES);
+export type CategoryInfo = (typeof CATEGORIES)[number];
+
+export function categoryInfo(slug: Category): CategoryInfo {
+  return CATEGORIES.find((item) => item.slug === slug)!;
+}
 
 export const QUESTION_CATEGORY_OPTIONS: readonly {
   value: Category | undefined;
   label: string;
-}[] = [
-  { value: undefined, label: "すべて" },
-  ...QUESTION_CATEGORIES.map((value) => ({ value, label: value })),
-];
+}[] = CATEGORIES.map((item) => ({ value: item.slug, label: item.label }));
 
 export function isCategory(value: unknown): value is Category {
-  return QUESTION_CATEGORIES.some((category) => category === value);
+  return CATEGORIES.some((category) => category.slug === value);
 }
 
 export function sameTags(a: readonly string[], b: readonly string[]) {

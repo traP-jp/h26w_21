@@ -8,7 +8,20 @@
   </div>
 
   <div class="heading-top">
-    <QuestionBadges :question="question" />
+    <div class="heading-meta">
+      <RouterLink
+        :to="questionCategoryLocation(question.category)"
+        class="category"
+        :style="{ color: category.color }"
+      >
+        <v-icon :icon="category.icon" size="18" aria-hidden="true" />
+        {{ category.label }}
+      </RouterLink>
+      <template v-if="question.tags.length">
+        <span class="separator" aria-hidden="true">/</span>
+        <QuestionTags :tags="question.tags" />
+      </template>
+    </div>
 
     <QuestionInterestButton
       :question="question"
@@ -17,22 +30,31 @@
     />
   </div>
 
-  <h1>{{ question.title }}</h1>
+  <h1>
+    <span class="question-id">#{{ question.id }}</span
+    >{{ question.title }}
+  </h1>
 </template>
 
 <script setup lang="ts">
 import { mdiCheckCircleOutline } from "@mdi/js";
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
 
-import QuestionBadges from "@/components/question/QuestionBadges.vue";
 import QuestionInterestButton from "@/components/question/QuestionInterestButton.vue";
+import QuestionTags from "@/components/tag/QuestionTags.vue";
+import { categoryInfo } from "@/lib/question";
+import { questionCategoryLocation } from "@/lib/questionRoutes";
 import type { QuestionDetail } from "@/types/question";
 
-defineProps<{
+const props = defineProps<{
   question: QuestionDetail;
   disabled?: boolean;
 }>();
 
 const emit = defineEmits<{ "toggle-interest": [] }>();
+
+const category = computed(() => categoryInfo(props.question.category));
 </script>
 
 <style scoped>
@@ -63,9 +85,40 @@ const emit = defineEmits<{ "toggle-interest": [] }>();
 
 .heading-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.category:hover {
+  text-decoration: underline;
+}
+
+.separator {
+  color: var(--border-card);
+}
+
+.heading-meta :deep(.tag) {
+  font-size: 13px;
+  line-height: 18px;
 }
 
 h1 {
@@ -74,6 +127,12 @@ h1 {
   font-weight: 700;
   font-size: 22px;
   line-height: 32px;
+}
+
+.question-id {
+  margin-right: 8px;
+  color: var(--text-muted);
+  opacity: 0.6;
 }
 
 @media (max-width: 599.98px) {

@@ -21,10 +21,12 @@ paths:
     get:
       operationId: getMe
       summary: 自分のプロフィールを取得する
-      description: 表示名を設定するまでは traQ ID を表示名として返す。
+      description: |
+        表示名を設定するまでは traQ ID を表示名として返し、bio は空文字列を返す。
+        認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
       responses:
         '200':
-          $ref: '#/components/responses/MemberProfile'
+          $ref: '#/components/responses/MemberProfileDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -33,8 +35,11 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     patch:
       operationId: updateMe
-      summary: 自分の表示名を変更する
-      description: 変更した表示名は、過去に投稿した質問と回答にも反映される。
+      summary: 自分のプロフィールを変更する
+      description: |
+        表示名または bio のうち指定した項目だけを更新する。変更した表示名は、過去に投稿した質問と回答にも反映される。
+        指定しなかった項目は現在の値を維持する（プロフィール未登録の状態で bio のみ更新した場合は displayName に traQ ID が保存され、displayName のみ更新した場合は bio は空文字列のままになる）。
+        認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
       requestBody:
         required: true
         content:
@@ -43,7 +48,7 @@ paths:
               $ref: '#/components/schemas/UpdateMeRequest'
       responses:
         '200':
-          $ref: '#/components/responses/MemberProfile'
+          $ref: '#/components/responses/MemberProfileDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -52,6 +57,31 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/members/{traqId}:
+    parameters:
+      - name: traqId
+        in: path
+        required: true
+        description: traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。
+        schema:
+          $ref: '#/components/schemas/TraqId'
+    get:
+      operationId: getMember
+      summary: 指定した部員のプロフィールを取得する
+      description: |
+        指定した traQ ID の現在のプロフィールを返す。大文字と小文字を区別する。
+        traQ 上に実在するアカウントかの確認は行わず、プロフィール未設定の部員を含め traQ ID の形式が正しければ displayName を指定された traQ ID、bio を空文字列として 200 を返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberProfileDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/tags:
@@ -247,7 +277,7 @@ paths:
         fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
         大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
         vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
-        カテゴリ名・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
+        カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
         絞り込み、並べ替え、ページ分割の順に処理する。
         sort 省略時は vectorQuery 指定時のみ relevance、それ以外は newest になる。vectorQuery なしで sort=relevance を指定すると 400 になる。
         指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
@@ -266,7 +296,7 @@ paths:
         - name: vectorQuery
           in: query
           description: |
-            タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+            タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
             複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
             fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
           schema:
@@ -282,13 +312,13 @@ paths:
           example: alice
         - name: category
           in: query
-          description: カテゴリ名の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+          description: カテゴリ ID の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
           schema:
             oneOf:
               - $ref: '#/components/schemas/Category'
               - type: string
                 const: all
-          example: SysAd
+          example: programming
         - name: tag
           in: query
           description: |
@@ -358,8 +388,8 @@ paths:
       operationId: createQuestion
       summary: 質問を投稿する
       description: |
-        タイトル、本文、カテゴリ名の 3 項目が必須。
-        検索専用の all や未定義のカテゴリ名は 400 になる。タグを省略した場合は空配列として扱う。
+        タイトル、本文、カテゴリ ID の 3 項目が必須。
+        検索専用の all や未定義のカテゴリ ID は 400 になる。タグを省略した場合は空配列として扱う。
         成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
       requestBody:
         required: true
@@ -370,7 +400,7 @@ paths:
             example:
               title: Vue の型定義について
               body: 型を共有する方法を教えてください。
-              category: SysAd
+              category: programming
               tags: [Vue, TypeScript]
       responses:
         '201':
@@ -383,7 +413,7 @@ paths:
                 id: 42
                 title: Vue の型定義について
                 body: 型を共有する方法を教えてください。
-                category: SysAd
+                category: programming
                 tags: [Vue, TypeScript]
                 status: open
                 answerCount: 0
@@ -436,7 +466,7 @@ paths:
       summary: 自分の質問を編集する
       description: |
         質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
-        検索専用の all や未定義のカテゴリ名は 400 になる。
+        検索専用の all や未定義のカテゴリ ID は 400 になる。
         タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
         指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
       requestBody:
@@ -783,12 +813,12 @@ components:
       schema:
         $ref: '#/components/schemas/PostId'
   responses:
-    MemberProfile:
-      description: 自分の現在のプロフィール
+    MemberProfileDetail:
+      description: 部員の現在のプロフィール
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/MemberProfile'
+            $ref: '#/components/schemas/MemberProfileDetail'
     UpdatedQuestion:
       description: 保存した質問
       content:
@@ -893,6 +923,10 @@ components:
       maxLength: 32
       description: 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。
       pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    Bio:
+      type: string
+      maxLength: 1000
+      description: 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。
     QuestionTitle:
       type: string
       minLength: 1
@@ -918,6 +952,16 @@ components:
           $ref: '#/components/schemas/DisplayName'
         traqId:
           $ref: '#/components/schemas/TraqId'
+    MemberProfileDetail:
+      type: object
+      required: [displayName, traqId, bio]
+      properties:
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+        traqId:
+          $ref: '#/components/schemas/TraqId'
+        bio:
+          $ref: '#/components/schemas/Bio'
     AuthorList:
       type: object
       required: [items]
@@ -931,14 +975,24 @@ components:
     UpdateMeRequest:
       type: object
       additionalProperties: false
-      required: [displayName]
+      minProperties: 1
       properties:
         displayName:
           $ref: '#/components/schemas/DisplayName'
+        bio:
+          $ref: '#/components/schemas/Bio'
     Category:
       type: string
-      enum: [algorithm, CTF, Game, graphics, Kaggle, sound, SysAd, traP, univ, others]
-      description: 質問に指定するカテゴリ名。大文字と小文字を区別する。班名に限定せず、「役員会」は設けない。
+      enum: [creation, programming, study, life, relationship, other]
+      description: |
+        質問に指定するカテゴリ ID。大文字と小文字を区別する。
+        各 ID と表示名の対応は次のとおり。
+        - creation: 創作・アイデア
+        - programming: プログラミング
+        - study: 学業・研究
+        - life: 趣味・生活
+        - relationship: 交流・traP
+        - other: その他
     Tag:
       type: string
       minLength: 1

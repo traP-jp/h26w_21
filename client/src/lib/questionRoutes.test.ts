@@ -12,7 +12,7 @@ describe("parseQuestionSearchQuery", () => {
   test("有効なクエリを正規化して返す", () => {
     expect(
       parseQuestionSearchQuery({
-        category: "algorithm",
+        category: "study",
         tag: " #C++ ",
         author: " @alice_1 ",
         query: "  グラフ探索 について  ",
@@ -20,7 +20,7 @@ describe("parseQuestionSearchQuery", () => {
     ).toEqual({
       mode: "lexical",
       sort: "updated",
-      category: "algorithm",
+      category: "study",
       tag: "C++",
       author: "alice_1",
       query: "グラフ探索 について",
@@ -61,7 +61,7 @@ describe("parseQuestionSearchQuery", () => {
 
     expect(
       parseQuestionSearchQuery({
-        category: ["algorithm", "CTF"],
+        category: ["study", "other"],
         tag: ["a", "b"],
         author: ["alice"],
         query: ["hello"],
@@ -109,7 +109,7 @@ describe("parseQuestionSearchQuery", () => {
 });
 
 describe("updateQuestionSearch", () => {
-  const filters = { tag: "Go", author: "alice", category: "SysAd", tab: "open" };
+  const filters = { tag: "Go", author: "alice", category: "programming", tab: "open" };
   function url(current: LocationQuery, changes: Parameters<typeof updateQuestionSearch>[1]) {
     return parseQuery(stringifyQuery(updateQuestionSearch(current, changes)));
   }

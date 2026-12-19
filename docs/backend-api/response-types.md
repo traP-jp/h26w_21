@@ -18,6 +18,24 @@
 }
 ```
 
+## `MemberProfileDetail`
+
+自己紹介を含む部員のプロフィール詳細を表します。`GET /api/me`、`PATCH /api/me`、`GET /api/members/{traqId}` のレスポンスとして使われます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `traqId` | 部員の traQ ID（先頭の `@` を除く） |
+| `displayName` | 知恵袋上の現在の表示名。未設定の初期値は traQ ID |
+| `bio` | 部員の自己紹介（Markdown 文字列）。未設定の初期値は空文字列 |
+
+```json
+{
+  "traqId": "alice",
+  "displayName": "Alice",
+  "bio": "SysAd 班です。"
+}
+```
+
 ## `Question`
 
 質問本体を表します。`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
@@ -28,7 +46,7 @@
 | `title` | 質問のタイトル |
 | `body` | 質問の Markdown 本文 |
 | `status` | 質問の開閉状態（`open` または `closed`） |
-| `category` | 質問のカテゴリ名 |
+| `category` | 質問のカテゴリ ID |
 | `tags` | 質問に付いているタグ名の配列（指定順を保持） |
 | `answerCount` | この質問への回答の総数。0 件なら未回答 |
 | `author` | 質問者の [`MemberProfile`](#memberprofile) |
@@ -45,7 +63,7 @@
   "title": "Vue の型定義について",
   "body": "型を共有する方法を教えてください。",
   "status": "open",
-  "category": "SysAd",
+  "category": "programming",
   "tags": ["Vue", "TypeScript"],
   "answerCount": 0,
   "author": {"traqId": "alice", "displayName": "Alice"},

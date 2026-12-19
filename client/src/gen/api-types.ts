@@ -13,7 +13,8 @@ export interface paths {
     };
     /**
      * 自分のプロフィールを取得する
-     * @description 表示名を設定するまでは traQ ID を表示名として返す。
+     * @description 表示名を設定するまでは traQ ID を表示名として返し、bio は空文字列を返す。
+     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
      */
     get: operations["getMe"];
     put?: never;
@@ -22,10 +23,36 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * 自分の表示名を変更する
-     * @description 変更した表示名は、過去に投稿した質問と回答にも反映される。
+     * 自分のプロフィールを変更する
+     * @description 表示名または bio のうち指定した項目だけを更新する。変更した表示名は、過去に投稿した質問と回答にも反映される。
+     *     指定しなかった項目は現在の値を維持する（プロフィール未登録の状態で bio のみ更新した場合は displayName に traQ ID が保存され、displayName のみ更新した場合は bio は空文字列のままになる）。
+     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
      */
     patch: operations["updateMe"];
+    trace?: never;
+  };
+  "/api/members/{traqId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
+        traqId: components["schemas"]["TraqId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * 指定した部員のプロフィールを取得する
+     * @description 指定した traQ ID の現在のプロフィールを返す。大文字と小文字を区別する。
+     *     traQ 上に実在するアカウントかの確認は行わず、プロフィール未設定の部員を含め traQ ID の形式が正しければ displayName を指定された traQ ID、bio を空文字列として 200 を返す。
+     */
+    get: operations["getMember"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/tags": {
@@ -143,7 +170,7 @@ export interface paths {
      *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
      *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
      *     vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
-     *     カテゴリ名・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
+     *     カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
      *     絞り込み、並べ替え、ページ分割の順に処理する。
      *     sort 省略時は vectorQuery 指定時のみ relevance、それ以外は newest になる。vectorQuery なしで sort=relevance を指定すると 400 になる。
      *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
@@ -153,8 +180,8 @@ export interface paths {
     put?: never;
     /**
      * 質問を投稿する
-     * @description タイトル、本文、カテゴリ名の 3 項目が必須。
-     *     検索専用の all や未定義のカテゴリ名は 400 になる。タグを省略した場合は空配列として扱う。
+     * @description タイトル、本文、カテゴリ ID の 3 項目が必須。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。タグを省略した場合は空配列として扱う。
      *     成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
      */
     post: operations["createQuestion"];
@@ -188,7 +215,7 @@ export interface paths {
     /**
      * 自分の質問を編集する
      * @description 質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
-     *     検索専用の all や未定義のカテゴリ名は 400 になる。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。
      *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
      *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
@@ -432,6 +459,8 @@ export interface components {
     UtcTimestamp: string;
     /** @description 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。 */
     DisplayName: string;
+    /** @description 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。 */
+    Bio: string;
     QuestionTitle: string;
     /** @description Markdown の文字列。改行と空白を保持する。 */
     PostBody: string;
@@ -441,27 +470,30 @@ export interface components {
       displayName: components["schemas"]["DisplayName"];
       traqId: components["schemas"]["TraqId"];
     };
+    MemberProfileDetail: {
+      displayName: components["schemas"]["DisplayName"];
+      traqId: components["schemas"]["TraqId"];
+      bio: components["schemas"]["Bio"];
+    };
     AuthorList: {
       items: components["schemas"]["MemberProfile"][];
     };
     UpdateMeRequest: {
-      displayName: components["schemas"]["DisplayName"];
+      displayName?: components["schemas"]["DisplayName"];
+      bio?: components["schemas"]["Bio"];
     };
     /**
-     * @description 質問に指定するカテゴリ名。大文字と小文字を区別する。班名に限定せず、「役員会」は設けない。
+     * @description 質問に指定するカテゴリ ID。大文字と小文字を区別する。
+     *     各 ID と表示名の対応は次のとおり。
+     *     - creation: 創作・アイデア
+     *     - programming: プログラミング
+     *     - study: 学業・研究
+     *     - life: 趣味・生活
+     *     - relationship: 交流・traP
+     *     - other: その他
      * @enum {string}
      */
-    Category:
-      | "algorithm"
-      | "CTF"
-      | "Game"
-      | "graphics"
-      | "Kaggle"
-      | "sound"
-      | "SysAd"
-      | "traP"
-      | "univ"
-      | "others";
+    Category: "creation" | "programming" | "study" | "life" | "relationship" | "other";
     /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
     Tag: string;
     /** @description 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。 */
@@ -707,13 +739,13 @@ export interface components {
     };
   };
   responses: {
-    /** @description 自分の現在のプロフィール */
-    MemberProfile: {
+    /** @description 部員の現在のプロフィール */
+    MemberProfileDetail: {
       headers: {
         [name: string]: unknown;
       };
       content: {
-        "application/json": components["schemas"]["MemberProfile"];
+        "application/json": components["schemas"]["MemberProfileDetail"];
       };
     };
     /** @description 保存した質問 */
@@ -826,7 +858,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["MemberProfile"];
+      200: components["responses"]["MemberProfileDetail"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
@@ -845,11 +877,30 @@ export interface operations {
       };
     };
     responses: {
-      200: components["responses"]["MemberProfile"];
+      200: components["responses"]["MemberProfileDetail"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       413: components["responses"]["PayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  getMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
+        traqId: components["schemas"]["TraqId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["MemberProfileDetail"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -1039,7 +1090,7 @@ export interface operations {
          */
         fullText?: components["schemas"]["SearchText"];
         /**
-         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
          *     複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
          *     fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
          * @example テスト用コンテナを共有する方法
@@ -1052,8 +1103,8 @@ export interface operations {
          */
         author?: components["schemas"]["TraqId"];
         /**
-         * @description カテゴリ名の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
-         * @example SysAd
+         * @description カテゴリ ID の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+         * @example programming
          */
         category?: components["schemas"]["Category"] | "all";
         /**
@@ -1118,7 +1169,7 @@ export interface operations {
          * @example {
          *       "title": "Vue の型定義について",
          *       "body": "型を共有する方法を教えてください。",
-         *       "category": "SysAd",
+         *       "category": "programming",
          *       "tags": [
          *         "Vue",
          *         "TypeScript"
@@ -1140,7 +1191,7 @@ export interface operations {
            *       "id": 42,
            *       "title": "Vue の型定義について",
            *       "body": "型を共有する方法を教えてください。",
-           *       "category": "SysAd",
+           *       "category": "programming",
            *       "tags": [
            *         "Vue",
            *         "TypeScript"
