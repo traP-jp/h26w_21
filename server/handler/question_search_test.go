@@ -157,10 +157,10 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q1 := postQuestion(t, e, alice, `{"title":"Vue + TS + Go","body":"body1","category":"SysAd","tags":["Vue","TypeScript","Go"]}`)
-		q2 := postQuestion(t, e, bob, `{"title":"Vue + TS","body":"body2","category":"SysAd","tags":["Vue","TypeScript"]}`)
-		q3 := postQuestion(t, e, alice, `{"title":"Vue + lowercase go","body":"body3","category":"SysAd","tags":["Vue","go"]}`)
-		q4 := postQuestion(t, e, bob, `{"title":"Go only","body":"body4","category":"traP","tags":["Go"]}`)
+		q1 := postQuestion(t, e, alice, `{"title":"Vue + TS + Go","body":"body1","category":"programming","tags":["Vue","TypeScript","Go"]}`)
+		q2 := postQuestion(t, e, bob, `{"title":"Vue + TS","body":"body2","category":"programming","tags":["Vue","TypeScript"]}`)
+		q3 := postQuestion(t, e, alice, `{"title":"Vue + lowercase go","body":"body3","category":"programming","tags":["Vue","go"]}`)
+		q4 := postQuestion(t, e, bob, `{"title":"Go only","body":"body4","category":"relationship","tags":["Go"]}`)
 
 		var fiftyTags, fiftyTagParams, fiftyDuplicateParams []string
 		for i := 0; i < 50; i++ {
@@ -169,7 +169,7 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 			fiftyTagParams = append(fiftyTagParams, "tag="+name)
 			fiftyDuplicateParams = append(fiftyDuplicateParams, "tag=Go")
 		}
-		q5 := postQuestion(t, e, alice, `{"title":"50 tags","body":"body5","category":"SysAd","tags":[`+strings.Join(fiftyTags, ",")+`]}`)
+		q5 := postQuestion(t, e, alice, `{"title":"50 tags","body":"body5","category":"programming","tags":[`+strings.Join(fiftyTags, ",")+`]}`)
 
 		// 複数タグ AND 検索（順序に依存しない）
 		vueAndTS := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript")
@@ -210,7 +210,7 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		}
 
 		// 他フィルタ（author・category・fullText）との併用
-		combined := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript&author="+alice+"&category=SysAd&fullText=body1")
+		combined := listQuestionIDs(t, e, "/api/questions?tag=Vue&tag=TypeScript&author="+alice+"&category=programming&fullText=body1")
 		if !slices.Equal(combined.ids, []int32{q1.ID}) || combined.total != 1 {
 			t.Fatalf("combined multiple tags = %+v", combined)
 		}
