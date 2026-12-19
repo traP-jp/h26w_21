@@ -19,7 +19,7 @@ describe("parseQuestionSearchQuery", () => {
       }),
     ).toEqual({
       mode: "lexical",
-      sort: "updated",
+      sort: "relevance",
       category: "study",
       tag: "C++",
       author: "alice_1",
@@ -99,7 +99,7 @@ describe("parseQuestionSearchQuery", () => {
       }),
     ).toEqual({
       mode: "lexical",
-      sort: "updated",
+      sort: "relevance",
       category: undefined,
       tag: undefined,
       author: undefined,
@@ -132,14 +132,17 @@ describe("updateQuestionSearch", () => {
     const vector = url(first, { query: "Vue" });
     expect(stringifyQuery(vector)).toBe("query=Vue&mode=vector");
     expect(url(url({}, { query: "Vue" }), { mode: "vector" })).toEqual(vector);
-    expect(parseQuestionSearchQuery(vector).sort).toBe("updated");
+    expect(parseQuestionSearchQuery(vector).sort).toBe("relevance");
   });
 
-  test("関連度順は検索語のあるベクトル検索だけで選べる", () => {
-    const q = url({ query: "abc", mode: "vector" }, { sort: "relevance" });
-    expect(q).toEqual({ mode: "vector", query: "abc", sort: "relevance" });
-    expect(url(q, { mode: "lexical" })).toEqual({ mode: "lexical", query: "abc" });
-    expect(url(q, { query: "  " })).toEqual({ mode: "vector" });
+  test("検索語があれば方式によらず関連度順を既定にし、検索語がなければ最終更新順に戻す", () => {
+    const lexical = url({}, { query: "abc" });
+    expect(lexical).toEqual({ mode: "lexical", query: "abc" });
+    expect(parseQuestionSearchQuery(lexical).sort).toBe("relevance");
+    expect(url(lexical, { mode: "vector" })).toEqual({ mode: "vector", query: "abc" });
+    expect(url(lexical, { sort: "updated" })).toEqual({ ...lexical, sort: "updated" });
+    expect(url(lexical, { query: "  " })).toEqual({ mode: "lexical" });
+    expect(url({ sort: "relevance" }, { query: "  " })).toEqual({ mode: "lexical" });
     expect(parseQuestionSearchQuery({ mode: "invalid", sort: "relevance" })).toMatchObject({
       mode: "lexical",
       sort: "updated",
@@ -150,8 +153,8 @@ describe("updateQuestionSearch", () => {
 describe("migrateQuestionSearch", () => {
   test.each([
     ["fullText=Vue&tag=Go", "query=Vue&mode=lexical&tag=Go"],
-    ["vectorQuery=Vue", "query=Vue&mode=vector&sort=relevance"],
-    ["vectorQuery=Vue&sort=updated", "query=Vue&mode=vector"],
+    ["vectorQuery=Vue", "query=Vue&mode=vector"],
+    ["vectorQuery=Vue&sort=updated", "query=Vue&mode=vector&sort=updated"],
     ["vectorQuery=Vue&sort=answers", "query=Vue&mode=vector&sort=answers"],
     ["fullText=Vue&vectorQuery=Go", "query=Vue&mode=lexical"],
     ["query=Vue&mode=vector&fullText=Go", "query=Vue&mode=vector"],
