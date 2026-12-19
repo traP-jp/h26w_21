@@ -243,12 +243,12 @@ export interface paths {
      * @description 開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
      *     tag を除く同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
      *     fullText と vectorQuery は同時に指定できない。どちらも省略した場合も他の絞り込み条件を適用する。
-     *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
-     *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
+     *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句で OR 検索する。
+     *     大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別したうえで、いずれかの語が検索対象に部分一致する質問を返す。
      *     vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
      *     カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
      *     絞り込み、並べ替え、ページ分割の順に処理する。
-     *     sort 省略時は vectorQuery 指定時のみ relevance、それ以外は newest になる。vectorQuery なしで sort=relevance を指定すると 400 になる。
+     *     sort 省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest になる。fullText と vectorQuery をどちらも指定せずに sort=relevance を指定すると 400 になる。
      *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
@@ -1336,9 +1336,10 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description タイトル・質問本文・すべての回答本文を横断して AND 検索する。投稿者の情報は対象外。
-         *     同じ質問内であれば、語ごとに異なる回答に一致してもよい。
+         * @description タイトル・質問本文・すべての回答本文を横断して OR 検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         *     照合ルールで同じとみなす語が重複しているときは 1 種類にまとめる。
          *     複数の回答に一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+         *     sort=relevance では、一致した語の種類数が多い順に並べ、同じ場合はタイトル・質問本文・すべての回答本文で一致した合計件数が多い質問を優先する。
          *     vectorQuery と同時に指定すると 400 になる。
          * @example Vue TypeScript
          */
@@ -1382,9 +1383,9 @@ export interface operations {
         pageSize?: components["schemas"]["PageSize"];
         /**
          * @description newest は作成日時、updated は最終活動日時（lastActivityAt）、
-         *     interest は「気になる」の人数、answers は回答数、relevance はベクトル検索の関連度の降順。
-         *     省略時は vectorQuery 指定時のみ relevance、それ以外は newest。
-         *     vectorQuery を指定せずに relevance を選ぶと 400 になる。
+         *     interest は「気になる」の人数、answers は回答数、relevance は検索の関連度の降順。
+         *     省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest。
+         *     fullText と vectorQuery をどちらも指定せずに relevance を選ぶと 400 になる。
          */
         sort?: "newest" | "updated" | "interest" | "answers" | "relevance";
       };

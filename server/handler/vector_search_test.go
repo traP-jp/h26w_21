@@ -235,7 +235,6 @@ func TestVectorSearchValidation(t *testing.T) {
 		"vectorQuery=a&vectorQuery=b",
 		"fullText=go&vectorQuery=go",
 		"sort=relevance",
-		"fullText=go&sort=relevance",
 		"vectorQuery=go&sort=unknown",
 	} {
 		apiRequest(t, e, http.MethodGet, "/api/questions?"+query, alice, "", http.StatusBadRequest)
