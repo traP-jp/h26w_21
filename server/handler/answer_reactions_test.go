@@ -43,7 +43,7 @@ func TestAnswerHeartWithMySQL(t *testing.T) {
 		apiRequest(t, e, method, "/api/answers/2147483647/heart", alice, "", http.StatusNotFound)
 	}
 
-	q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+	q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 	qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 	selfAns := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, qPath+"/answers", alice, `{"body":"自己回答"}`, http.StatusCreated))
 	bobAns := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, qPath+"/answers", bob, `{"body":"他者回答"}`, http.StatusCreated))
@@ -116,7 +116,7 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 			apiRequest(t, e, method, "/api/answers/2147483647/stamps/"+stampALower, alice, "", http.StatusNotFound)
 		}
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 		ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, qPath+"/answers", bob, `{"body":"回答"}`, http.StatusCreated))
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, qPath+"/close", alice, "", http.StatusOK))
@@ -212,7 +212,7 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q.ID), bob, `{"body":"回答"}`, http.StatusCreated))
 
 		// 同時刻を挿入して stampId 昇順のタイブレークを確認
@@ -277,7 +277,7 @@ func TestAnswerStampsWithMySQL(t *testing.T) {
 
 		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"ボブ"}`, http.StatusOK)
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 		ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, qPath+"/answers", bob, `{"body":"回答"}`, http.StatusCreated))
 		stampPath := fmt.Sprintf("/api/answers/%d/stamps/%s", ans.ID, stampALower)
