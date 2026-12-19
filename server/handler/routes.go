@@ -28,6 +28,11 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.GET("/stamps", h.ListStamps)
 	api.GET("/stamps/:stampId/image", h.GetStampImage)
 
+	api.POST("/files", h.UploadFile)
+	api.GET("/files/:fileId", h.GetFile)
+	api.GET("/files/:fileId/meta", h.GetFileMeta)
+	api.DELETE("/files/:fileId", h.DeleteFile)
+
 	api.GET("/questions", h.ListQuestions)
 	api.POST("/questions", h.CreateQuestion)
 	api.GET("/questions/:questionId", h.GetQuestion)

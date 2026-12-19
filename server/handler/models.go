@@ -106,6 +106,20 @@ type AnswerPermissions struct {
 	IsAuthor bool `json:"isAuthor"`
 }
 
+type FileMeta struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	MIME        string          `json:"mime"`
+	Size        int64           `json:"size"`
+	Uploader    MemberProfile   `json:"uploader"`
+	CreatedAt   string          `json:"createdAt"`
+	Permissions FilePermissions `json:"permissions"`
+}
+
+type FilePermissions struct {
+	CanDelete bool `json:"canDelete"`
+}
+
 const (
 	statusOpen   = "open"
 	statusClosed = "closed"
