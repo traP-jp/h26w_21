@@ -367,7 +367,7 @@ func TestAnswerStampsExistenceCheckWithMySQL(t *testing.T) {
 	})
 	e := testRouterWithStamps(db, store)
 
-	q := postQuestion(t, e, alice, `{"title":"スタンプ確認","body":"本文","category":"SysAd"}`)
+	q := postQuestion(t, e, alice, `{"title":"スタンプ確認","body":"本文","category":"programming"}`)
 	ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q.ID), bob, `{"body":"回答"}`, http.StatusCreated))
 
 	// 存在するスタンプ（大文字 UUID）は 200
@@ -449,7 +449,7 @@ func TestQuestionStampsExistenceCheckWithMySQL(t *testing.T) {
 	})
 	e := testRouterWithStamps(db, store)
 
-	q := postQuestion(t, e, alice, `{"title":"質問スタンプ確認","body":"本文","category":"SysAd"}`)
+	q := postQuestion(t, e, alice, `{"title":"質問スタンプ確認","body":"本文","category":"programming"}`)
 
 	// 存在するスタンプ（大文字 UUID）は 200
 	added := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampAUpper), alice, "", http.StatusOK))

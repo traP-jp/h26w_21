@@ -10,20 +10,30 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | --- | --- |
 | 質問・回答 | 画面と MSW は質問・回答の投稿と編集、質問の手動クローズに対応しています。編集とクローズの操作は `permissions.isAuthor` と `permissions.canClose` に応じて表示します。 |
 | タグ | 画面と MSW はタグ候補の取得、質問作成時のタグ指定、作成後の専用 `PUT` による更新に対応しています。 |
-| 質問一覧 | 画面・MSW・Go サーバーのいずれも、全文検索・ベクトル検索、カテゴリ・タグ・質問者・開閉状態・回答の有無での絞り込み、質問者の入力補完、更新順・新着順・回答数順・気になる順・関連度順に対応しています。 |
+| 質問一覧 | 画面・MSW・Go サーバーのいずれも、全文検索・ベクトル検索、カテゴリ・単一タグ・質問者・開閉状態・回答の有無での絞り込み、質問者の入力補完、更新順・新着順・回答数順・気になる順・関連度順に対応しています。複数タグの AND 絞り込みは Go サーバーのみ対応しています。 |
 | リアクション | 画面・MSW・Go サーバーのいずれも、質問への「気になる」・スタンプ、回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継に対応しています。スタンプには付与した部員と各自の回数が含まれます。「気になる」を付けた他の部員の一覧は Go サーバーでは公開していません。 |
 | ファイル添付 | ファイルのアップロード、メタデータ取得、本体の中継配信、削除は Go サーバーのみ対応しています。 |
+| プロフィール | 自分のプロフィール取得・更新（`displayName`・`bio`）と他部員のプロフィール取得は Go サーバーのみ対応しています。 |
 | 自動クローズ・回答通知 | どちらも未実装です。自動クローズは期間と起点、質問者への回答通知は通知方法が決まり次第追加します。 |
 
 MSW の意味検索は、検索語と質問・回答に共通する連続した2文字の組（bigram）の割合で関連度を近似します。Go サーバーでのベクトル検索とは結果や順位が異なります。
 
-カテゴリは Go サーバー、DB、フロントエンド、MSW で共通の 10 種類です。`algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others` を使い、大文字と小文字を区別します。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
+カテゴリは Go サーバー、DB、フロントエンド、MSW で共通の 6 種類です。大文字と小文字を区別します。API では ID のみを扱い、表示名はフロントエンド側で ID から対応付けます。質問一覧では `category=all` または指定なしで全カテゴリを対象にします。
+
+| ID | 表示名 |
+| --- | --- |
+| `creation` | 創作・アイデア |
+| `programming` | プログラミング |
+| `study` | 学業・研究 |
+| `life` | 趣味・生活 |
+| `relationship` | 交流・traP |
+| `other` | その他 |
 
 ## 合意事項と設計上の選択
 
 | 項目 | 内容 |
 | --- | --- |
-| 分類と検索 | カテゴリは班名に限定せず、「役員会」は設けません。すべての質問にカテゴリが 1 つ必要です。タグは全部員が編集できます。字句による全文検索とベクトル検索を併存させ、どちらもカテゴリ・タグ・質問者・開閉状態・回答の有無での絞り込みと併用できます。 |
+| 分類と検索 | すべての質問にカテゴリが 1 つ必要です。タグは全部員が編集できます。字句による全文検索とベクトル検索を併存させ、どちらもカテゴリ・タグ・質問者・開閉状態・回答の有無での絞り込みと併用できます。 |
 | 質問の開閉 | 手動で閉じられるのは質問者だけです。自動クローズも予定しています。クローズ後は再開できません。`closed` でも回答の投稿、質問・回答・タグの編集、リアクションができます。回答の有無は開閉状態とは別に絞り込めます。 |
 | リアクション | 質問への「気になる」・スタンプ、質問者から回答へのハート、部員から回答へのスタンプを扱います。「気になる」とハートは同じ操作を再送しても結果が変わりません。スタンプは同じ投稿に同じ種類を複数回付けられ、取り消しでは自分が付けた分をすべて外します。 |
 | 編集と通知 | 質問・回答は後から編集できます。編集履歴は残さず、作成日時と更新日時を保持します。質問者への回答通知はサーバーが担い、通知方法に依存する API は設けません。 |
@@ -31,7 +41,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 
 ### 保留事項
 
-- 投稿期間による絞り込み、複数タグの指定。
+- 投稿期間による絞り込み。
 - サービスの正式名称。
 - 自動クローズの期間と起点、お礼コメントとクローズ通知。
 - 回答へのグッド、リアクションした人の公開範囲。
@@ -68,8 +78,9 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | `DELETE` | [`/api/answers/{answerId}/heart`](./backend-api/answers-heart-remove.md) | 質問者が回答のハートを取り消す | `200` | [`AnswerReactions`](./backend-api/response-types.md#answerreactions) |
 | `POST` | [`/api/answers/{answerId}/stamps/{stampId}`](./backend-api/answers-stamps-add.md) | 回答にスタンプを付ける | `200` | [`AnswerReactions`](./backend-api/response-types.md#answerreactions) |
 | `DELETE` | [`/api/answers/{answerId}/stamps/{stampId}`](./backend-api/answers-stamps-remove.md) | 回答に自分が付けたスタンプを取り消す | `200` | [`AnswerReactions`](./backend-api/response-types.md#answerreactions) |
-| `GET` | [`/api/me`](./backend-api/me-get.md) | 自分のプロフィールを取得する | `200` | [`MemberProfile`](./backend-api/response-types.md#memberprofile) |
-| `PATCH` | [`/api/me`](./backend-api/me-update.md) | 自分の表示名を変更する | `200` | [`MemberProfile`](./backend-api/response-types.md#memberprofile) |
+| `GET` | [`/api/me`](./backend-api/me-get.md) | 自分のプロフィールを取得する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
+| `PATCH` | [`/api/me`](./backend-api/me-update.md) | 自分のプロフィールを変更する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
+| `GET` | [`/api/members/{traqId}`](./backend-api/members-get.md) | 指定した部員のプロフィールを取得する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
 
 ## 共通仕様
 
@@ -88,11 +99,11 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | --- | --- |
 | ID | 質問・回答の ID は 1 以上 2,147,483,647 以下の正の 32 ビット整数です。レスポンスでは JSON 数値として返します。 |
 | 日時 | マイクロ秒精度の UTC の RFC 3339 形式です。投稿時の `createdAt` と `updatedAt` は同じです。質問の更新規則は [質問の日時更新規則](#質問の日時更新規則) を参照してください。回答は本文が変わったときに `updatedAt` を更新します。 |
-| 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字、タグが 32 文字、ファイル名が 255 文字、`fullText` と `vectorQuery` が 500 文字、`author` が 32 文字、入力補完の `query` が 32 文字です。文字数は Unicode コードポイントで数えます。空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。 |
+| 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字、`bio` が 1,000 文字、タグが 32 文字、`fullText` と `vectorQuery` が 500 文字、`author` が 32 文字、入力補完の `query` が 32 文字です。文字数は Unicode コードポイントで数えます。`bio` を除き、空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。`bio` は空文字列や空白のみの文字列もそのまま保存します。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
 | カテゴリ | 質問の `category` は必須の文字列です。作成・編集・検索・レスポンスで同じ `Category` enum を使います。検索専用の `all` を作成・編集で指定すると `400 Bad Request` になります。 |
 | 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の人数を表します。 |
-| プロフィールと投稿者 | `displayName` と `traqId` を含みます。表示名の初期値は traQ ID です。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
+| プロフィールと投稿者 | 投稿者情報（`MemberProfile`）には `displayName` と `traqId` を含み、プロフィール詳細（`MemberProfileDetail`）には加えて `bio` を含みます。表示名の初期値は traQ ID、`bio` の初期値は空文字列です。`bio` は Markdown 文字列として扱い、改行と空白をそのまま保存します。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
 
 ### 質問の日時更新規則
 
@@ -176,6 +187,6 @@ curl -H 'X-Forwarded-User: mock-alice' \
   http://127.0.0.1:8080/api/questions
 
 curl -H 'X-Forwarded-User: mock-alice' -H 'Content-Type: application/json' \
-  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"SysAd"}' \
+  -d '{"title":"最初の質問","body":"Markdown で質問を書けます。","category":"programming"}' \
   http://127.0.0.1:8080/api/questions
 ```

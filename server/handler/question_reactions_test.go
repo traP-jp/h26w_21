@@ -39,7 +39,7 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 		for _, method := range []string{http.MethodPost, http.MethodDelete} {
 			apiRequest(t, e, method, "/api/questions/2147483647/interest", alice, "", http.StatusNotFound)
 		}
-		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"SysAd"}`)
+		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"programming"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 
@@ -93,8 +93,8 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 func TestQuestionInterestSortWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
-	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"SysAd"}`)
-	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"SysAd"}`)
+	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"programming"}`)
+	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"programming"}`)
 	assertInterest(t, e, http.MethodPost, older.ID, alice, 1)
 	assertInterest(t, e, http.MethodPost, older.ID, bob, 2)
 	assertInterest(t, e, http.MethodPost, latest.ID, bob, 1)
@@ -126,7 +126,7 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			apiRequest(t, e, method, "/api/questions/2147483647/stamps/"+stampALower, alice, "", http.StatusNotFound)
 		}
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		if q.Stamps == nil || len(q.Stamps) != 0 {
 			t.Fatalf("created question stamps = %+v, want []", q.Stamps)
 		}
@@ -261,7 +261,7 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 
 		// 同時刻を挿入して stampId 昇順のタイブレークを確認
 		const (
@@ -326,7 +326,7 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 		// bob だけ表示名を設定しておき、未設定の alice は traqId にフォールバックすることを確認する。
 		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"ボブ"}`, http.StatusOK)
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
 		stampPath := fmt.Sprintf("%s/stamps/%s", qPath, stampALower)
 

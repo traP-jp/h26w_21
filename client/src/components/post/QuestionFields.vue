@@ -18,7 +18,9 @@
         :id="id"
         :model-value="draft.category"
         :placeholder="creating ? 'カテゴリを選択' : undefined"
-        :items="QUESTION_CATEGORIES"
+        :items="CATEGORIES"
+        item-title="label"
+        item-value="slug"
         :menu-icon="mdiChevronDown"
         :required="creating"
         :disabled="disabled"
@@ -47,7 +49,7 @@ import { computed } from "vue";
 import FormField from "@/components/common/FormField.vue";
 import QuestionTagInput from "@/components/tag/QuestionTagInput.vue";
 import { MAX_TITLE_LENGTH, postTextLength } from "@/lib/post";
-import { QUESTION_CATEGORIES } from "@/lib/question";
+import { CATEGORIES } from "@/lib/question";
 import type { QuestionDraft } from "@/types/question";
 
 const draft = defineModel<QuestionDraft>({ required: true });
