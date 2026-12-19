@@ -13,6 +13,7 @@ import {
   mockAnswer,
   addMockQuestion,
   mockQuestions,
+  questionReactions,
   viewer,
 } from "@/mocks/data/questions";
 import { stampData } from "@/mocks/data/stamps";
@@ -121,11 +122,7 @@ function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, a
     existing.stamped = false;
     if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
   }
-  return HttpResponse.json(
-    "answer" in found
-      ? found.answer.reactions
-      : { interested: found.interested, interestCount: found.interestCount, stamps },
-  );
+  return HttpResponse.json("answer" in found ? found.answer.reactions : questionReactions(found));
 }
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vite-plus/tes
 const server = setupServer();
 let api: typeof import("./api");
 const signal = new AbortController().signal;
+// モックの閲覧者（質問 42 の質問者）。
+const viewerProfile = { displayName: "Ayuto", traqId: "Ayuto1123" };
 
 async function expectApiError(promise: Promise<unknown>, status: number) {
   await expect(promise).rejects.toMatchObject({ name: "ApiError", status });
@@ -63,6 +65,8 @@ test("気になる順でページ分割し、付与・解除の再送で人数�
       stamps: [],
       interested,
       interestCount: interested ? 1 : 0,
+      interestedMembers: interested ? [viewerProfile] : [],
+      unreadCount: 0,
     });
   }
 });
@@ -350,11 +354,15 @@ test("質問スタンプを詳細と一覧に反映し、連続付与と一括�
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,
     interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
     stamps: [],
   });
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,
     interestCount: 1,
+    interestedMembers: [viewerProfile],
+    unreadCount: 0,
     stamps: [],
   });
   await expectApiError(api.setQuestionStamp(42, "invalid", true), 400);

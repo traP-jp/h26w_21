@@ -27,7 +27,7 @@ import ReactionPreview from "@/components/reaction/ReactionPreview.vue";
 import type { QuestionSummary } from "@/types/question";
 
 defineProps<{
-  question: Pick<QuestionSummary, "interested" | "interestCount" | "interestPreview">;
+  question: Pick<QuestionSummary, "interested" | "interestCount" | "interestedMembers">;
   compact?: boolean;
   disabled?: boolean;
 }>();

@@ -5,9 +5,16 @@ const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
-  interestPreview?: components["schemas"]["MemberProfile"][];
   answers: components["schemas"]["Answer"][];
 };
+
+// 未読管理はモックでは扱わず、未読数は常に 0 とする。
+export function questionReactions(
+  question: MockQuestionRecord,
+): components["schemas"]["QuestionReactions"] {
+  const { interested, interestCount, interestedMembers, stamps } = question;
+  return { interested, interestCount, interestedMembers, unreadCount: 0, stamps };
+}
 
 const createdAt = "2026-12-12T09:30:00.000000Z";
 
@@ -37,12 +44,20 @@ export function mockAnswer(
 function mockQuestion(
   data: Omit<
     MockQuestionRecord,
-    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "stamps"
-  > & { stamps?: StampReaction[] },
+    | "createdAt"
+    | "updatedAt"
+    | "lastActivityAt"
+    | "answerCount"
+    | "stamps"
+    | "interestedMembers"
+    | "unreadCount"
+  > & { stamps?: StampReaction[]; interestedMembers?: components["schemas"]["MemberProfile"][] },
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
     stamps: [],
+    interestedMembers: [],
+    unreadCount: 0,
     ...data,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -152,7 +167,7 @@ export const mockQuestions = [
         ],
       },
     ],
-    interestPreview: [prime, aiueo],
+    interestedMembers: [prime, aiueo, viewer],
     interestCount: 12,
     interested: true,
   }),

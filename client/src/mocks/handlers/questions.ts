@@ -12,7 +12,12 @@ import {
   MAX_SEARCH_LENGTH,
   QUESTION_SORTS,
 } from "@/lib/question";
-import { type MockQuestionRecord, mockQuestions } from "@/mocks/data/questions";
+import {
+  type MockQuestionRecord,
+  mockQuestions,
+  questionReactions,
+  viewer,
+} from "@/mocks/data/questions";
 import type { QuestionSummary, QuestionsQuery } from "@/types/question";
 
 import {
@@ -69,12 +74,11 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
   if (question.interested !== interested) {
     question.interested = interested;
     question.interestCount += interested ? 1 : -1;
+    question.interestedMembers = interested
+      ? [...question.interestedMembers, viewer]
+      : question.interestedMembers.filter((member) => member.traqId !== viewer.traqId);
   }
-  return HttpResponse.json<Schemas["QuestionReactions"]>({
-    stamps: question.stamps,
-    interested,
-    interestCount: question.interestCount,
-  });
+  return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
 }
 
 function bigrams(text: string): Set<string> {
