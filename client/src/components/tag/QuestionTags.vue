@@ -67,10 +67,10 @@ const overflowCount = computed(() =>
 
 <style scoped>
 .tag {
-  color: var(--primary);
+  color: var(--tag);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
+  font-weight: 700;
+  line-height: 14px;
   overflow-wrap: anywhere;
   text-decoration: none;
 }

@@ -3,7 +3,8 @@ html {
 }
 
 :root {
-  --v-font-body: Inter, "Noto Sans JP", sans-serif;
+  --v-font-body: "Noto Sans JP", sans-serif;
+  --font-byline: Inter, "Noto Sans JP", sans-serif;
   --radius-sm: 4px;
   --radius-md: 6px;
 }
@@ -20,10 +21,15 @@ html {
   --primary: rgb(var(--v-theme-primary));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
-  --unanswered-bg: rgb(var(--v-theme-unanswered-bg));
-  --unanswered-text: rgb(var(--v-theme-unanswered-text));
   --heart: rgb(var(--v-theme-heart));
   --surface-hover: rgb(var(--v-theme-surface-hover));
+  --tag: rgb(var(--v-theme-tag));
+  --answer-count: rgb(var(--v-theme-answer-count));
+  --on-answer-count: rgb(var(--v-theme-on-answer-count));
+  --answer-count-zero: rgb(var(--v-theme-answer-count-zero));
+  --on-answer-count-zero: rgb(var(--v-theme-on-answer-count-zero));
+  --resolved: rgb(var(--v-theme-resolved));
+  --on-resolved: rgb(var(--v-theme-on-resolved));
 }
 
 .v-card,

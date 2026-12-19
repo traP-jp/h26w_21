@@ -81,18 +81,62 @@ function updateQuestionInterest(rawId: unknown, interested: boolean) {
   });
 }
 
+function bigrams(text: string): Set<string> {
+  const grams = new Set<string>();
+  for (const token of normalizeForSearch(text).split(/\p{White_Space}+/u)) {
+    const chars = Array.from(token);
+    if (chars.length === 1) {
+      grams.add(chars[0]!);
+    } else {
+      for (let i = 0; i < chars.length - 1; i++) {
+        grams.add(chars[i]! + chars[i + 1]!);
+      }
+    }
+  }
+  return grams;
+}
+
+function vectorScore(queryText: string, question: MockQuestionRecord): number {
+  const normalizedQuery = normalizeForSearch(trimUnicodeWhitespace(queryText));
+  const queryGrams = bigrams(normalizedQuery);
+  if (queryGrams.size === 0) return 0;
+
+  const docs = [`${question.title}\n${question.body}`, ...question.answers.map((a) => a.body)];
+  let best = 0;
+  for (const doc of docs) {
+    const normalizedDoc = normalizeForSearch(doc);
+    if (normalizedDoc.includes(normalizedQuery)) {
+      best = Math.max(best, 1);
+      continue;
+    }
+    const docGrams = bigrams(normalizedDoc);
+    let overlap = 0;
+    for (const gram of queryGrams) {
+      if (docGrams.has(gram)) overlap++;
+    }
+    if (overlap > 0) {
+      best = Math.max(best, overlap / queryGrams.size);
+    }
+  }
+  return best;
+}
+
 function parseQuery(params: URLSearchParams) {
   const author = params.get("author") ?? undefined;
   const category = params.get("category") ?? "all";
   const tag = params.get("tag");
-  const sort = QUESTION_SORTS.find(
-    (item) => item.value === (params.get("sort") ?? "newest"),
-  )?.value;
   const fullText = params.get("fullText") ?? undefined;
+  const vectorQuery = params.get("vectorQuery") ?? undefined;
   const status = params.get("status") ?? undefined;
   const unanswered = params.get("unanswered");
+  if (fullText !== undefined && vectorQuery !== undefined) return;
   if (author !== undefined && !TRAQ_ID_PATTERN.test(author)) return;
   if (fullText !== undefined && !validPostText(fullText, MAX_SEARCH_LENGTH)) return;
+  if (vectorQuery !== undefined && !validPostText(vectorQuery, MAX_SEARCH_LENGTH)) return;
+  const defaultSort = vectorQuery !== undefined ? "relevance" : "newest";
+  const rawSort = params.get("sort") ?? defaultSort;
+  if (rawSort === "relevance" && !vectorQuery) return;
+  const sort = QUESTION_SORTS.find((item) => item.value === rawSort)?.value;
   if (status !== undefined && status !== "open" && status !== "closed") return;
   if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
   const page = positiveInt(params.get("page") ?? "1");
@@ -105,6 +149,7 @@ function parseQuery(params: URLSearchParams) {
     author,
     category,
     fullText,
+    vectorQuery,
     status,
     unanswered: unanswered === null ? undefined : unanswered === "true",
     tag: tag ?? undefined,
@@ -172,6 +217,7 @@ export const questionHandlers = [
           .filter(Boolean)
           .map(normalizeForSearch)
       : undefined;
+    const vectorScores = new Map<number, number>();
     const filtered = mockQuestions.filter((q) => {
       if (author && q.author.traqId !== author) return false;
       if (category !== "all" && q.category !== category) return false;
@@ -179,6 +225,12 @@ export const questionHandlers = [
       if (query.status && q.status !== query.status) return false;
       if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
         return false;
+      if (query.vectorQuery) {
+        const score = vectorScore(query.vectorQuery, q);
+        if (score <= 0) return false;
+        vectorScores.set(q.id, score);
+        return true;
+      }
       if (!terms) return true;
       const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map(
         normalizeForSearch,
@@ -186,6 +238,10 @@ export const questionHandlers = [
       return terms.every((term) => texts.some((text) => text.includes(term)));
     });
     filtered.sort((a, b) => {
+      if (sort === "relevance") {
+        const diff = (vectorScores.get(b.id) ?? 0) - (vectorScores.get(a.id) ?? 0);
+        if (diff) return diff;
+      }
       if (sort === "updated" && a.lastActivityAt !== b.lastActivityAt) {
         const diff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
         if (diff) return diff;

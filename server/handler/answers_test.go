@@ -14,7 +14,7 @@ func TestAnswersWithMySQL(t *testing.T) {
 	apiRequest(t, e, http.MethodPatch, "/api/answers/2147483647", alice, `{"body":"text"}`, http.StatusNotFound)
 	apiRequest(t, e, http.MethodPost, "/api/questions/2147483647/answers", alice, `{"body":"text"}`, http.StatusNotFound)
 
-	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 	questionPath := fmt.Sprintf("/api/questions/%d", question.ID)
 	closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, questionPath+"/close", alice, "", http.StatusOK))
 	answersPath := questionPath + "/answers"

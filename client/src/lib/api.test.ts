@@ -30,7 +30,7 @@ afterAll(() => {
 });
 
 test("カテゴリとタグを組み合わせて完全一致で絞り込み、未回答数は全体から集計する", async () => {
-  const category = "algorithm";
+  const category = "study";
   expect(await api.getTags({}, signal)).toContain("C++");
   const page = await api.getQuestions({ category, tag: "C++" }, signal);
   expect(page.total).toBe(1);
@@ -58,8 +58,8 @@ test("気になる順でページ分割し、付与・解除の再送で人数�
 
 test("質問の変更は指定項目のみ。クローズ後に権限を再取得できる", async () => {
   const original = await api.getQuestionDetail(42, signal);
-  const edited = await api.updateQuestion(42, { category: "graphics" });
-  expect(edited.category).toBe("graphics");
+  const edited = await api.updateQuestion(42, { category: "creation" });
+  expect(edited.category).toBe("creation");
   expect(edited.body).toBe(original.body);
   expect(edited.tags).toEqual(original.tags);
   expect(edited.lastActivityAt).toBe(original.lastActivityAt);
@@ -123,7 +123,7 @@ test("非 JSON のエラーはステータスを表示し、通信の中止も�
 test("質問を作成し、タグを独立して更新できる", async () => {
   const created = await api.createQuestion({
     title: "新規",
-    category: "traP",
+    category: "relationship",
     body: "本文",
     tags: ["Vue"],
   });
@@ -365,4 +365,22 @@ test("スタンプ検索では完全一致、前方一致、部分一致の順�
       .map((s) => s.name),
   ).toEqual(["heart", "heart_eyes"]);
   expect(matchStamps(stamps, "missing")).toEqual([]);
+});
+
+test("ベクトル検索と関連度順ソート、不正な併用を検証する", async () => {
+  const result = await api.getQuestions({ vectorQuery: "ヘルスチェック" }, signal);
+  expect(result.items[0]?.id).toBe(42);
+
+  const byRelevance = await api.getQuestions(
+    { vectorQuery: "ヘルスチェック", sort: "relevance", category: "programming" },
+    signal,
+  );
+  expect(byRelevance.items[0]?.id).toBe(42);
+  expect(byRelevance.items.every((q) => q.category === "programming")).toBe(true);
+
+  await expectApiError(
+    api.getQuestions({ fullText: "ヘルスチェック", vectorQuery: "ヘルスチェック" }, signal),
+    400,
+  );
+  await expectApiError(api.getQuestions({ sort: "relevance" }, signal), 400);
 });

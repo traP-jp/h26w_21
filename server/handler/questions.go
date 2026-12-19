@@ -31,7 +31,7 @@ const (
 
 func validQuestionCategory(category string) bool {
 	switch category {
-	case "algorithm", "CTF", "Game", "graphics", "Kaggle", "sound", "SysAd", "traP", "univ", "others":
+	case "creation", "programming", "study", "life", "relationship", "other":
 		return true
 	default:
 		return false

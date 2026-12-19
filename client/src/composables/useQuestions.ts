@@ -1,6 +1,6 @@
 import { ref, watch, type Ref } from "vue";
 
-import { getQuestions, setQuestionInterest } from "@/lib/api";
+import { ApiError, getQuestions, setQuestionInterest } from "@/lib/api";
 import { DEFAULT_QUESTION_PAGE_SIZE } from "@/lib/question";
 import type { QuestionFilters, QuestionSummary } from "@/types/question";
 
@@ -43,8 +43,10 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       errorMessage.value = "";
 
       try {
+        const { query, mode, ...otherFilters } = criteria;
+        const search = mode === "vector" ? { vectorQuery: query } : { fullText: query };
         const result = await getQuestions(
-          { ...criteria, page: requestedPage, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
+          { ...otherFilters, ...search, page: requestedPage, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
           signal,
         );
         if (signal.aborted) return;
@@ -63,7 +65,14 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       } catch (cause) {
         if (!signal.aborted) {
           errorMessage.value =
-            cause instanceof Error ? cause.message : "質問の読み込みに失敗しました。";
+            criteria.mode === "vector" &&
+            criteria.query &&
+            cause instanceof ApiError &&
+            cause.status === 503
+              ? "現在、ベクトル検索を利用できません。字句検索に切り替えるか、時間をおいて再試行してください。"
+              : cause instanceof Error
+                ? cause.message
+                : "質問の読み込みに失敗しました。";
         }
       } finally {
         if (!signal.aborted) isLoading.value = false;

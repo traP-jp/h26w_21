@@ -109,10 +109,10 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 208px;
-  border: 1px solid var(--border-card);
-  padding: 18px 20px 16px;
-  border-radius: var(--radius-md);
+  height: 168px;
+  padding: 12px;
+  border-left: 8px solid var(--border);
+  border-radius: 8px;
   background-color: var(--surface);
 }
 
