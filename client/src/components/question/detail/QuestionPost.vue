@@ -59,47 +59,45 @@
 
     <MarkdownBody :body="post.body" />
 
-    <div class="post-footer">
-      <div v-if="stamps.length > 0 || inlinePickerOpen" class="stamp-list">
-        <StampChip
-          v-for="stamp in stamps"
-          :key="stamp.stampId"
-          :stamp="stamp"
-          :disabled="disabled"
-          @toggle="emit('toggle-stamp', $event)"
-        />
-
-        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('add-stamp', $event)">
-          <template #activator="{ props: pickerProps }">
-            <button
-              v-bind="pickerProps"
-              type="button"
-              class="stamp-add-inline"
-              :disabled="disabled"
-              aria-label="スタンプを追加"
-              title="スタンプを追加"
-            >
-              <v-icon :icon="mdiEmoticonPlusOutline" size="16" />
-            </button>
-          </template>
-        </StampPickerMenu>
-      </div>
-
-      <HoverActionBar
-        class="post-actions"
-        :can-stamp="!!answer || !!question?.stamps"
-        :kind="question ? 'question' : 'answer'"
-        :can-edit="post.permissions.isAuthor"
+    <div v-if="stamps.length > 0 || inlinePickerOpen" class="stamp-list">
+      <StampChip
+        v-for="stamp in stamps"
+        :key="stamp.stampId"
+        :stamp="stamp"
         :disabled="disabled"
-        :tags="question?.tags"
-        :on-save-tags="saveTags"
-        :on-copy-link="handleCopyLink"
-        :on-copy-markdown="onCopyMarkdown ? handleCopyMarkdown : undefined"
-        @edit="editing = true"
-        @select-stamp="emit('add-stamp', $event)"
-        @menu-open="actionMenuOpen = $event"
+        @toggle="emit('toggle-stamp', $event)"
       />
+
+      <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('add-stamp', $event)">
+        <template #activator="{ props: pickerProps }">
+          <button
+            v-bind="pickerProps"
+            type="button"
+            class="stamp-add-inline"
+            :disabled="disabled"
+            aria-label="スタンプを追加"
+            title="スタンプを追加"
+          >
+            <v-icon :icon="mdiEmoticonPlusOutline" size="16" />
+          </button>
+        </template>
+      </StampPickerMenu>
     </div>
+
+    <HoverActionBar
+      class="post-actions"
+      :can-stamp="!!answer || !!question?.stamps"
+      :kind="question ? 'question' : 'answer'"
+      :can-edit="post.permissions.isAuthor"
+      :disabled="disabled"
+      :tags="question?.tags"
+      :on-save-tags="saveTags"
+      :on-copy-link="handleCopyLink"
+      :on-copy-markdown="onCopyMarkdown ? handleCopyMarkdown : undefined"
+      @edit="editing = true"
+      @select-stamp="emit('add-stamp', $event)"
+      @menu-open="actionMenuOpen = $event"
+    />
 
     <PostEditDialog
       v-if="post.permissions.isAuthor"
@@ -171,20 +169,22 @@ function handleCopyMarkdown() {
 
 <style scoped>
 .post {
+  --pad-x: 28px;
+  --pad-y: 18px;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: var(--pad-y) var(--pad-x);
 }
 
 .post.is-question {
-  padding: 24px 28px;
+  --pad-y: 24px;
   border-radius: 8px;
   background-color: var(--surface);
 }
 
 .post.is-answer {
-  padding: 18px 28px;
   transition: background-color 0.12s ease;
 }
 
@@ -267,15 +267,6 @@ function handleCopyMarkdown() {
   background-color: rgba(225, 29, 72, 0.08);
 }
 
-.post-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding-top: 2px;
-}
-
 .stamp-list {
   display: flex;
   flex-wrap: wrap;
@@ -301,37 +292,52 @@ function handleCopyMarkdown() {
   color: var(--text-secondary);
 }
 
+/* 投稿の右下に重ね、スタンプがない投稿でも下に余白を作らない。 */
 .post-actions {
-  margin-left: auto;
+  position: absolute;
+  right: var(--pad-x);
+  bottom: calc(var(--pad-y) - 1px);
+  z-index: 1;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease;
 }
 
-@media (hover: hover) {
-  .post.is-answer:is(:hover, .is-menu-open) {
-    background-color: var(--surface-hover);
-  }
-  .post:is(:hover, :focus-within, .is-menu-open) .post-actions {
-    z-index: 1;
-    opacity: 1;
-    pointer-events: auto;
-  }
+/*
+ * タッチ端末でもタップした投稿に :hover が残るため、ホバーだけで表示を切り替える。
+ * キーボード操作ではフォーカスの枠が出ているときに限って表示し、二重表示を避ける。
+ */
+.post:is(:hover, :has(:focus-visible), .is-menu-open) .post-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
-@media (hover: none) {
-  .post-actions {
-    opacity: 0.78;
-    pointer-events: auto;
-  }
+
+.post.is-answer:is(:hover, .is-menu-open) {
+  background-color: var(--surface-hover);
+}
+
+/* 回答一覧の外枠ははみ出しを切らないため、端の回答で角丸を付ける。 */
+.post.is-answer:first-child {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.post.is-answer:last-child {
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 
 @media (max-width: 599.98px) {
+  .post {
+    --pad-x: 16px;
+  }
+
   .post.is-question {
-    padding: 18px 16px;
+    --pad-y: 18px;
   }
 
   .post.is-answer {
-    padding: 16px;
+    --pad-y: 16px;
   }
 }
 </style>

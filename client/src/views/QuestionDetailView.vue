@@ -184,7 +184,6 @@ h2 {
 }
 
 .answers-thread {
-  overflow: hidden;
   border-radius: 8px;
   background-color: var(--surface);
 }
