@@ -1,22 +1,25 @@
 import { ref, watch, type Ref } from "vue";
 
-import { getQuestions, setQuestionInterest } from "../lib/api";
-import { DEFAULT_QUESTION_PAGE_SIZE } from "../lib/question";
-import type { QuestionFilters, QuestionInterestResponse, QuestionSummary } from "../types/question";
+import { ApiError, getQuestions, setQuestionInterest } from "@/lib/api";
+import { DEFAULT_QUESTION_PAGE_SIZE } from "@/lib/question";
+import type { QuestionFilters, QuestionSummary } from "@/types/question";
+
 import { useRequestSignal } from "./useRequestSignal";
 
 export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
   const page = ref(1);
   const questions = ref<QuestionSummary[]>([]);
   const totalQuestions = ref(0);
-  const unansweredCount = ref<number | null>(null);
   const isLoading = ref(false);
   const errorMessage = ref("");
   const showInterestError = ref(false);
   const reloadKey = ref(0);
   const pendingInterestQuestionIds = new Set<number>();
   // 一覧取得中に完了した「気になる」の更新を、取得結果より優先する。
-  const interestOverrides = new Map<number, QuestionInterestResponse>();
+  const interestOverrides = new Map<
+    number,
+    Pick<QuestionSummary, "interested" | "interestCount">
+  >();
 
   function reload() {
     reloadKey.value++;
@@ -40,8 +43,10 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
       errorMessage.value = "";
 
       try {
+        const { query, mode, ...otherFilters } = criteria;
+        const search = mode === "vector" ? { vectorQuery: query } : { fullText: query };
         const result = await getQuestions(
-          { ...criteria, page: requestedPage, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
+          { ...otherFilters, ...search, page: requestedPage, pageSize: DEFAULT_QUESTION_PAGE_SIZE },
           signal,
         );
         if (signal.aborted) return;
@@ -57,11 +62,17 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
           return update ? { ...question, ...update } : question;
         });
         totalQuestions.value = result.total;
-        unansweredCount.value = result.unansweredCount;
       } catch (cause) {
         if (!signal.aborted) {
           errorMessage.value =
-            cause instanceof Error ? cause.message : "質問の読み込みに失敗しました。";
+            criteria.mode === "vector" &&
+            criteria.query &&
+            cause instanceof ApiError &&
+            cause.status === 503
+              ? "現在、ベクトル検索を利用できません。字句検索に切り替えるか、時間をおいて再試行してください。"
+              : cause instanceof Error
+                ? cause.message
+                : "質問の読み込みに失敗しました。";
         }
       } finally {
         if (!signal.aborted) isLoading.value = false;
@@ -78,7 +89,11 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
 
     pendingInterestQuestionIds.add(questionId);
     try {
-      const updated = await setQuestionInterest(questionId, !question.interested);
+      const { interested, interestCount } = await setQuestionInterest(
+        questionId,
+        !question.interested,
+      );
+      const updated = { interested, interestCount };
       if (isLoading.value) interestOverrides.set(questionId, updated);
       questions.value = questions.value.map((item) =>
         item.id === questionId ? { ...item, ...updated } : item,
@@ -97,7 +112,6 @@ export function useQuestions(filters: Readonly<Ref<QuestionFilters>>) {
     page,
     questions,
     totalQuestions,
-    unansweredCount,
     isLoading,
     errorMessage,
     showInterestError,

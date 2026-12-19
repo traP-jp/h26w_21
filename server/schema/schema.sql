@@ -13,7 +13,7 @@ CREATE TABLE qa_questions (
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   title VARCHAR(120) NOT NULL,
   body MEDIUMTEXT NOT NULL,
-  category ENUM('algorithm', 'CTF', 'Game', 'graphics', 'Kaggle', 'sound', 'SysAd', 'traP', 'univ', 'others') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  category ENUM('creation', 'programming', 'study', 'life', 'relationship', 'other') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   status ENUM('open', 'closed') NOT NULL DEFAULT 'open',
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
@@ -67,7 +67,10 @@ CREATE TABLE qa_question_stamp_members (
   question_id INT NOT NULL,
   stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  count INT NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (question_id, stamp_id, traq_id),
+  INDEX qa_question_stamp_members_question_stamp_created (question_id, stamp_id, created_at, traq_id),
   FOREIGN KEY (question_id, stamp_id) REFERENCES qa_question_stamps (question_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
@@ -84,7 +87,10 @@ CREATE TABLE qa_answer_stamp_members (
   answer_id INT NOT NULL,
   stamp_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  count INT NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (answer_id, stamp_id, traq_id),
+  INDEX qa_answer_stamp_members_answer_stamp_created (answer_id, stamp_id, created_at, traq_id),
   FOREIGN KEY (answer_id, stamp_id) REFERENCES qa_answer_stamps (answer_id, stamp_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 

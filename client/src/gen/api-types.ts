@@ -170,7 +170,7 @@ export interface paths {
      *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句検索する。
      *     大文字と小文字を区別せず、すべての語が検索対象のいずれかに部分一致する質問を返す。
      *     vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
-     *     カテゴリ名・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
+     *     カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
      *     絞り込み、並べ替え、ページ分割の順に処理する。
      *     sort 省略時は vectorQuery 指定時のみ relevance、それ以外は newest になる。vectorQuery なしで sort=relevance を指定すると 400 になる。
      *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
@@ -180,8 +180,8 @@ export interface paths {
     put?: never;
     /**
      * 質問を投稿する
-     * @description タイトル、本文、カテゴリ名の 3 項目が必須。
-     *     検索専用の all や未定義のカテゴリ名は 400 になる。タグを省略した場合は空配列として扱う。
+     * @description タイトル、本文、カテゴリ ID の 3 項目が必須。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。タグを省略した場合は空配列として扱う。
      *     成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
      */
     post: operations["createQuestion"];
@@ -215,7 +215,7 @@ export interface paths {
     /**
      * 自分の質問を編集する
      * @description 質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
-     *     検索専用の all や未定義のカテゴリ名は 400 になる。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。
      *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
      *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
@@ -309,18 +309,17 @@ export interface paths {
     put?: never;
     /**
      * 質問にスタンプを付ける
-     * @description 同じ部員が同じ質問に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+     * @description 同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
      *     質問者自身も、質問の開閉を問わず操作できる。
      *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-     *     同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
-     *     対象の stamped は true になり、他のスタンプや「気になる」には影響しない。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプや「気になる」には影響しない。
      */
     post: operations["addQuestionStamp"];
     /**
      * 質問に自分が付けたスタンプを取り消す
-     * @description 指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+     * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプや「気になる」には影響しない。
      */
     delete: operations["removeQuestionStamp"];
@@ -413,17 +412,16 @@ export interface paths {
     put?: never;
     /**
      * 回答にスタンプを付ける
-     * @description 同じ部員が同じ回答に複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を指定する。
+     * @description 同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
      *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
-     *     同じ部員が同じ stampId を再送しても 200 を返し、人数は増えない。
-     *     対象の stamped は true になり、他のスタンプやハートには影響しない。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプやハートには影響しない。
      */
     post: operations["addAnswerStamp"];
     /**
      * 回答に自分が付けたスタンプを取り消す
-     * @description 指定したスタンプの自分の分だけを取り消す。自分が付けていない場合も人数を変えず 200 を返す。
+     * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
      *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
-     *     他の部員が付けていれば stamped は false になり、人数が 0 になれば対象を stamps から除く。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
      *     他のスタンプやハートには影響しない。
      */
     delete: operations["removeAnswerStamp"];
@@ -485,20 +483,17 @@ export interface components {
       bio?: components["schemas"]["Bio"];
     };
     /**
-     * @description 質問に指定するカテゴリ名。大文字と小文字を区別する。班名に限定せず、「役員会」は設けない。
+     * @description 質問に指定するカテゴリ ID。大文字と小文字を区別する。
+     *     各 ID と表示名の対応は次のとおり。
+     *     - creation: 創作・アイデア
+     *     - programming: プログラミング
+     *     - study: 学業・研究
+     *     - life: 趣味・生活
+     *     - relationship: 交流・traP
+     *     - other: その他
      * @enum {string}
      */
-    Category:
-      | "algorithm"
-      | "CTF"
-      | "Game"
-      | "graphics"
-      | "Kaggle"
-      | "sound"
-      | "SysAd"
-      | "traP"
-      | "univ"
-      | "others";
+    Category: "creation" | "programming" | "study" | "life" | "relationship" | "other";
     /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
     Tag: string;
     /** @description 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。 */
@@ -553,7 +548,7 @@ export interface components {
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
-      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     ClosedQuestion: components["schemas"]["Question"] & {
@@ -605,9 +600,24 @@ export interface components {
      *       "stamps": [
      *         {
      *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
-     *           "count": 2,
+     *           "count": 3,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }
@@ -615,7 +625,7 @@ export interface components {
     QuestionReactions: {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
-      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     /**
@@ -636,17 +646,29 @@ export interface components {
     StampList: {
       items: components["schemas"]["Stamp"][];
     };
+    StampReactionMember: {
+      member: components["schemas"]["MemberProfile"];
+      /**
+       * Format: int32
+       * @description この部員がこのスタンプを付けた回数。
+       */
+      count: number;
+    };
     StampReaction: {
       stampId: components["schemas"]["StampId"];
       /**
        * Format: int32
-       * @description このスタンプを付けた部員の人数。
+       * @description このスタンプが付けられた合計回数。
        */
       count: number;
-      /** @description 閲覧者自身がこのスタンプを付けているか。同じ投稿で複数のスタンプが true になり得る。 */
+      /** @description 閲覧者自身がこのスタンプを 1 回以上付けているか。同じ投稿で複数のスタンプが true になり得る。 */
       stamped: boolean;
-      /** @description この投稿でこのスタンプの人数が 0 から 1 になった直近の日時。1 人以上残っている間は変わらない。 */
-      createdAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+       *     各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+       *     自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+       */
+      members: components["schemas"]["StampReactionMember"][];
     };
     /**
      * @example {
@@ -654,15 +676,38 @@ export interface components {
      *       "stamps": [
      *         {
      *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
-     *           "count": 2,
+     *           "count": 3,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:05:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         },
      *         {
      *           "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
      *           "count": 1,
      *           "stamped": true,
-     *           "createdAt": "2026-12-15T01:06:00.000000Z"
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
      *         }
      *       ]
      *     }
@@ -670,7 +715,7 @@ export interface components {
     AnswerReactions: {
       /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
       hearted: boolean;
-      /** @description 1 人以上が付けているスタンプを ID ごとに 1 要素にまとめ、createdAt の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
     Answer: {
@@ -1045,7 +1090,7 @@ export interface operations {
          */
         fullText?: components["schemas"]["SearchText"];
         /**
-         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
          *     複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
          *     fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
          * @example テスト用コンテナを共有する方法
@@ -1058,8 +1103,8 @@ export interface operations {
          */
         author?: components["schemas"]["TraqId"];
         /**
-         * @description カテゴリ名の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
-         * @example SysAd
+         * @description カテゴリ ID の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+         * @example programming
          */
         category?: components["schemas"]["Category"] | "all";
         /** @description 指定したタグが付いた質問だけを返す。大文字と小文字を区別して完全一致で検索する。 */
@@ -1119,7 +1164,7 @@ export interface operations {
          * @example {
          *       "title": "Vue の型定義について",
          *       "body": "型を共有する方法を教えてください。",
-         *       "category": "SysAd",
+         *       "category": "programming",
          *       "tags": [
          *         "Vue",
          *         "TypeScript"
@@ -1141,7 +1186,7 @@ export interface operations {
            *       "id": 42,
            *       "title": "Vue の型定義について",
            *       "body": "型を共有する方法を教えてください。",
-           *       "category": "SysAd",
+           *       "category": "programming",
            *       "tags": [
            *         "Vue",
            *         "TypeScript"

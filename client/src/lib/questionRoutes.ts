@@ -1,6 +1,85 @@
 import type { LocationQuery } from "vue-router";
 
-import type { Category } from "../types/question";
+import type { Category, QuestionSort, SearchMode } from "@/types/question";
+
+import { validPostText } from "./post";
+import {
+  QUESTION_SORTS,
+  isCategory,
+  isValidAuthor,
+  isValidTag,
+  MAX_SEARCH_LENGTH,
+  normalizeAuthor,
+  normalizeTag,
+} from "./question";
+
+export type QuestionSearchQuery = {
+  mode: SearchMode;
+  sort: QuestionSort;
+  query?: string;
+  category?: Category;
+  tag?: string;
+  author?: string;
+};
+
+export function parseQuestionSearchQuery(query: LocationQuery): QuestionSearchQuery {
+  const category = isCategory(query.category) ? query.category : undefined;
+
+  let tag: string | undefined;
+  if (typeof query.tag === "string") {
+    const normalized = normalizeTag(query.tag);
+    if (isValidTag(normalized)) tag = normalized;
+  }
+
+  let author: string | undefined;
+  if (typeof query.author === "string") {
+    const normalized = normalizeAuthor(query.author);
+    if (isValidAuthor(normalized)) author = normalized;
+  }
+
+  const text = searchText(query.query);
+  const mode = query.mode === "vector" ? "vector" : "lexical";
+  const sort = QUESTION_SORTS.find((item) => item.value === query.sort)?.value ?? "updated";
+  return {
+    mode,
+    query: text,
+    sort: sort === "relevance" && (mode !== "vector" || !text) ? "updated" : sort,
+    category,
+    tag,
+    author,
+  };
+}
+
+function searchText(value: LocationQuery[string]) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return validPostText(text, MAX_SEARCH_LENGTH) ? text : undefined;
+}
+
+export function updateQuestionSearch(
+  current: LocationQuery,
+  changes: Partial<Pick<QuestionSearchQuery, "query" | "mode" | "sort">>,
+) {
+  const { query, mode, sort } = parseQuestionSearchQuery({ ...current, ...changes });
+  const { query: _query, mode: _mode, sort: _sort, ...params } = current;
+  return { query, mode, sort: sort === "updated" ? undefined : sort, ...params };
+}
+
+// 旧URLは画面に入るときだけ変換し、従来の vectorQuery の既定順を維持する。
+export function migrateQuestionSearch(params: LocationQuery) {
+  const { fullText, vectorQuery, ...rest } = params;
+  if (fullText === undefined && vectorQuery === undefined) return;
+  if (rest.query !== undefined) return rest;
+  const lexical = searchText(fullText);
+  const vector = searchText(vectorQuery);
+  if (lexical) return updateQuestionSearch(rest, { query: lexical, mode: "lexical" });
+  if (vector)
+    return updateQuestionSearch(rest, {
+      query: vector,
+      mode: "vector",
+      sort: QUESTION_SORTS.find((item) => item.value === rest.sort)?.value ?? "relevance",
+    });
+  return rest;
+}
 
 export function questionCategoryLocation(category?: Category, query: LocationQuery = {}) {
   return { name: "home", query: { ...query, category } };
@@ -8,4 +87,8 @@ export function questionCategoryLocation(category?: Category, query: LocationQue
 
 export function questionTagLocation(tag: string, query: LocationQuery = {}) {
   return { name: "home", query: { ...query, tag: tag || undefined } };
+}
+
+export function questionAuthorLocation(author?: string, query: LocationQuery = {}) {
+  return { name: "home", query: { ...query, author: author || undefined } };
 }

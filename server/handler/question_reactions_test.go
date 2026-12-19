@@ -39,7 +39,7 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 		for _, method := range []string{http.MethodPost, http.MethodDelete} {
 			apiRequest(t, e, method, "/api/questions/2147483647/interest", alice, "", http.StatusNotFound)
 		}
-		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"SysAd"}`)
+		question := postQuestion(t, e, alice, `{"title":"閉じた質問","body":"本文","category":"programming"}`)
 		path := fmt.Sprintf("/api/questions/%d", question.ID)
 		closed := decodeResponse[handler.ClosedQuestion](t, apiRequest(t, e, http.MethodPost, path+"/close", alice, "", http.StatusOK))
 
@@ -93,8 +93,8 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 func TestQuestionInterestSortWithMySQL(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	e := testRouter(db)
-	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"SysAd"}`)
-	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"SysAd"}`)
+	older := postQuestion(t, e, alice, `{"title":"最初の質問","body":"本文","category":"programming"}`)
+	latest := postQuestion(t, e, bob, `{"title":"新しい質問","body":"本文","category":"programming"}`)
 	assertInterest(t, e, http.MethodPost, older.ID, alice, 1)
 	assertInterest(t, e, http.MethodPost, older.ID, bob, 2)
 	assertInterest(t, e, http.MethodPost, latest.ID, bob, 1)
@@ -126,7 +126,7 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			apiRequest(t, e, method, "/api/questions/2147483647/stamps/"+stampALower, alice, "", http.StatusNotFound)
 		}
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 		if q.Stamps == nil || len(q.Stamps) != 0 {
 			t.Fatalf("created question stamps = %+v, want []", q.Stamps)
 		}
@@ -147,47 +147,59 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 		stampALowerPath := fmt.Sprintf("%s/stamps/%s", qPath, stampALower)
 		stampBPath := fmt.Sprintf("%s/stamps/%s", qPath, stampBLower)
 
-		// 1人目が stampA (大文字指定 -> 小文字正規化)、2人目も stampA、1人目が stampB を追加
+		// 1人目が stampA (大文字指定 -> 小文字正規化) を2回、2人目も stampA、1人目が stampB を追加
 		r1 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampAPath, alice, "", http.StatusOK))
 		if !r1.Interested || r1.InterestCount != 1 || len(r1.Stamps) != 1 ||
 			r1.Stamps[0].StampID != stampALower || r1.Stamps[0].Count != 1 || !r1.Stamps[0].Stamped {
 			t.Fatalf("first stamp = %+v", r1)
 		}
-		firstCreatedAt := r1.Stamps[0].CreatedAt
 
-		// 同じ部員が再送しても増えない
-		r1Dup := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
-		if r1Dup.Stamps[0].Count != 1 || r1Dup.Stamps[0].CreatedAt != firstCreatedAt {
-			t.Fatalf("duplicate stamp = %+v", r1Dup)
+		// 同じ部員が再送すると count が増える
+		r1Again := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
+		if r1Again.Stamps[0].Count != 2 || !r1Again.Stamps[0].Stamped {
+			t.Fatalf("second stamp by same member = %+v", r1Again)
 		}
 
 		r2 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, bob, "", http.StatusOK))
-		if r2.Interested || r2.InterestCount != 1 || r2.Stamps[0].Count != 2 || r2.Stamps[0].CreatedAt != firstCreatedAt {
+		if r2.Interested || r2.InterestCount != 1 || r2.Stamps[0].Count != 3 || !r2.Stamps[0].Stamped {
 			t.Fatalf("second user stamp = %+v", r2)
 		}
 
 		rB := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampBPath, alice, "", http.StatusOK))
-		if len(rB.Stamps) != 2 || rB.Stamps[0].StampID != stampALower || rB.Stamps[1].StampID != stampBLower {
+		if len(rB.Stamps) != 2 || rB.Stamps[0].StampID != stampALower || rB.Stamps[0].Count != 3 ||
+			rB.Stamps[1].StampID != stampBLower || rB.Stamps[1].Count != 1 {
 			t.Fatalf("multi stamp order = %+v", rB)
 		}
 
-		// 最初の人が stampA を外しても（大文字指定でも正規化される）、2人目が残っている間は createdAt と先頭順序を維持
+		// stampB を付けた後に stampA へ追加付与しても、[stampA, stampB] の並び順を維持する
+		rA3 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, alice, "", http.StatusOK))
+		if len(rA3.Stamps) != 2 || rA3.Stamps[0].StampID != stampALower || rA3.Stamps[0].Count != 4 ||
+			rA3.Stamps[1].StampID != stampBLower || rA3.Stamps[1].Count != 1 {
+			t.Fatalf("stamp order after adding to earlier stamp = %+v", rA3)
+		}
+
+		// 最初の人が stampA を外すと自分の3回分がすべて消え（大文字指定でも正規化される）、2人目が残っている間は先頭順序を維持
 		rDel1 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampAPath, alice, "", http.StatusOK))
 		if !rDel1.Interested || rDel1.InterestCount != 1 || len(rDel1.Stamps) != 2 ||
-			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped || rDel1.Stamps[0].CreatedAt != firstCreatedAt ||
+			rDel1.Stamps[0].StampID != stampALower || rDel1.Stamps[0].Count != 1 || rDel1.Stamps[0].Stamped ||
 			rDel1.Stamps[1].StampID != stampBLower || rDel1.Stamps[1].Count != 1 || !rDel1.Stamps[1].Stamped {
 			t.Fatalf("after alice removed stampA = %+v", rDel1)
 		}
 
-		// 付けていない人が DELETE しても 200 で変化なし
+		// 付けていない人が DELETE しても 200 で変化なし（members を含む）。誰も付けていないスタンプの DELETE も同様。
 		rNoop := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, carol, "", http.StatusOK))
-		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped {
+		if rNoop.Stamps[0].Count != 1 || rNoop.Stamps[0].Stamped || !slices.Equal(rNoop.Stamps[0].Members, rDel1.Stamps[0].Members) {
 			t.Fatalf("noop delete = %+v", rNoop)
+		}
+		rNoopMissing := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("%s/stamps/00000000-0000-0000-0000-000000000000", qPath), carol, "", http.StatusOK))
+		if len(rNoopMissing.Stamps) != 2 || !slices.Equal(rNoopMissing.Stamps[0].Members, rDel1.Stamps[0].Members) {
+			t.Fatalf("noop delete missing stamp = %+v", rNoopMissing)
 		}
 
 		// GET /api/questions/:id で閲覧者ごとの stamped と日時維持を確認
 		detailBob := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, bob, "", http.StatusOK))
-		if len(detailBob.Stamps) != 2 || !detailBob.Stamps[0].Stamped || detailBob.Stamps[1].Stamped ||
+		if len(detailBob.Stamps) != 2 || !detailBob.Stamps[0].Stamped ||
+			detailBob.Stamps[1].Stamped ||
 			detailBob.UpdatedAt != closed.UpdatedAt || detailBob.LastActivityAt != closed.LastActivityAt {
 			t.Fatalf("bob detail stamps = %+v", detailBob)
 		}
@@ -221,15 +233,20 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			t.Fatalf("QuestionListItem must not contain stamps: %+v", rawPage.Items[0])
 		}
 
-		// 全員が stampA を外すと配列から除かれ、再付与すると新しい createdAt かつ末尾になる
+		// 全員が stampA を外すと配列から除かれ、付け直すと末尾になる
 		rDel2 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampALowerPath, bob, "", http.StatusOK))
 		if len(rDel2.Stamps) != 1 || rDel2.Stamps[0].StampID != stampBLower {
 			t.Fatalf("after all removed stampA = %+v", rDel2)
 		}
 		rReadd := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, carol, "", http.StatusOK))
-		if len(rReadd.Stamps) != 2 || rReadd.Stamps[0].StampID != stampBLower || rReadd.Stamps[1].StampID != stampALower ||
-			rReadd.Stamps[1].CreatedAt <= firstCreatedAt {
-			t.Fatalf("after re-add stampA = %+v (old createdAt=%s)", rReadd, firstCreatedAt)
+		if len(rReadd.Stamps) != 2 || rReadd.Stamps[0].StampID != stampBLower || rReadd.Stamps[1].StampID != stampALower {
+			t.Fatalf("after re-add stampA = %+v", rReadd)
+		}
+
+		// 単独押下者が複数回押した状態から 1 回の DELETE でスタンプごと消えることも確認
+		rReadd2 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampALowerPath, carol, "", http.StatusOK))
+		if len(rReadd2.Stamps) != 2 || rReadd2.Stamps[1].Count != 2 {
+			t.Fatalf("after carol second stampA = %+v", rReadd2)
 		}
 
 		// すべて外すと stamps が [] になり、「気になる」は残る
@@ -244,7 +261,7 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 		db, _ := startTestDatabase(t)
 		e := testRouter(db)
 
-		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
 
 		// 同時刻を挿入して stampId 昇順のタイブレークを確認
 		const (
@@ -266,11 +283,11 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			t.Fatalf("same-timestamp stamp order = %v, want [%s %s]", ids, s1, s2)
 		}
 
-		// 並行付与の直列性確認
+		// 並行付与の直列性確認（同一部員からの複数回並行付与も含む）
 		stampPath := fmt.Sprintf("/api/questions/%d/stamps/%s", q.ID, stampALower)
 		t.Run("concurrent stamp adds", func(t *testing.T) {
-			for _, member := range []string{alice, bob, carol} {
-				t.Run(member, func(t *testing.T) {
+			for i, member := range []string{alice, alice, bob, carol} {
+				t.Run(fmt.Sprintf("%s-%d", member, i), func(t *testing.T) {
 					t.Parallel()
 					got := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampPath, member, "", http.StatusOK))
 					var found bool
@@ -286,14 +303,116 @@ func TestQuestionStampsWithMySQL(t *testing.T) {
 			}
 		})
 		after := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, fmt.Sprintf("/api/questions/%d", q.ID), alice, "", http.StatusOK))
-		var count int32
+		var count, aliceCount int32
 		for _, s := range after.Stamps {
 			if s.StampID == stampALower {
 				count = s.Count
+				for _, m := range s.Members {
+					if m.Member.TraqID == alice {
+						aliceCount = m.Count
+					}
+				}
 			}
 		}
-		if count != 3 {
-			t.Fatalf("concurrent stamp count = %d, want 3", count)
+		if count != 4 || aliceCount != 2 {
+			t.Fatalf("concurrent stamp count = %d, alice count = %d, want 4 and 2", count, aliceCount)
+		}
+	})
+
+	t.Run("members ordering, unique members with counts, displayName updates, re-add order, and tie-break", func(t *testing.T) {
+		db, _ := startTestDatabase(t)
+		e := testRouter(db)
+
+		// bob だけ表示名を設定しておき、未設定の alice は traqId にフォールバックすることを確認する。
+		apiRequest(t, e, http.MethodPatch, "/api/me", bob, `{"displayName":"ボブ"}`, http.StatusOK)
+
+		q := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
+		qPath := fmt.Sprintf("/api/questions/%d", q.ID)
+		stampPath := fmt.Sprintf("%s/stamps/%s", qPath, stampALower)
+
+		// alice -> bob -> alice の順で付けると、最初に付けた日時順かつ重複なしで [(alice, 2), (bob, 1)] になる。
+		apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK)
+		apiRequest(t, e, http.MethodPost, stampPath, bob, "", http.StatusOK)
+		r3 := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK))
+		wantInitial := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: alice}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(r3.Stamps) != 1 || r3.Stamps[0].Count != 3 || !slices.Equal(r3.Stamps[0].Members, wantInitial) {
+			t.Fatalf("members after alice->bob->alice = %+v, want %+v", r3.Stamps, wantInitial)
+		}
+
+		// 表示名を変更すると既存スタンプの members にも最新の表示名が反映される。
+		apiRequest(t, e, http.MethodPatch, "/api/me", alice, `{"displayName":"アリス"}`, http.StatusOK)
+		detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, bob, "", http.StatusOK))
+		wantRenamed := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(detail.Stamps) != 1 || !slices.Equal(detail.Stamps[0].Members, wantRenamed) {
+			t.Fatalf("members after rename = %+v, want %+v", detail.Stamps, wantRenamed)
+		}
+
+		// alice が取り消した後に付け直すと、その時点が最初に付けた日時になり bob の後ろに並ぶ。
+		rDel := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, stampPath, alice, "", http.StatusOK))
+		wantAfterDel := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+		}
+		if len(rDel.Stamps) != 1 || !slices.Equal(rDel.Stamps[0].Members, wantAfterDel) {
+			t.Fatalf("members after alice delete = %+v, want %+v", rDel.Stamps, wantAfterDel)
+		}
+		rReadd := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodPost, stampPath, alice, "", http.StatusOK))
+		wantAfterReadd := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+		}
+		if len(rReadd.Stamps) != 1 || !slices.Equal(rReadd.Stamps[0].Members, wantAfterReadd) {
+			t.Fatalf("members after alice re-add = %+v, want %+v", rReadd.Stamps, wantAfterReadd)
+		}
+
+		// 同時刻の部員は traqId 昇順でタイブレークされ、各自の count を保持する。
+		if _, err := db.Exec(`INSERT INTO qa_question_stamps (question_id, stamp_id, created_at) VALUES (?, ?, '2026-12-15 02:00:00.000000')`, q.ID, stampBLower); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id, count, created_at)
+			VALUES (?, ?, ?, 1, '2026-12-15 02:00:00.000000'),
+			       (?, ?, ?, 2, '2026-12-15 02:00:00.000000'),
+			       (?, ?, ?, 1, '2026-12-15 02:00:00.000000')`,
+			q.ID, stampBLower, carol,
+			q.ID, stampBLower, bob,
+			q.ID, stampBLower, alice); err != nil {
+			t.Fatal(err)
+		}
+		tieDetail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, qPath, alice, "", http.StatusOK))
+		var tieMembers []handler.StampReactionMember
+		for _, s := range tieDetail.Stamps {
+			if s.StampID == stampBLower {
+				tieMembers = s.Members
+			}
+		}
+		wantTie := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: bob, DisplayName: "ボブ"}, Count: 2},
+			{Member: handler.MemberProfile{TraqID: carol, DisplayName: carol}, Count: 1},
+		}
+		if !slices.Equal(tieMembers, wantTie) {
+			t.Fatalf("same-timestamp members = %+v, want %+v", tieMembers, wantTie)
+		}
+
+		// 3 人の中から途中の bob が取り消すと、前後の alice・carol の順序と回数が維持される。
+		rMidDel := decodeResponse[handler.QuestionReactions](t, apiRequest(t, e, http.MethodDelete, fmt.Sprintf("%s/stamps/%s", qPath, stampBLower), bob, "", http.StatusOK))
+		var afterMidDel *handler.StampReaction
+		for i := range rMidDel.Stamps {
+			if rMidDel.Stamps[i].StampID == stampBLower {
+				afterMidDel = &rMidDel.Stamps[i]
+			}
+		}
+		wantAfterMidDel := []handler.StampReactionMember{
+			{Member: handler.MemberProfile{TraqID: alice, DisplayName: "アリス"}, Count: 1},
+			{Member: handler.MemberProfile{TraqID: carol, DisplayName: carol}, Count: 1},
+		}
+		if afterMidDel == nil || afterMidDel.Count != 2 || afterMidDel.Stamped || !slices.Equal(afterMidDel.Members, wantAfterMidDel) {
+			t.Fatalf("after middle member delete = %+v, want count=2 members=%+v", afterMidDel, wantAfterMidDel)
 		}
 	})
 }

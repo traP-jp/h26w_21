@@ -1,9 +1,11 @@
-import type { components } from "../../gen/api-types";
+import type { components } from "@/gen/api-types";
+import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
+  interestPreview?: components["schemas"]["MemberProfile"][];
   answers: components["schemas"]["Answer"][];
 };
 
@@ -16,6 +18,10 @@ export function mockAnswer(
   author = viewer,
   timestamp = new Date().toISOString(),
   updatedAt = timestamp,
+  reactions: components["schemas"]["AnswerReactions"] = {
+    hearted: false,
+    stamps: [],
+  },
 ): components["schemas"]["Answer"] {
   return {
     id: nextAnswerId++,
@@ -24,15 +30,19 @@ export function mockAnswer(
     author,
     createdAt: timestamp,
     updatedAt,
-    reactions: { hearted: false, stamps: [] },
+    reactions,
   };
 }
 
 function mockQuestion(
-  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount">,
+  data: Omit<
+    MockQuestionRecord,
+    "createdAt" | "updatedAt" | "lastActivityAt" | "answerCount" | "stamps"
+  > & { stamps?: StampReaction[] },
   timestamp = createdAt,
 ): MockQuestionRecord {
   return {
+    stamps: [],
     ...data,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -52,7 +62,7 @@ export const mockQuestions = [
     id: 42,
     title: "NeoShowcase で Go サーバーのヘルスチェックが 502 になる",
     status: "open",
-    category: "SysAd",
+    category: "programming",
     tags: ["Go", "NeoShowcase"],
     author: viewer,
     body: [
@@ -69,6 +79,28 @@ export const mockQuestions = [
         'Go サーバーが localhost にだけバインドしていないか確認してください。\n```text\nhttp.ListenAndServe("0.0.0.0:8080", mux)\n```',
         prime,
         "2026-12-12T09:45:00.000000Z",
+        "2026-12-12T09:45:00.000000Z",
+        {
+          hearted: true,
+          stamps: [
+            {
+              stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+              count: 3,
+              members: [
+                { member: viewer, count: 1 },
+                { member: prime, count: 1 },
+                { member: aiueo, count: 1 },
+              ],
+              stamped: true,
+            },
+            {
+              stampId: "c502c794-b5d3-4816-a5a1-1584a32c2102",
+              count: 1,
+              members: [{ member: prime, count: 1 }],
+              stamped: false,
+            },
+          ],
+        },
       ),
       mockAnswer(
         42,
@@ -91,7 +123,7 @@ export const mockQuestions = [
     id: 1,
     title: "Go サーバーのヘルスチェック",
     status: "open",
-    category: "SysAd",
+    category: "programming",
     tags: ["Go"],
     author: viewer,
     body: "Go のサーバーにヘルスチェック用のエンドポイントを追加したいです。何を返せばよいですか？",
@@ -109,6 +141,18 @@ export const mockQuestions = [
         "2026-12-12T11:00:00Z",
       ),
     ],
+    stamps: [
+      {
+        stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+        count: 4,
+        stamped: false,
+        members: [
+          { member: prime, count: 3 },
+          { member: aiueo, count: 1 },
+        ],
+      },
+    ],
+    interestPreview: [prime, aiueo],
     interestCount: 12,
     interested: true,
   }),
@@ -116,7 +160,7 @@ export const mockQuestions = [
     id: 2,
     title: "シェーダーのバッファについて",
     status: "open",
-    category: "graphics",
+    category: "creation",
     tags: ["シェーダー", "C++"],
     author: { displayName: "きつね", traqId: "kitsne" },
     body: "複数のシェーダーで同じ行列を共有するとき、どのバッファを使うのがよいでしょうか？",
@@ -128,7 +172,7 @@ export const mockQuestions = [
     id: 3,
     title: "traQ の送信設定",
     status: "closed",
-    category: "traP",
+    category: "relationship",
     tags: ["traQ"],
     author: { displayName: "新入部員", traqId: "traP_newbie" },
     body: "Enter キーで改行するように変更できますか？",
@@ -147,7 +191,7 @@ export const mockQuestions = [
     id: 4,
     title: "木DP のマージ方法",
     status: "open",
-    category: "algorithm",
+    category: "study",
     tags: ["DP", "C++"],
     author: { displayName: "あるご", traqId: "algo_lover" },
     body: "部分木の集合を親にマージするときの計算量を削減したいです。",

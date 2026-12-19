@@ -76,11 +76,16 @@ type QuestionReactions struct {
 	Stamps        []StampReaction `json:"stamps"`
 }
 
+type StampReactionMember struct {
+	Member MemberProfile `json:"member"`
+	Count  int32         `json:"count"`
+}
+
 type StampReaction struct {
-	StampID   string `json:"stampId"`
-	Count     int32  `json:"count"`
-	Stamped   bool   `json:"stamped"`
-	CreatedAt string `json:"createdAt"`
+	StampID string                `json:"stampId"`
+	Count   int32                 `json:"count"`
+	Stamped bool                  `json:"stamped"`
+	Members []StampReactionMember `json:"members"`
 }
 
 type AnswerReactions struct {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
@@ -36,7 +37,7 @@ func TestApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
-			VALUES (1, 'mock-alice', 'Question', 'Body', 'SysAd', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'programming', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
 		mustExec(t, db, `INSERT INTO qa_question_interests (question_id, traq_id) VALUES (1, 'mock-bob')`)
 
 		_, err := db.Exec(`DELETE FROM qa_questions WHERE id = 1`)
@@ -55,7 +56,7 @@ func TestApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
-			VALUES (1, 'mock-alice', 'Question', 'Body', 'SysAd', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'programming', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
 		mustExec(t, db, `INSERT INTO qa_question_tags (question_id, position, tag) VALUES (1, 0, 'Vue')`)
 		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
 			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
@@ -134,6 +135,118 @@ CREATE TABLE qa_question_interests (
 		if bio := mustGetString(t, db, `SELECT bio FROM qa_profiles WHERE traq_id = 'mock-alice'`); bio != "" {
 			t.Fatalf("bio for existing profile = %q, want empty", bio)
 		}
+
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("スタンプメンバーに count 列を足すと既存行が 1 で埋まり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeCountColumn := strings.ReplaceAll(desired, "  count INT NOT NULL DEFAULT 1,\n", "")
+		mustApply(t, dsn, beforeCountColumn)
+
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'programming', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
+		mustExec(t, db, `INSERT INTO qa_answers (id, question_id, author_id, body, created_at, updated_at)
+			VALUES (1, 1, 'mock-bob', 'Answer', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob')`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("stamp count migration DDLs:\n%s", out)
+
+		var qCount, aCount int
+		if err := db.Get(&qCount, `SELECT count FROM qa_question_stamp_members WHERE question_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&aCount, `SELECT count FROM qa_answer_stamp_members WHERE answer_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if qCount != 1 || aCount != 1 {
+			t.Fatalf("migrated counts = (%d, %d), want (1, 1)", qCount, aCount)
+		}
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("スタンプメンバーに created_at 列とインデックスを足すと既存行が埋まり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeCreatedAt := strings.ReplaceAll(desired, "  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n", "")
+		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_question_stamp_members_question_stamp_created (question_id, stamp_id, created_at, traq_id),\n", "")
+		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_answer_stamp_members_answer_stamp_created (answer_id, stamp_id, created_at, traq_id),\n", "")
+		mustApply(t, dsn, beforeCreatedAt)
+
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'programming', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamps (question_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id, count)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob', 2)`)
+		mustExec(t, db, `INSERT INTO qa_answers (id, question_id, author_id, body, created_at, updated_at)
+			VALUES (1, 1, 'mock-bob', 'Answer', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamps (answer_id, stamp_id, created_at)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_answer_stamp_members (answer_id, stamp_id, traq_id, count)
+			VALUES (1, '56bc4c03-1650-4c1a-8db3-879cf11c14be', 'mock-bob', 2)`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("stamp member created_at migration DDLs:\n%s", out)
+
+		var qCreatedAt, aCreatedAt time.Time
+		if err := db.Get(&qCreatedAt, `SELECT created_at FROM qa_question_stamp_members WHERE question_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&aCreatedAt, `SELECT created_at FROM qa_answer_stamp_members WHERE answer_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if qCreatedAt.IsZero() || aCreatedAt.IsZero() {
+			t.Fatalf("migrated created_at = (%v, %v), want non-zero", qCreatedAt, aCreatedAt)
+		}
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("カテゴリを旧 10 種類から新 6 種類へ変更すると空テーブル状態で一括適用でき、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeCategoryChange := strings.ReplaceAll(
+			desired,
+			"category ENUM('creation', 'programming', 'study', 'life', 'relationship', 'other') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,",
+			"category ENUM('algorithm', 'CTF', 'Game', 'graphics', 'Kaggle', 'sound', 'SysAd', 'traP', 'univ', 'others') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,",
+		)
+		if beforeCategoryChange == desired {
+			t.Fatal("failed to build pre-migration schema from desired schema.sql")
+		}
+		mustApply(t, dsn, beforeCategoryChange)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("category enum migration DDLs:\n%s", out)
 
 		if second := mustApply(t, dsn, desired); second != "" {
 			t.Fatalf("second apply after migration changed the schema:\n%s", second)

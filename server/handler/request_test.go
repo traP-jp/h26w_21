@@ -21,10 +21,10 @@ func TestQuestionRequestValidation(t *testing.T) {
 		apiRequest(t, e, http.MethodGet, "/api/questions/"+id, alice, "", http.StatusBadRequest)
 	}
 	for _, body := range []string{
-		`{"title":"\u3000","body":"text","category":"SysAd"}`, `{"title":"質問","category":"SysAd"}`,
-		`{"title":"質問","body":"text","category":"SysAd","extra":1}`,
-		`{"TITLE":"質問","body":"text","category":"SysAd"}`,
-		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text","category":"SysAd"}`,
+		`{"title":"\u3000","body":"text","category":"programming"}`, `{"title":"質問","category":"programming"}`,
+		`{"title":"質問","body":"text","category":"programming","extra":1}`,
+		`{"TITLE":"質問","body":"text","category":"programming"}`,
+		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text","category":"programming"}`,
 	} {
 		apiRequest(t, e, http.MethodPost, "/api/questions", alice, body, http.StatusBadRequest)
 	}
@@ -33,7 +33,7 @@ func TestQuestionRequestValidation(t *testing.T) {
 	} {
 		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
 	}
-	tooLargeBody := `{"title":"質問","body":"` + strings.Repeat("a", 1<<20) + `","category":"SysAd"}`
+	tooLargeBody := `{"title":"質問","body":"` + strings.Repeat("a", 1<<20) + `","category":"programming"}`
 	apiRequest(t, e, http.MethodPost, "/api/questions", alice, tooLargeBody, http.StatusRequestEntityTooLarge)
 }
 

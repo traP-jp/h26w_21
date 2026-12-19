@@ -1,16 +1,23 @@
 import { HttpResponse, http } from "msw/http";
 
-import { apiBase } from "../../lib/api";
-import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, validPostText } from "../../lib/post";
-import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "../../lib/question";
-import type { QuestionChanges, QuestionDetail } from "../../types/question";
+import { apiBase } from "@/lib/api";
+import {
+  MAX_BODY_LENGTH,
+  MAX_DISPLAY_NAME_LENGTH,
+  MAX_TITLE_LENGTH,
+  validPostText,
+} from "@/lib/post";
+import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "@/lib/question";
 import {
   type MockQuestionRecord,
   mockAnswer,
   addMockQuestion,
   mockQuestions,
   viewer,
-} from "../data/questions";
+} from "@/mocks/data/questions";
+import { stampData } from "@/mocks/data/stamps";
+import type { QuestionChanges, QuestionDetail } from "@/types/question";
+
 import {
   type Schemas,
   findQuestion,
@@ -19,9 +26,29 @@ import {
   isRecord,
   missing,
   positiveInt,
+  readJsonBody,
 } from "./common";
 
 const questionPath = `${apiBase}/api/questions/:id`;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function findAnswerRecord(rawId: unknown) {
+  const id = positiveInt(rawId);
+  if (!id) return invalid();
+  for (const question of mockQuestions) {
+    const answer = question.answers.find((item) => item.id === id);
+    if (answer) return { question, answer };
+  }
+  return missing();
+}
+
+function updateAnswerHeart(rawId: unknown, hearted: boolean) {
+  const found = findAnswerRecord(rawId);
+  if (found instanceof Response) return found;
+  if (found.question.author.traqId !== viewer.traqId) return forbidden();
+  found.answer.reactions.hearted = hearted;
+  return HttpResponse.json<Schemas["AnswerReactions"]>(found.answer.reactions);
+}
 
 function questionData({ answers: _answers, ...question }: MockQuestionRecord): Schemas["Question"] {
   return question;
@@ -57,8 +84,9 @@ function isQuestionChanges(value: unknown): value is QuestionChanges {
   );
 }
 
-async function readAnswer(request: Request) {
-  const data: unknown = await request.json().catch(() => null);
+async function readAnswer(request: Request): Promise<string | Response | undefined> {
+  const data = await readJsonBody(request);
+  if (data instanceof Response) return data;
   if (
     !isRecord(data) ||
     Object.keys(data).length !== 1 ||
@@ -69,9 +97,40 @@ async function readAnswer(request: Request) {
   return data.body;
 }
 
+function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, add: boolean) {
+  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) return invalid();
+  const stampId = raw.toLowerCase();
+  if (add && !stampData.some((s) => s.id === stampId)) return missing();
+  const found = kind === "questions" ? findQuestion(id) : findAnswerRecord(id);
+  if (found instanceof Response) return found;
+  const stamps = "answer" in found ? found.answer.reactions.stamps : found.stamps;
+  const existing = stamps.find((s) => s.stampId === stampId);
+  const mine = existing?.members.find((entry) => entry.member.traqId === viewer.traqId);
+  if (add) {
+    if (!existing) {
+      stamps.push({ stampId, stamped: true, count: 1, members: [{ member: viewer, count: 1 }] });
+    } else {
+      if (mine) mine.count++;
+      else existing.members.push({ member: viewer, count: 1 });
+      existing.count++;
+      existing.stamped = true;
+    }
+  } else if (existing && mine) {
+    existing.members.splice(existing.members.indexOf(mine), 1);
+    existing.count -= mine.count;
+    existing.stamped = false;
+    if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
+  }
+  return HttpResponse.json(
+    "answer" in found
+      ? found.answer.reactions
+      : { interested: found.interested, interestCount: found.interestCount, stamps },
+  );
+}
 export const questionDetailHandlers = [
   http.post(`${apiBase}/api/questions`, async ({ request }) => {
-    const data: unknown = await request.json().catch(() => null);
+    const data = await readJsonBody(request);
+    if (data instanceof Response) return data;
     if (
       !isRecord(data) ||
       Object.keys(data).some((k) => !["title", "body", "category", "tags"].includes(k)) ||
@@ -94,11 +153,13 @@ export const questionDetailHandlers = [
     );
   }),
   http.put(`${questionPath}/tags`, async ({ request, params }) => {
-    const record = findQuestion(params.id);
-    if (record instanceof Response) return record;
-    const data: unknown = await request.json().catch(() => null);
+    if (!positiveInt(params.id)) return invalid();
+    const data = await readJsonBody(request);
+    if (data instanceof Response) return data;
     if (!isRecord(data) || Object.keys(data).length !== 1 || !validTags(data.tags))
       return invalid();
+    const record = findQuestion(params.id);
+    if (record instanceof Response) return record;
     if (!sameTags(data.tags, record.tags)) {
       record.tags = data.tags;
       record.updatedAt = new Date().toISOString();
@@ -121,7 +182,9 @@ export const questionDetailHandlers = [
   }),
 
   http.patch(questionPath, async ({ params, request }) => {
-    const changes: unknown = await request.json().catch(() => null);
+    if (!positiveInt(params.id)) return invalid();
+    const changes = await readJsonBody(request);
+    if (changes instanceof Response) return changes;
     if (!isQuestionChanges(changes)) return invalid();
     const record = findQuestion(params.id);
     if (record instanceof Response) return record;
@@ -151,7 +214,9 @@ export const questionDetailHandlers = [
   }),
 
   http.post(`${questionPath}/answers`, async ({ params, request }) => {
+    if (!positiveInt(params.id)) return invalid();
     const body = await readAnswer(request);
+    if (body instanceof Response) return body;
     if (!body) return invalid();
     const record = findQuestion(params.id);
     if (record instanceof Response) return record;
@@ -162,18 +227,60 @@ export const questionDetailHandlers = [
   }),
 
   http.patch(`${apiBase}/api/answers/:id`, async ({ params, request }) => {
-    const id = positiveInt(params.id);
+    if (!positiveInt(params.id)) return invalid();
     const body = await readAnswer(request);
-    if (!id || !body) return invalid();
-    const record = mockQuestions.find((q) => q.answers.some((a) => a.id === id));
-    const answer = record?.answers.find((a) => a.id === id);
-    if (!record || !answer) return missing();
-    if (answer.author.traqId !== viewer.traqId) return forbidden();
-    if (answer.body !== body) {
-      answer.body = body;
-      answer.updatedAt = new Date().toISOString();
-      record.lastActivityAt = answer.updatedAt;
+    if (body instanceof Response) return body;
+    if (!body) return invalid();
+    const found = findAnswerRecord(params.id);
+    if (found instanceof Response) return found;
+    if (found.answer.author.traqId !== viewer.traqId) return forbidden();
+    if (found.answer.body !== body) {
+      found.answer.body = body;
+      found.answer.updatedAt = new Date().toISOString();
+      found.question.lastActivityAt = found.answer.updatedAt;
     }
-    return HttpResponse.json(answer);
+    return HttpResponse.json(found.answer);
+  }),
+
+  http.get(`${apiBase}/api/me`, () => HttpResponse.json<Schemas["MemberProfile"]>({ ...viewer })),
+
+  http.patch(`${apiBase}/api/me`, async ({ request }) => {
+    const data = await readJsonBody(request);
+    if (data instanceof Response) return data;
+    if (
+      !isRecord(data) ||
+      Object.keys(data).length !== 1 ||
+      !isValid(data.displayName, MAX_DISPLAY_NAME_LENGTH)
+    ) {
+      return invalid();
+    }
+    viewer.displayName = data.displayName;
+    return HttpResponse.json<Schemas["MemberProfile"]>({ ...viewer });
+  }),
+
+  http.post(`${apiBase}/api/answers/:id/heart`, ({ params }) => updateAnswerHeart(params.id, true)),
+
+  http.delete(`${apiBase}/api/answers/:id/heart`, ({ params }) =>
+    updateAnswerHeart(params.id, false),
+  ),
+
+  http.get(`${apiBase}/api/stamps`, () =>
+    HttpResponse.json({
+      items: stampData
+        .map(({ id, name }) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }),
+  ),
+  http.get(`${apiBase}/api/stamps/:id/image`, ({ params }) => {
+    const stamp = stampData.find((s) => s.id === params.id);
+    if (!stamp) return missing();
+    return new HttpResponse(stamp.svg, { headers: { "Content-Type": "image/svg+xml" } });
+  }),
+  ...(["questions", "answers"] as const).flatMap((kind) => {
+    const path = `${apiBase}/api/${kind}/:id/stamps/:stampId`;
+    return [
+      http.post(path, ({ params }) => updateStamp(kind, params.id, params.stampId, true)),
+      http.delete(path, ({ params }) => updateStamp(kind, params.id, params.stampId, false)),
+    ];
   }),
 ];

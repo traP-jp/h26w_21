@@ -16,12 +16,12 @@
 | --- | --- | --- |
 | `title` | 任意 | 空白以外を含む 1 文字以上 120 文字以下のタイトル |
 | `body` | 任意 | 空白以外を含む 1 文字以上 20,000 文字以下の Markdown 本文 |
-| `category` | 任意 | `Category` に定義された名前（`algorithm`、`CTF`、`Game`、`graphics`、`Kaggle`、`sound`、`SysAd`、`traP`、`univ`、`others`）を 1 つ指定。大文字と小文字を区別し、検索専用の `all` や未定義の値は `400 Bad Request` になる。 |
+| `category` | 任意 | `Category` に定義された ID（`creation`、`programming`、`study`、`life`、`relationship`、`other`）を 1 つ指定。大文字と小文字を区別し、検索専用の `all` や未定義の値は `400 Bad Request` になる。 |
 
 ```json
 {
   "title": "Vue の型定義と生成手順について",
-  "category": "SysAd"
+  "category": "programming"
 }
 ```
 

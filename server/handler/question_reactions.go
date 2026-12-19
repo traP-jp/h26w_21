@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
@@ -100,9 +99,9 @@ func (h *Handler) setQuestionStamp(c echo.Context, stamped bool) error {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id)
-				VALUES (?, ?, ?)
-				ON DUPLICATE KEY UPDATE traq_id = traq_id`, questionID, stampID, me.traqID); err != nil {
+				INSERT INTO qa_question_stamp_members (question_id, stamp_id, traq_id, count, created_at)
+				VALUES (?, ?, ?, 1, UTC_TIMESTAMP(6))
+				ON DUPLICATE KEY UPDATE count = count + 1`, questionID, stampID, me.traqID); err != nil {
 				return err
 			}
 		} else {
@@ -132,42 +131,61 @@ func (h *Handler) setQuestionStamp(c echo.Context, stamped bool) error {
 }
 
 func loadQuestionStamps(ctx context.Context, tx *sqlx.Tx, questionIDs []int32, viewerID string) (map[int32][]StampReaction, error) {
-	result := make(map[int32][]StampReaction, len(questionIDs))
 	if len(questionIDs) == 0 {
-		return result, nil
+		return make(map[int32][]StampReaction), nil
 	}
 	query, args, err := sqlx.In(`
-		SELECT s.question_id, s.stamp_id, s.created_at,
-		       COUNT(m.traq_id) AS count,
-		       MAX(CASE WHEN m.traq_id = ? THEN 1 ELSE 0 END) AS stamped
+		SELECT s.question_id AS target_id, s.stamp_id,
+		       m.traq_id, COALESCE(p.display_name, m.traq_id) AS display_name, m.count
 		FROM qa_question_stamps s
 		JOIN qa_question_stamp_members m
 		  ON m.question_id = s.question_id AND m.stamp_id = s.stamp_id
+		LEFT JOIN qa_profiles p
+		  ON p.traq_id = m.traq_id
 		WHERE s.question_id IN (?)
-		GROUP BY s.question_id, s.stamp_id, s.created_at
-		ORDER BY s.question_id ASC, s.created_at ASC, s.stamp_id ASC`, viewerID, questionIDs)
+		ORDER BY s.question_id ASC, s.created_at ASC, s.stamp_id ASC, m.created_at ASC, m.traq_id ASC`, questionIDs)
 	if err != nil {
 		return nil, err
 	}
-	var rows []struct {
-		QuestionID int32     `db:"question_id"`
-		StampID    string    `db:"stamp_id"`
-		CreatedAt  time.Time `db:"created_at"`
-		Count      int32     `db:"count"`
-		Stamped    bool      `db:"stamped"`
-	}
+	var rows []stampMemberRow
 	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
 		return nil, err
 	}
+	return buildStampReactions(rows, len(questionIDs), viewerID), nil
+}
+
+type stampMemberRow struct {
+	TargetID    int32  `db:"target_id"`
+	StampID     string `db:"stamp_id"`
+	TraqID      string `db:"traq_id"`
+	DisplayName string `db:"display_name"`
+	Count       int32  `db:"count"`
+}
+
+// buildStampReactions は (target_id, stamp_created_at, stamp_id, member_created_at, traq_id) 昇順で
+// 並んだ rows を StampReaction 配列へ集約する。
+func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) map[int32][]StampReaction {
+	result := make(map[int32][]StampReaction, capacity)
 	for _, row := range rows {
-		result[row.QuestionID] = append(result[row.QuestionID], StampReaction{
-			StampID:   row.StampID,
-			Count:     row.Count,
-			Stamped:   row.Stamped,
-			CreatedAt: formatTimestamp(row.CreatedAt),
+		stamps := result[row.TargetID]
+		if len(stamps) == 0 || stamps[len(stamps)-1].StampID != row.StampID {
+			stamps = append(stamps, StampReaction{
+				StampID: row.StampID,
+				Members: make([]StampReactionMember, 0, 1),
+			})
+		}
+		last := &stamps[len(stamps)-1]
+		last.Count += row.Count
+		if row.TraqID == viewerID {
+			last.Stamped = true
+		}
+		last.Members = append(last.Members, StampReactionMember{
+			Member: MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName},
+			Count:  row.Count,
 		})
+		result[row.TargetID] = stamps
 	}
-	return result, nil
+	return result
 }
 
 func readQuestionReactions(ctx context.Context, tx *sqlx.Tx, questionID int32, viewerID string) (QuestionReactions, error) {
