@@ -161,7 +161,20 @@ func TestVectorIndexQueryCacheAndSingleflight(t *testing.T) {
 		var wg sync.WaitGroup
 		wg.Add(goroutines)
 		errs := make(chan error, goroutines)
-		for range goroutines {
+		// 1 つ目を先に開始させて in-flight を確立してから残りを合流させる。
+		go func() {
+			defer wg.Done()
+			vec, err := index.EmbedQuery(context.Background(), "same-query")
+			if err != nil {
+				errs <- err
+				return
+			}
+			if len(vec) != 2 {
+				errs <- fmt.Errorf("unexpected vector len %d", len(vec))
+			}
+		}()
+		<-started
+		for range goroutines - 1 {
 			go func() {
 				defer wg.Done()
 				vec, err := index.EmbedQuery(context.Background(), "same-query")
@@ -174,8 +187,6 @@ func TestVectorIndexQueryCacheAndSingleflight(t *testing.T) {
 				}
 			}()
 		}
-		<-started
-		// 他の goroutine が singleflight に合流する時間を少し待つ
 		time.Sleep(15 * time.Millisecond)
 		close(release)
 		wg.Wait()
@@ -185,6 +196,89 @@ func TestVectorIndexQueryCacheAndSingleflight(t *testing.T) {
 		}
 		if got := calls.Load(); got != 1 {
 			t.Fatalf("concurrent identical queries invoked embedder %d times, want 1", got)
+		}
+	})
+
+	t.Run("does not cache nil vector when embedder panics", func(t *testing.T) {
+		var calls atomic.Int32
+		embedder := &stubEmbedder{
+			fn: func(string) ([]float32, error) {
+				if calls.Add(1) == 1 {
+					panic("boom")
+				}
+				return []float32{1, 0}, nil
+			},
+		}
+		index := handler.NewVectorIndex(nil, embedder, handler.VectorIndexConfig{
+			MinScore:       0.2,
+			QueryCacheSize: 2,
+		})
+		if _, err := index.EmbedQuery(context.Background(), "panic-query"); err == nil {
+			t.Fatal("expected error when embedder panics")
+		}
+		vec, err := index.EmbedQuery(context.Background(), "panic-query")
+		if err != nil || len(vec) != 2 {
+			t.Fatalf("subsequent EmbedQuery after panic = (%v, %v), want valid vector", vec, err)
+		}
+	})
+
+	t.Run("retries follower when leader hits deadline while waiting on semaphore", func(t *testing.T) {
+		blockStarted := make(chan struct{})
+		blockRelease := make(chan struct{})
+		embedder := &stubEmbedder{
+			fn: func(text string) ([]float32, error) {
+				if text == "blocker" {
+					close(blockStarted)
+					<-blockRelease
+				}
+				return []float32{1, 0}, nil
+			},
+		}
+		index := handler.NewVectorIndex(nil, embedder, handler.VectorIndexConfig{
+			MinScore:             0.2,
+			QueryCacheSize:       4,
+			MaxConcurrentQueries: 1,
+		})
+
+		blockerDone := make(chan error, 1)
+		go func() {
+			_, err := index.EmbedQuery(context.Background(), "blocker")
+			blockerDone <- err
+		}()
+		<-blockStarted
+
+		leaderCtx, leaderCancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		defer leaderCancel()
+		leaderErr := make(chan error, 1)
+		go func() {
+			_, err := index.EmbedQuery(leaderCtx, "shared-q")
+			leaderErr <- err
+		}()
+
+		time.Sleep(10 * time.Millisecond)
+		followerDone := make(chan error, 1)
+		go func() {
+			vec, err := index.EmbedQuery(context.Background(), "shared-q")
+			if err != nil {
+				followerDone <- err
+				return
+			}
+			if len(vec) != 2 {
+				followerDone <- fmt.Errorf("unexpected vector len %d", len(vec))
+				return
+			}
+			followerDone <- nil
+		}()
+
+		if err := <-leaderErr; !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("leader err = %v, want context.DeadlineExceeded", err)
+		}
+		close(blockRelease)
+		if err := <-blockerDone; err != nil {
+			t.Fatalf("blocker err = %v", err)
+		}
+		if err := <-followerDone; err != nil {
+			t.Fatalf("follower err = %v, want nil after retry", err)
 		}
 	})
 
