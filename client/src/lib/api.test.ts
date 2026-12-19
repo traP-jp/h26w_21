@@ -236,7 +236,7 @@ test("自分のプロフィールを取得し、表示名を更新すると過�
   expect(oversizedRes.status).toBe(413);
 });
 
-test("質問者本人のみ回答にハートを付与・取消でき、スタンプを複数種類トグルできる", async () => {
+test("質問者本人のみ回答にハートを付与・取消でき、同じスタンプを複数回付与できる", async () => {
   // 質問42は viewer が質問者
   const q42 = await api.getQuestionDetail(42, signal);
   const answerId = q42.answers[1].id;
@@ -248,7 +248,7 @@ test("質問者本人のみ回答にハートを付与・取消でき、スタ�
   const q3 = await api.getQuestionDetail(3, signal);
   await expectApiError(api.setAnswerHeart(q3.answers[0].id, true), 403);
 
-  // スタンプ付与・重複再送・取消・不正UUID・未存在回答
+  // スタンプ付与・連続付与・取消・不正UUID・未存在回答
   const stampId = "A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D";
   const added = await api.setAnswerStamp(answerId, stampId, true);
   expect(added.stamps).toHaveLength(1);
@@ -258,7 +258,10 @@ test("質問者本人のみ回答にハートを付与・取消でき、スタ�
     stamped: true,
   });
   const dup = await api.setAnswerStamp(answerId, stampId, true);
-  expect(dup.stamps[0].count).toBe(1);
+  expect(dup.stamps[0]).toMatchObject({
+    count: 2,
+    members: [{ member: added.stamps[0].members[0].member, count: 2 }],
+  });
   const removed = await api.setAnswerStamp(answerId, stampId, false);
   expect(removed.stamps).toEqual([]);
   await expectApiError(api.setAnswerStamp(answerId, "invalid-uuid", true), 400);
@@ -297,16 +300,31 @@ test("一覧取得の失敗後は再試行でき、同時取得とキャッシ�
   expect(catalog.value.map((s) => s.name)).toEqual(["thumbsup"]);
 });
 
-test("質問スタンプを詳細のみに反映し、再送と取り消しを処理する", async () => {
+test("質問スタンプを連続付与しても部員の順序を保ち、取り消しで他の人の分を保持する", async () => {
+  const before = (await api.getQuestionDetail(1, signal)).stamps![0];
+  const id = before.stampId;
+  const viewer = await api.getMe();
+  await api.setQuestionStamp(1, id, true);
+  const added = await api.setQuestionStamp(1, id, true);
+  expect(added.stamps[0]).toMatchObject({
+    count: before.count + 2,
+    members: [...before.members, { member: viewer, count: 2 }],
+    stamped: true,
+  });
+  const removed = await api.setQuestionStamp(1, id, false);
+  expect(removed.stamps[0]).toEqual(before);
+});
+
+test("質問スタンプを詳細のみに反映し、連続付与と一括取り消しを処理する", async () => {
   const stamps = await api.getStamps();
   const id = stamps.find((s) => s.name === "heart")!.id;
   const before = await api.getQuestionDetail(42, signal);
-  for (const value of [id.toUpperCase(), id]) {
+  for (const [index, value] of [id.toUpperCase(), id].entries()) {
     const added = await api.setQuestionStamp(42, value, true);
     expect(added).toMatchObject({
       interested: before.interested,
       interestCount: before.interestCount,
-      stamps: [{ stampId: id, count: 1, stamped: true }],
+      stamps: [{ stampId: id, count: index + 1, members: [{ count: index + 1 }], stamped: true }],
     });
   }
   const after = await api.getQuestionDetail(42, signal);
@@ -314,7 +332,9 @@ test("質問スタンプを詳細のみに反映し、再送と取り消しを�
   expect(after.lastActivityAt).toEqual(before.lastActivityAt);
   const page = await api.getQuestions({}, signal);
   expect(page.items.find((q) => q.id === 42)).not.toHaveProperty("stamps");
-  expect(after.stamps).toMatchObject([{ stampId: id, count: 1, stamped: true }]);
+  expect(after.stamps).toMatchObject([
+    { stampId: id, count: 2, members: [{ count: 2 }], stamped: true },
+  ]);
   expect((await api.setQuestionInterest(42, true)).stamps).toEqual(after.stamps);
   expect(await api.setQuestionStamp(42, id, false)).toEqual({
     interested: true,

@@ -18,8 +18,8 @@
         <span v-if="stamp" class="stamp-name">:{{ stampName(stamp.stampId) }}:</span>
         <div v-if="members.length" class="members">
           <v-avatar
-            v-for="member in members"
-            :key="member.traqId"
+            v-for="(member, index) in members"
+            :key="`${member.traqId}-${index}`"
             size="24"
             color="primary-soft"
             class="member"
@@ -31,11 +31,13 @@
               {{ member.displayName }} @{{ member.traqId }}
             </v-tooltip>
           </v-avatar>
-          <span v-if="remaining > 0" class="remaining" :aria-label="`ほか${remaining}人`"
+          <span
+            v-if="remaining > 0"
+            class="remaining"
+            :aria-label="`ほか${remaining}${stamp ? '回' : '人'}`"
             >+{{ remaining }}</span
           >
         </div>
-        <span v-else class="remaining">{{ count }}人</span>
       </div>
     </div>
   </v-tooltip>
@@ -46,7 +48,7 @@ import { computed } from "vue";
 
 import { useMe } from "../composables/useMe";
 import { loadCatalog, stampName } from "../lib/stamps";
-import type { QuestionSummary, StampReaction } from "../types/question";
+import type { MemberProfile, QuestionSummary, StampReaction } from "../types/question";
 import StampImage from "./StampImage.vue";
 
 const props = defineProps<{
@@ -56,17 +58,25 @@ const props = defineProps<{
 }>();
 const { me } = useMe();
 const stamp = computed(() => ("stampId" in props.reaction ? props.reaction : undefined));
-const count = computed(() =>
-  "stampId" in props.reaction ? props.reaction.count : props.reaction.interestCount,
-);
+const maxIcons = 30;
 const members = computed(() => {
   const reaction = props.reaction;
-  const mine = "stampId" in reaction ? reaction.stamped : reaction.interested;
-  const preview = "stampId" in reaction ? reaction.memberPreview : reaction.interestPreview;
-  const others = preview?.filter((member) => member.traqId !== me.value?.traqId) ?? [];
-  return (mine && me.value ? [me.value, ...others] : others).slice(0, Math.min(count.value, 30));
+  if ("stampId" in reaction) {
+    const icons: MemberProfile[] = [];
+    for (const { member, count } of reaction.members) {
+      for (let i = 0; i < count && icons.length < maxIcons; i++) icons.push(member);
+      if (icons.length === maxIcons) break;
+    }
+    return icons;
+  }
+  const others =
+    reaction.interestPreview?.filter((member) => member.traqId !== me.value?.traqId) ?? [];
+  return (reaction.interested && me.value ? [me.value, ...others] : others).slice(0, maxIcons);
 });
-const remaining = computed(() => count.value - members.value.length);
+const remaining = computed(() => {
+  const total = "stampId" in props.reaction ? props.reaction.count : props.reaction.interestCount;
+  return total - members.value.length;
+});
 
 function onOpen(open: boolean) {
   if (open && stamp.value) void loadCatalog().catch(() => undefined);

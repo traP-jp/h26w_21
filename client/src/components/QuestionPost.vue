@@ -61,23 +61,15 @@
 
     <div class="post-footer">
       <div v-if="stamps.length > 0 || inlinePickerOpen" class="stamp-list">
-        <button
+        <StampChip
           v-for="stamp in stamps"
           :key="stamp.stampId"
-          type="button"
-          class="stamp-chip"
-          :class="{ 'is-mine': stamp.stamped }"
+          :stamp="stamp"
           :disabled="disabled"
-          :aria-pressed="stamp.stamped"
-          :aria-label="`:${stampName(stamp.stampId)}: ${stamp.count}件`"
-          @click="emit('toggle-stamp', stamp.stampId)"
-        >
-          <StampImage :id="stamp.stampId" :size="16" />
-          <span class="stamp-count">{{ stamp.count }}</span>
-          <ReactionPreview :reaction="stamp" />
-        </button>
+          @toggle="emit('toggle-stamp', $event)"
+        />
 
-        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('toggle-stamp', $event)">
+        <StampPickerMenu v-model:open="inlinePickerOpen" @select="emit('add-stamp', $event)">
           <template #activator="{ props: pickerProps }">
             <button
               v-bind="pickerProps"
@@ -104,7 +96,7 @@
         :on-copy-link="handleCopyLink"
         :on-copy-markdown="onCopyMarkdown ? handleCopyMarkdown : undefined"
         @edit="editing = true"
-        @select-stamp="emit('toggle-stamp', $event)"
+        @select-stamp="emit('add-stamp', $event)"
         @menu-open="actionMenuOpen = $event"
       />
     </div>
@@ -122,17 +114,15 @@
 
 <script setup lang="ts">
 import { mdiEmoticonPlusOutline, mdiHeart, mdiHeartOutline } from "@mdi/js";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
-import { stampName, loadCatalog } from "../lib/stamps";
 import type { AnswerDetail, MemberProfile, QuestionDetail, SavedPost } from "../types/question";
 import HoverActionBar from "./HoverActionBar.vue";
 import MarkdownBody from "./MarkdownBody.vue";
 import PostAuthor from "./PostAuthor.vue";
 import PostEditDialog from "./PostEditDialog.vue";
 import QuestionHeading from "./QuestionHeading.vue";
-import ReactionPreview from "./ReactionPreview.vue";
-import StampImage from "./StampImage.vue";
+import StampChip from "./StampChip.vue";
 import StampPickerMenu from "./StampPickerMenu.vue";
 
 const props = defineProps<{
@@ -149,6 +139,7 @@ const emit = defineEmits<{
   saved: [post: SavedPost];
   "toggle-interest": [];
   "toggle-heart": [];
+  "add-stamp": [stampId: string];
   "toggle-stamp": [stampId: string];
 }>();
 
@@ -156,14 +147,6 @@ const question = computed(() => ("title" in props.post ? props.post : undefined)
 const answer = computed(() => ("questionId" in props.post ? props.post : undefined));
 const stamps = computed(() =>
   "title" in props.post ? (props.post.stamps ?? []) : props.post.reactions.stamps,
-);
-watch(
-  () => stamps.value.length,
-  (n) => {
-    // 一覧の取得に失敗しても、画像と ID を使って取り消せるようにする。
-    if (n) void loadCatalog().catch(() => undefined);
-  },
-  { immediate: true },
 );
 const questionAuthorInitial = computed(() =>
   (props.questionAuthor?.traqId ?? "Q").slice(0, 1).toUpperCase(),
@@ -298,33 +281,6 @@ function handleCopyMarkdown() {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-
-.stamp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding-inline: 8px;
-  border: 0;
-  border-radius: 9999px;
-  background-color: var(--subtle);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
-}
-
-.stamp-chip:hover:not(:disabled) {
-  background-color: var(--border);
-}
-
-.stamp-chip.is-mine {
-  background-color: var(--primary-soft);
-  color: var(--primary);
 }
 
 .stamp-add-inline {

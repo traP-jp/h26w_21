@@ -104,16 +104,22 @@ function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, a
   if (found instanceof Response) return found;
   const stamps = "answer" in found ? found.answer.reactions.stamps : found.stamps;
   const existing = stamps.find((s) => s.stampId === stampId);
-  if (add && !existing)
-    stamps.push({ stampId, stamped: true, count: 1, createdAt: new Date().toISOString() });
-  if (existing && existing.stamped !== add) {
-    existing.stamped = add;
-    existing.count += add ? 1 : -1;
+  const mine = existing?.members.find((entry) => entry.member.traqId === viewer.traqId);
+  if (add) {
+    if (!existing) {
+      stamps.push({ stampId, stamped: true, count: 1, members: [{ member: viewer, count: 1 }] });
+    } else {
+      if (mine) mine.count++;
+      else existing.members.push({ member: viewer, count: 1 });
+      existing.count++;
+      existing.stamped = true;
+    }
+  } else if (existing && mine) {
+    existing.members.splice(existing.members.indexOf(mine), 1);
+    existing.count -= mine.count;
+    existing.stamped = false;
     if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
   }
-  stamps.sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.stampId.localeCompare(b.stampId),
-  );
   return HttpResponse.json(
     "answer" in found
       ? found.answer.reactions
