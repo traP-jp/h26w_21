@@ -82,12 +82,12 @@ watch([isDrawerMode, () => route.fullPath], () => {
 .layout {
   display: grid;
   align-items: start;
-  grid-template-columns: clamp(180px, 16.33vw, 240px) minmax(0, 1fr);
-  gap: clamp(20px, 4.22vw, 62px);
+  grid-template-columns: clamp(180px, calc(240 / 1440 * 100vw), 240px) minmax(0, 1fr);
+  gap: clamp(20px, calc(64 / 1440 * 100vw), 64px);
   width: calc(100% - 32px);
-  max-width: 1182px;
+  max-width: 1184px;
   margin: 0 auto;
-  padding-top: 41px;
+  padding-top: 40px;
 }
 
 .main {
@@ -106,8 +106,8 @@ watch([isDrawerMode, () => route.fullPath], () => {
 @media (min-width: 960px) {
   .desktop-sidebar {
     position: sticky;
-    top: calc(var(--v-layout-top) + 21px);
-    max-height: calc(100dvh - var(--v-layout-top) - 21px);
+    top: calc(var(--v-layout-top) + 20px);
+    max-height: calc(100dvh - var(--v-layout-top) - 20px);
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }

@@ -239,8 +239,7 @@ function applyFilters(filters: {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 89px;
+  gap: 4px;
   height: 28px;
   padding-inline: 10px;
   border: 0;

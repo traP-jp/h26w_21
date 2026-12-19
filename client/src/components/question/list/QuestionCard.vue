@@ -202,7 +202,7 @@ function navigateToDetail(event: MouseEvent) {
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 9999px;
   background-color: var(--answer-count);
   font-size: 12px;
@@ -317,7 +317,7 @@ function navigateToDetail(event: MouseEvent) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 12px;
   color: var(--text-secondary);
 }
