@@ -114,9 +114,13 @@ func (s *StampStore) hasUsableCacheLocked() bool {
 func (s *StampStore) ensureFresh(ctx context.Context) error {
 	s.mu.RLock()
 	usable := s.hasUsableCacheLocked()
+	inInitialCooldown := !s.loaded && !s.lastAttemptAt.IsZero() && s.now().Sub(s.lastAttemptAt) < s.missCooldown
 	s.mu.RUnlock()
 	if usable {
 		return nil
+	}
+	if inInitialCooldown {
+		return ErrStampServiceUnavailable
 	}
 
 	s.refreshMu.Lock()
@@ -124,9 +128,13 @@ func (s *StampStore) ensureFresh(ctx context.Context) error {
 
 	s.mu.RLock()
 	usable = s.hasUsableCacheLocked()
+	inInitialCooldown = !s.loaded && !s.lastAttemptAt.IsZero() && s.now().Sub(s.lastAttemptAt) < s.missCooldown
 	s.mu.RUnlock()
 	if usable {
 		return nil
+	}
+	if inInitialCooldown {
+		return ErrStampServiceUnavailable
 	}
 
 	return s.refreshLocked(ctx)
@@ -154,15 +162,15 @@ func (s *StampStore) refreshOnMiss(ctx context.Context) {
 }
 
 func (s *StampStore) refreshLocked(ctx context.Context) error {
-	attemptAt := s.now()
 	// 1 リクエストの切断で共有キャッシュ更新や後続リクエストが道連れにならないよう、
 	// キャンセルを切り離しつつ明示的なタイムアウトを付ける。
 	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultStampHTTPTimeout)
 	defer cancel()
 	raw, err := s.fetcher.FetchStamps(fetchCtx)
 
+	now := s.now()
 	s.mu.Lock()
-	s.lastAttemptAt = attemptAt
+	s.lastAttemptAt = now
 	if err != nil {
 		hasCache := s.loaded
 		s.mu.Unlock()
