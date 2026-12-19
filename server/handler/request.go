@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -26,7 +27,10 @@ const (
 	maxRequestBytes = 1 << 20
 )
 
-var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+var (
+	likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+)
 
 func badRequest(message string) error {
 	return echo.NewHTTPError(http.StatusBadRequest, message)

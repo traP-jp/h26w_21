@@ -12,6 +12,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | タグ | 画面と MSW はタグ候補の取得、質問作成時のタグ指定、作成後の専用 `PUT` による更新に対応しています。 |
 | 質問一覧 | 画面・MSW・Go サーバーのいずれも、全文検索・ベクトル検索、カテゴリ・単一タグ・質問者・開閉状態・回答の有無での絞り込み、質問者の入力補完、更新順・新着順・回答数順・気になる順・関連度順に対応しています。複数タグの AND 絞り込みは Go サーバーのみ対応しています。 |
 | リアクション | 画面・MSW・Go サーバーのいずれも、質問への「気になる」・スタンプ、回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継に対応しています。スタンプには付与した部員と各自の回数が含まれます。「気になる」を付けた他の部員の一覧は Go サーバーでは公開していません。 |
+| ファイル添付 | ファイルのアップロード、メタデータ取得、本体の中継配信、削除は Go サーバーのみ対応しています。 |
 | プロフィール | 自分のプロフィール取得・更新（`displayName`・`bio`）と他部員のプロフィール取得は Go サーバーのみ対応しています。 |
 | 自動クローズ・回答通知 | どちらも未実装です。自動クローズは期間と起点、質問者への回答通知は通知方法が決まり次第追加します。 |
 
@@ -36,6 +37,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | 質問の開閉 | 手動で閉じられるのは質問者だけです。自動クローズも予定しています。クローズ後は再開できません。`closed` でも回答の投稿、質問・回答・タグの編集、リアクションができます。回答の有無は開閉状態とは別に絞り込めます。 |
 | リアクション | 質問への「気になる」・スタンプ、質問者から回答へのハート、部員から回答へのスタンプを扱います。「気になる」とハートは同じ操作を再送しても結果が変わりません。スタンプは同じ投稿に同じ種類を複数回付けられ、取り消しでは自分が付けた分をすべて外します。 |
 | 編集と通知 | 質問・回答は後から編集できます。編集履歴は残さず、作成日時と更新日時を保持します。質問者への回答通知はサーバーが担い、通知方法に依存する API は設けません。 |
+| ファイル添付 | traQ 準拠の方式とし、`/api/files` でアップロードしたファイルの URL（`{origin}/files/{fileId}`）を質問・回答の Markdown 本文へ記載します。ファイル種別は制限せず上限 30 MiB とし、本体は Cloudflare R2 に保存してバックエンド経由で `Content-Disposition: attachment` 付きで中継配信します。削除できるのはアップロードした本人だけで、どの質問・回答にも使われなかったファイルの自動削除は行いません。 |
 
 ### 保留事項
 
@@ -44,6 +46,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 - 自動クローズの期間と起点、お礼コメントとクローズ通知。
 - 回答へのグッド、リアクションした人の公開範囲。
 - 通知方法・設定・購読、カテゴリマスター、レベル、個人指定、類似質問、「解決済み」などの追加ステータス。
+- 添付ファイルの画像サムネイル生成、どの質問・回答にも使われなかったファイルの自動削除。
 
 ## エンドポイント一覧
 
@@ -55,6 +58,10 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | `GET` | [`/api/authors`](./backend-api/authors-list.md) | 質問者の入力補完候補を取得する | `200` | [`AuthorList`](./backend-api/authors-list.md#レスポンス) |
 | `GET` | [`/api/stamps`](./backend-api/stamps-list.md) | traQ スタンプの一覧・入力補完候補を取得する | `200` | [`StampList`](./backend-api/stamps-list.md#レスポンス) |
 | `GET` | [`/api/stamps/{stampId}/image`](./backend-api/stamps-image-get.md) | traQ スタンプの画像を取得する | `200` | 画像バイナリ（`image/*`） |
+| `POST` | [`/api/files`](./backend-api/files-upload.md) | ファイルをアップロードする | `201` | [`FileMeta`](./backend-api/response-types.md#filemeta) |
+| `GET` | [`/api/files/{fileId}`](./backend-api/files-get.md) | ファイル本体を取得する | `200` | ファイルバイナリ（`*/*`） |
+| `GET` | [`/api/files/{fileId}/meta`](./backend-api/files-meta-get.md) | ファイルのメタデータを取得する | `200` | [`FileMeta`](./backend-api/response-types.md#filemeta) |
+| `DELETE` | [`/api/files/{fileId}`](./backend-api/files-delete.md) | 自分がアップロードしたファイルを削除する | `204` | なし |
 | `GET` | [`/api/questions`](./backend-api/questions-list.md) | 質問を検索する | `200` | [`QuestionPage`](./backend-api/questions-list.md#レスポンス) |
 | `POST` | [`/api/questions`](./backend-api/questions-create.md) | 質問を投稿する | `201` | [`Question`](./backend-api/response-types.md#question) |
 | `GET` | [`/api/questions/{questionId}`](./backend-api/questions-get.md) | 質問詳細と回答を取得する | `200` | [`QuestionDetail`](./backend-api/questions-get.md#レスポンス) |
@@ -79,8 +86,8 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 
 ### リクエストとレスポンス
 
-- リクエストボディがある操作では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。
-- レスポンスは原則 JSON で、各 API に示すオブジェクトが最上位に入ります。`GET /api/stamps/{stampId}/image` の成功時のみ画像バイナリを返します。
+- リクエストボディがある操作では、JSON のボディと `Content-Type: application/json` ヘッダーを送ります。`POST /api/files` のみ `Content-Type: multipart/form-data` を送ります。
+- レスポンスは原則 JSON で、各 API に示すオブジェクトが最上位に入ります。`GET /api/stamps/{stampId}/image` と `GET /api/files/{fileId}` の成功時はバイナリ、`DELETE /api/files/{fileId}` の成功時はボディなし（`204`）を返します。
 - JSON ボディが必要な操作で空オブジェクト、`null`、仕様にない項目を送ると `400 Bad Request` になります。
 - 仕様にないクエリパラメータは無視されます。
 - サーバーは書き込み時に部員資格を確認し、本人に限る操作では認証済みの traQ ID を対象の投稿者と照合します。
@@ -121,11 +128,11 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | --- | --- |
 | `400 Bad Request` | ID、検索条件、ページ指定、JSON、または入力値が不正 |
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
-| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者以外によるクローズやハートの付与・取り消しが該当する。 |
-| `404 Not Found` | 指定された質問、回答、またはスタンプが存在しない |
-| `413 Request Entity Too Large` | リクエストボディが 1 MiB を超えている |
+| `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者以外によるクローズやハートの付与・取り消し、アップロード者以外によるファイル削除が該当する。 |
+| `404 Not Found` | 指定された質問、回答、スタンプ、またはファイルが存在しない |
+| `413 Request Entity Too Large` | JSON のリクエストボディが 1 MiB を超えている、または `POST /api/files` のファイルが 30 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
-| `503 Service Unavailable` | ベクトル検索やスタンプ連携が未設定、または一時的に利用できない |
+| `503 Service Unavailable` | ベクトル検索、スタンプ連携、またはファイルストレージが未設定、または一時的に利用できない |
 
 ## ローカル開発での利用
 
@@ -149,6 +156,18 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | `TRAQ_STAMP_PROVIDER` | 既定は `traq`。`fake` を指定するとローカル開発用の固定ダミースタンプとダミー PNG 画像を返す。`disabled` を指定するとスタンプ連携を無効化し、`GET /api/stamps` と `GET /api/stamps/{stampId}/image` は `503`、スタンプ付与時の存在確認はスキップする。 |
 | `TRAQ_BOT_ACCESS_TOKEN` | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
 | `TRAQ_API_BASE_URL` | traQ API のベース URL。省略時は `https://q.trap.jp/api/v3` になる。 |
+
+ファイルストレージは既定で Cloudflare R2 の認証情報を要求し、未設定のまま起動するとエラーになります。ローカルで R2 を用意せずに起動する場合は `FILE_STORAGE_PROVIDER=local` または `disabled` を指定します。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `FILE_STORAGE_PROVIDER` | 既定は `r2`。`local` を指定するとローカルディレクトリにファイルを保存する。`disabled` を指定するとファイル機能を無効化し、各 `/api/files` エンドポイントで `503` を返す。 |
+| `FILE_STORAGE_LOCAL_DIR` | `FILE_STORAGE_PROVIDER=local` のときの保存先ディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ基準で解決される。省略時は `uploads`（`mise run server` では `server/uploads`）を使う。 |
+| `R2_ACCOUNT_ID` | Cloudflare R2 のアカウント ID。`R2_ENDPOINT` 省略時に `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` を組み立てる。両方指定した場合は `R2_ENDPOINT` を優先する。 |
+| `R2_ENDPOINT` | Cloudflare R2（S3 互換 API）のエンドポイント URL。省略時は `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` になる。 |
+| `R2_BUCKET` | Cloudflare R2 のバケット名（`r2` 指定時は必須） |
+| `R2_ACCESS_KEY_ID` | Cloudflare R2 のアクセスキー ID（`r2` 指定時は必須） |
+| `R2_SECRET_ACCESS_KEY` | Cloudflare R2 のシークレットアクセスキー（`r2` 指定時は必須） |
 
 Vite の開発用プロキシは `/api` をバックエンドに転送し、次の環境変数で動作を変更できます。設定を変更したら Vite を再起動します。[クライアント設定](../client/README.md#開発) · [Vite のプロキシ設定](https://vite.dev/config/server-options#server-proxy)
 
