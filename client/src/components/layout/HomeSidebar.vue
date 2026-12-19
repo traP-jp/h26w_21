@@ -1,61 +1,55 @@
 <template>
   <aside class="sidebar">
     <nav aria-label="メインメニュー">
-      <ul class="nav-list">
+      <ul class="side-list">
         <li v-for="item in navItems" :key="item.key">
           <v-list-item
             :to="item.to"
-            nav
-            :prepend-gap="10"
             :active="item.active"
             :disabled="item.disabled"
             :aria-current="item.active ? 'page' : undefined"
-            color="primary"
-            class="nav-item"
+            :prepend-gap="8"
+            class="side-item"
             @click="emit('navigate')"
           >
             <template #prepend>
-              <v-icon :icon="item.icon" size="18" />
+              <v-icon :icon="item.icon" size="18" class="side-icon" />
             </template>
-            <v-list-item-title class="nav-title">{{ item.label }}</v-list-item-title>
+            <v-list-item-title class="side-label">{{ item.label }}</v-list-item-title>
           </v-list-item>
         </li>
       </ul>
     </nav>
 
-    <v-divider class="my-4" />
+    <v-divider />
 
-    <div>
-      <p id="sidebar-category-heading" class="section-title">カテゴリ</p>
-      <v-list
-        density="compact"
-        :prepend-gap="10"
-        bg-color="transparent"
-        aria-labelledby="sidebar-category-heading"
-        class="categories pa-0"
-      >
-        <v-list-item
-          v-for="item in CATEGORIES"
-          :key="item.slug"
-          :active="isCategoryActive(item.slug)"
-          :aria-current="isCategoryActive(item.slug) ? 'true' : undefined"
-          class="category-item"
-          :to="questionCategoryLocation(item.slug, categoryBaseQuery)"
-          :replace="route.name === 'home'"
-          @click="emit('navigate')"
-        >
-          <template #prepend>
-            <span class="category-dot" aria-hidden="true" />
-          </template>
-          <v-list-item-title class="category-label">{{ item.label }}</v-list-item-title>
-        </v-list-item>
-      </v-list>
-    </div>
+    <section aria-labelledby="sidebar-category-heading">
+      <h2 id="sidebar-category-heading" class="section-title">カテゴリ</h2>
+      <ul class="side-list">
+        <li v-for="item in CATEGORIES" :key="item.slug">
+          <v-list-item
+            :to="questionCategoryLocation(item.slug, categoryBaseQuery)"
+            :replace="route.name === 'home'"
+            :active="isCategoryActive(item.slug)"
+            :aria-current="isCategoryActive(item.slug) ? 'true' : undefined"
+            :prepend-gap="8"
+            :style="{ '--item-color': item.color }"
+            class="side-item"
+            @click="emit('navigate')"
+          >
+            <template #prepend>
+              <v-icon :icon="item.icon" size="18" class="side-icon" />
+            </template>
+            <v-list-item-title class="side-label">{{ item.label }}</v-list-item-title>
+          </v-list-item>
+        </li>
+      </ul>
+    </section>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { mdiAccountOutline, mdiHomeOutline } from "@mdi/js";
+import { mdiBookmarkOutline, mdiHelp, mdiHome } from "@mdi/js";
 import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
@@ -104,7 +98,7 @@ const navItems = computed(() => [
   {
     key: "home",
     to: { name: "home" },
-    icon: mdiHomeOutline,
+    icon: mdiHome,
     label: "ホーム",
     disabled: false,
     active:
@@ -113,10 +107,19 @@ const navItems = computed(() => [
   {
     key: "mine",
     to: me.value ? questionAuthorLocation(me.value.traqId) : { name: "home" },
-    icon: mdiAccountOutline,
+    icon: mdiHelp,
     label: "自分の質問",
     disabled: !me.value,
     active: mineActive.value,
+  },
+  {
+    // ブックマーク機能は未実装のため、デザイン上の項目だけ置いておく。
+    key: "bookmark",
+    to: undefined,
+    icon: mdiBookmarkOutline,
+    label: "ブックマーク",
+    disabled: true,
+    active: false,
   },
 ]);
 
@@ -127,10 +130,13 @@ function isCategoryActive(value: Category) {
 
 <style scoped>
 .sidebar {
-  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px;
 }
 
-.nav-list {
+.side-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -139,70 +145,46 @@ function isCategoryActive(value: Category) {
   list-style: none;
 }
 
-.nav-item {
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-
-.nav-item.v-list-item--active {
-  background-color: var(--primary-soft);
-  border-left-color: var(--primary);
-}
-
-.nav-item.v-list-item--active :deep(.v-list-item__overlay) {
-  opacity: 0;
-}
-
-.nav-item.v-list-item--active .nav-title {
-  font-weight: 700;
-}
-
-.nav-title {
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.section-title {
-  margin: 0 0 6px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.category-item {
-  min-height: 32px;
-  padding-inline: 10px;
+.side-item {
+  --item-color: var(--primary);
+  min-height: 34px;
+  padding-inline: 12px;
   border-radius: var(--radius-sm);
 }
 
-.category-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  background-color: var(--text-muted);
+.side-icon {
+  color: var(--text-secondary);
+  opacity: 1;
 }
 
-.category-label {
+.side-label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
 }
 
-.category-item.v-list-item--active {
-  background-color: var(--primary-soft);
+.side-item.v-list-item--active {
+  background-color: color-mix(in srgb, var(--item-color) 10%, transparent);
+  color: var(--item-color);
 }
 
-.category-item.v-list-item--active :deep(.v-list-item__overlay) {
+.side-item.v-list-item--active :deep(.v-list-item__overlay) {
   opacity: 0;
 }
 
-.category-item.v-list-item--active .category-label {
-  font-weight: 700;
-  color: var(--primary);
+.side-item.v-list-item--active :is(.side-icon, .side-label) {
+  color: inherit;
 }
 
-.category-item.v-list-item--active .category-dot {
-  background-color: var(--primary);
+.side-item.v-list-item--active .side-label {
+  font-weight: 700;
+}
+
+.section-title {
+  margin: 0 0 8px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--text-muted);
 }
 </style>
