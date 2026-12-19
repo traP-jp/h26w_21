@@ -82,22 +82,23 @@ onMounted(() => {
 });
 
 const route = useRoute();
-const categoryBaseQuery = computed(() => {
-  if (route.name !== "home") return undefined;
-  if (!mineActive.value) return route.query;
-  const { author: _author, ...rest } = route.query;
-  return rest;
-});
-
 const mineActive = computed(
   () =>
     route.name === "home" &&
     !!me.value &&
     props.author === me.value.traqId &&
     !props.category &&
-    !props.tag &&
-    !parseQuestionSearchQuery(route.query).fullText,
+    !props.tag,
 );
+
+const categoryBaseQuery = computed(() => {
+  if (route.name !== "home") return undefined;
+  if (!mineActive.value) return route.query;
+  // 検索中のカテゴリ選択では質問者の絞り込みも維持する。
+  if (parseQuestionSearchQuery(route.query).query) return route.query;
+  const { author: _author, ...rest } = route.query;
+  return rest;
+});
 
 const navItems = computed(() => [
   {

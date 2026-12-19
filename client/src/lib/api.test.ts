@@ -366,3 +366,21 @@ test("スタンプ検索では完全一致、前方一致、部分一致の順�
   ).toEqual(["heart", "heart_eyes"]);
   expect(matchStamps(stamps, "missing")).toEqual([]);
 });
+
+test("ベクトル検索と関連度順ソート、不正な併用を検証する", async () => {
+  const result = await api.getQuestions({ vectorQuery: "ヘルスチェック" }, signal);
+  expect(result.items[0]?.id).toBe(42);
+
+  const byRelevance = await api.getQuestions(
+    { vectorQuery: "ヘルスチェック", sort: "relevance", category: "SysAd" },
+    signal,
+  );
+  expect(byRelevance.items[0]?.id).toBe(42);
+  expect(byRelevance.items.every((q) => q.category === "SysAd")).toBe(true);
+
+  await expectApiError(
+    api.getQuestions({ fullText: "ヘルスチェック", vectorQuery: "ヘルスチェック" }, signal),
+    400,
+  );
+  await expectApiError(api.getQuestions({ sort: "relevance" }, signal), 400);
+});
