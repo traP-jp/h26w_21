@@ -6,7 +6,7 @@
     interactive
     content-class="pa-0 bg-transparent"
     :offset="6"
-    :open-delay="200"
+    :open-delay="500"
     :close-delay="150"
     :open-on-click="false"
     :eager="false"
