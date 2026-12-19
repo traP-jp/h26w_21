@@ -15,6 +15,21 @@ export function stampByName(name: string) {
 export function stampImageUrl(id: string) {
   return `${apiBase}/api/stamps/${encodeURIComponent(id)}/image`;
 }
+export type TextOrStamp = { text: string } | { stamp: Stamp };
+/** 文中の `:名前:` のうち、一覧にあるスタンプだけを切り出す。一覧に無い名前は文字のまま残す。 */
+export function splitStamps(text: string): TextOrStamp[] {
+  const parts: TextOrStamp[] = [];
+  let rest = 0;
+  for (const match of text.matchAll(/:([\w-]{1,32}):/g)) {
+    const stamp = stampByName(match[1]!);
+    if (!stamp) continue;
+    if (match.index > rest) parts.push({ text: text.slice(rest, match.index) });
+    parts.push({ stamp });
+    rest = match.index + match[0].length;
+  }
+  if (rest < text.length) parts.push({ text: text.slice(rest) });
+  return parts;
+}
 let pending: Promise<void> | undefined;
 let expires = 0;
 export function loadCatalog() {

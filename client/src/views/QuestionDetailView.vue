@@ -127,8 +127,8 @@ const {
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);
 
-async function confirmClose() {
-  const ok = await close();
+async function confirmClose(thanks: string) {
+  const ok = await close(thanks);
   if (ok) closeDialogOpen.value = false;
 }
 

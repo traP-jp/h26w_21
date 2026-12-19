@@ -68,6 +68,7 @@ export const vuetify = createVuetify({
   defaults: {
     VSelect: fieldDefaults,
     VTextField: fieldDefaults,
+    VTextarea: fieldDefaults,
     VChip: {
       rounded: "sm",
     },
