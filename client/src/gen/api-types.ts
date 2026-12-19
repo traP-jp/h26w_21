@@ -1058,7 +1058,7 @@ export interface operations {
         category?: components["schemas"]["Category"] | "all";
         /**
          * @description 指定したタグをすべて持つ質問だけを AND 検索で返す。大文字と小文字を区別して完全一致で検索する。
-         *     同じパラメータを複数回指定できる（例: ?tag=Vue&tag=TypeScript）。
+         *     複数のタグを指定できる（例: ?tag=Vue&tag=TypeScript）。
          *     同じタグを重複して指定した場合は重複を除いて検索する。
          *     重複を含めて 51 回以上指定した場合や、空文字・不正な形式のタグが含まれる場合は 400 になる。
          */
