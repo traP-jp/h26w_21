@@ -99,7 +99,6 @@ export const CATEGORIES = [
 export type CategoryInfo = (typeof CATEGORIES)[number];
 
 export function categoryInfo(slug: Category): CategoryInfo {
-  // CATEGORIES は Category をすべて網羅しているため必ず見つかる。
   return CATEGORIES.find((item) => item.slug === slug)!;
 }
 
