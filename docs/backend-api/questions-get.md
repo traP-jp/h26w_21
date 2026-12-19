@@ -31,7 +31,11 @@
   "updatedAt": "2026-12-15T01:00:00.000000Z",
   "lastActivityAt": "2026-12-15T01:10:00.000000Z",
   "interested": false,
-  "interestCount": 3,
+  "interestCount": 1,
+  "interestedMembers": [
+    {"traqId": "bob", "displayName": "Bob"}
+  ],
+  "unreadCount": 0,
   "stamps": [],
   "permissions": {"isAuthor": true, "canClose": true},
   "answers": [
@@ -65,4 +69,5 @@
 ## 補足
 
 - `answers` はクローズ後に投稿された回答も含め、作成日時、回答 ID の順に昇順で全件を返します。
+- この操作だけでは既読状態は更新されません。既読にするには [`POST /api/questions/{questionId}/read`](./questions-read.md) を呼び出します。
 - `questionId` の形式が不正な場合は `400 Bad Request`、質問が存在しない場合は `404 Not Found` を返します。

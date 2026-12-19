@@ -11,7 +11,7 @@ Go サーバーと DB は OpenAPI 0.2.0 に対応しています。フロント�
 | 質問・回答 | 画面と MSW は質問・回答の投稿と編集、質問の手動クローズに対応しています。編集とクローズの操作は `permissions.isAuthor` と `permissions.canClose` に応じて表示します。 |
 | タグ | 画面と MSW はタグ候補の取得、質問作成時のタグ指定、作成後の専用 `PUT` による更新に対応しています。 |
 | 質問一覧 | 画面・MSW・Go サーバーのいずれも、全文検索・ベクトル検索、カテゴリ・単一タグ・質問者・開閉状態・回答の有無での絞り込み、質問者の入力補完、更新順・新着順・回答数順・気になる順・関連度順に対応しています。複数タグの AND 絞り込みは Go サーバーのみ対応しています。 |
-| リアクション | 画面・MSW・Go サーバーのいずれも、質問への「気になる」・スタンプ、回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継に対応しています。スタンプには付与した部員と各自の回数が含まれます。「気になる」を付けた他の部員の一覧は Go サーバーでは公開していません。 |
+| リアクション | 画面・MSW・Go サーバーのいずれも、質問への「気になる」・スタンプ、回答へのハート・スタンプの付与と取り消し、traQ スタンプの一覧・画像中継に対応しています。スタンプには付与した部員と各自の回数が含まれます。「気になる」を付けた部員の一覧の公開、未読管理、既読化、および自分の「気になる」質問一覧の取得は Go サーバーのみ対応しています。 |
 | ファイル添付 | ファイルのアップロード、メタデータ取得、本体の中継配信、削除は Go サーバーのみ対応しています。 |
 | プロフィール | 自分のプロフィール取得・更新（`displayName`・`bio`）と他部員のプロフィール取得は Go サーバーのみ対応しています。 |
 | 自動クローズ・回答通知 | どちらも未実装です。自動クローズは期間と起点、質問者への回答通知は通知方法が決まり次第追加します。 |
@@ -70,6 +70,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | `POST` | [`/api/questions/{questionId}/close`](./backend-api/questions-close.md) | 自分の質問を閉じる | `200` | [`ClosedQuestion`](./backend-api/questions-close.md#レスポンス) |
 | `POST` | [`/api/questions/{questionId}/interest`](./backend-api/questions-interest-add.md) | 自分の「気になる」を付ける | `200` | [`QuestionReactions`](./backend-api/response-types.md#questionreactions) |
 | `DELETE` | [`/api/questions/{questionId}/interest`](./backend-api/questions-interest-remove.md) | 自分の「気になる」を外す | `200` | [`QuestionReactions`](./backend-api/response-types.md#questionreactions) |
+| `POST` | [`/api/questions/{questionId}/read`](./backend-api/questions-read.md) | 質問の未読回答を既読にする | `200` | [`QuestionReactions`](./backend-api/response-types.md#questionreactions) |
 | `POST` | [`/api/questions/{questionId}/stamps/{stampId}`](./backend-api/questions-stamps-add.md) | 質問にスタンプを付ける | `200` | [`QuestionReactions`](./backend-api/response-types.md#questionreactions) |
 | `DELETE` | [`/api/questions/{questionId}/stamps/{stampId}`](./backend-api/questions-stamps-remove.md) | 質問に自分が付けたスタンプを取り消す | `200` | [`QuestionReactions`](./backend-api/response-types.md#questionreactions) |
 | `POST` | [`/api/questions/{questionId}/answers`](./backend-api/answers-create.md) | 質問に回答を投稿する | `201` | [`Answer`](./backend-api/response-types.md#answer) |
@@ -80,6 +81,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | `DELETE` | [`/api/answers/{answerId}/stamps/{stampId}`](./backend-api/answers-stamps-remove.md) | 回答に自分が付けたスタンプを取り消す | `200` | [`AnswerReactions`](./backend-api/response-types.md#answerreactions) |
 | `GET` | [`/api/me`](./backend-api/me-get.md) | 自分のプロフィールを取得する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
 | `PATCH` | [`/api/me`](./backend-api/me-update.md) | 自分のプロフィールを変更する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
+| `GET` | [`/api/me/interests`](./backend-api/me-interests-list.md) | 自分が「気になる」を付けている質問の一覧を取得する | `200` | [`InterestedQuestionPage`](./backend-api/me-interests-list.md#レスポンス) |
 | `GET` | [`/api/members/{traqId}`](./backend-api/members-get.md) | 指定した部員のプロフィールを取得する | `200` | [`MemberProfileDetail`](./backend-api/response-types.md#memberprofiledetail) |
 
 ## 共通仕様
@@ -102,7 +104,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | 文字数と空白 | 入力上限はタイトルが 120 文字、本文が 20,000 文字、表示名が 32 文字、`bio` が 1,000 文字、タグが 32 文字、`fullText` と `vectorQuery` が 500 文字、`author` が 32 文字、入力補完の `query` が 32 文字です。文字数は Unicode コードポイントで数えます。`bio` を除き、空文字列と Unicode の空白文字だけで構成された値は `400 Bad Request` になります。`bio` は空文字列や空白のみの文字列もそのまま保存します。 |
 | 本文 | Markdown 文字列として扱い、改行と空白をそのまま保存します。 |
 | カテゴリ | 質問の `category` は必須の文字列です。作成・編集・検索・レスポンスで同じ `Category` enum を使います。検索専用の `all` を作成・編集で指定すると `400 Bad Request` になります。 |
-| 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の人数を表します。 |
+| 気になる | `interested` は閲覧者自身が付けているか、`interestCount` は付けている部員の人数、`interestedMembers` は付けている部員の一覧、`unreadCount` は閲覧者自身の未読回答数を表します。 |
 | プロフィールと投稿者 | 投稿者情報（`MemberProfile`）には `displayName` と `traqId` を含み、プロフィール詳細（`MemberProfileDetail`）には加えて `bio` を含みます。表示名の初期値は traQ ID、`bio` の初期値は空文字列です。`bio` は Markdown 文字列として扱い、改行と空白をそのまま保存します。表示名の重複は許可し、投稿者の識別や権限の照合には traQ ID の表記を使います。 |
 
 ### 質問の日時更新規則
@@ -116,7 +118,7 @@ MSW の意味検索は、検索語と質問・回答に共通する連続した2
 | 回答の投稿・本文変更 | 維持 | 更新 |
 | タグの追加・削除・並べ替え | 更新 | 維持 |
 | 手動・自動クローズ（`open` → `closed`） | 更新 | 維持 |
-| 「気になる」・ハート・スタンプの付与と取り消し、内容が変わらない再送 | 維持 | 維持 |
+| 「気になる」・既読化・ハート・スタンプの操作、内容が変わらない再送 | 維持 | 維持 |
 
 クローズ後も同じ規則を適用します。例えば、閉じた質問に回答すると `answerCount` が 1 増え、質問の `lastActivityAt` が更新されます。`status` は `closed` のままで、質問の `updatedAt` も変わりません。
 

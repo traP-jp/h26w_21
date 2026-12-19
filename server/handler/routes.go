@@ -22,6 +22,7 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 
 	api.GET("/me", h.GetMe)
 	api.PATCH("/me", h.UpdateMe)
+	api.GET("/me/interests", h.ListMyInterests)
 	api.GET("/members/:traqId", h.GetMember)
 
 	api.GET("/tags", h.ListTags)
@@ -42,6 +43,7 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 	api.POST("/questions/:questionId/close", h.CloseQuestion)
 	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
 	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
+	api.POST("/questions/:questionId/read", h.MarkQuestionRead)
 	api.POST("/questions/:questionId/stamps/:stampId", h.AddQuestionStamp)
 	api.DELETE("/questions/:questionId/stamps/:stampId", h.RemoveQuestionStamp)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)

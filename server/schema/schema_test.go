@@ -185,7 +185,7 @@ CREATE TABLE qa_question_interests (
 
 	t.Run("スタンプメンバーに created_at 列とインデックスを足すと既存行が埋まり、2 回目は何もしない", func(t *testing.T) {
 		testutil.ResetTables(t, db)
-		beforeCreatedAt := strings.ReplaceAll(desired, "  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n", "")
+		beforeCreatedAt := strings.ReplaceAll(desired, "  count INT NOT NULL DEFAULT 1,\n  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n", "  count INT NOT NULL DEFAULT 1,\n")
 		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_question_stamp_members_question_stamp_created (question_id, stamp_id, created_at, traq_id),\n", "")
 		beforeCreatedAt = strings.ReplaceAll(beforeCreatedAt, "  INDEX qa_answer_stamp_members_answer_stamp_created (answer_id, stamp_id, created_at, traq_id),\n", "")
 		mustApply(t, dsn, beforeCreatedAt)
@@ -221,6 +221,46 @@ CREATE TABLE qa_question_interests (
 		}
 		if qCreatedAt.IsZero() || aCreatedAt.IsZero() {
 			t.Fatalf("migrated created_at = (%v, %v), want non-zero", qCreatedAt, aCreatedAt)
+		}
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("qa_question_interests に created_at と last_read_answer_id とインデックスを足すと既存行が埋まり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeInterestUnread := strings.Replace(desired,
+			"CREATE TABLE qa_question_interests (\n  question_id INT NOT NULL,\n  traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n  last_read_answer_id INT NOT NULL DEFAULT 0,\n  PRIMARY KEY (question_id, traq_id),\n  INDEX qa_question_interests_question_created (question_id, created_at, traq_id),\n  INDEX qa_question_interests_traq_question (traq_id, question_id),\n  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT\n) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;",
+			"CREATE TABLE qa_question_interests (\n  question_id INT NOT NULL,\n  traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n  PRIMARY KEY (question_id, traq_id),\n  FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT\n) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;",
+			1,
+		)
+		if beforeInterestUnread == desired {
+			t.Fatal("failed to construct before-migration schema for qa_question_interests")
+		}
+		mustApply(t, dsn, beforeInterestUnread)
+
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, created_at, updated_at, last_activity_at)
+			VALUES (1, 'mock-alice', 'Question', 'Body', 'programming', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`)
+		mustExec(t, db, `INSERT INTO qa_question_interests (question_id, traq_id) VALUES (1, 'mock-bob')`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("qa_question_interests migration DDLs:\n%s", out)
+
+		var row struct {
+			CreatedAt        time.Time `db:"created_at"`
+			LastReadAnswerID int32     `db:"last_read_answer_id"`
+		}
+		if err := db.Get(&row, `SELECT created_at, last_read_answer_id FROM qa_question_interests WHERE question_id = 1 AND traq_id = 'mock-bob'`); err != nil {
+			t.Fatal(err)
+		}
+		if row.CreatedAt.IsZero() || row.LastReadAnswerID != 0 {
+			t.Fatalf("migrated interest row = %+v, want non-zero created_at and last_read_answer_id=0", row)
 		}
 		if second := mustApply(t, dsn, desired); second != "" {
 			t.Fatalf("second apply after migration changed the schema:\n%s", second)

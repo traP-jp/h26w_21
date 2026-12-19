@@ -24,7 +24,7 @@
 
 成功時は `201 Created` で作成した [`Question`](./response-types.md#question) を返します。
 
-作成時の初期値は `status` が `open`、`answerCount` と `interestCount` が `0`、`interested` が `false`、`stamps` が `[]` であり、`createdAt`、`updatedAt`、`lastActivityAt` は同じ日時になります。
+作成時の初期値は `status` が `open`、`answerCount` と `unreadCount` が `0`、`stamps` が `[]` であり、`createdAt`、`updatedAt`、`lastActivityAt` は同じ日時になります。また、質問者自身に自動で「気になる」が付くため、`interested` が `true`、`interestCount` が `1`、`interestedMembers` が質問者のみの配列になります。質問者本人も後から [`DELETE /api/questions/{questionId}/interest`](./questions-interest-remove.md) で外せます。
 
 ## 補足
 

@@ -4,7 +4,7 @@
 
 ## `MemberProfile`
 
-部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`Answer`、`StampReactionMember` の要素として使われます。
+部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`QuestionReactions`、`Answer`、`StampReactionMember` の要素として使われます。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -38,7 +38,7 @@
 
 ## `Question`
 
-質問本体を表します。`GET /api/questions` の各要素や、`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
+質問本体を表します。`GET /api/questions` や `GET /api/me/interests` の各要素、`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -55,6 +55,8 @@
 | `lastActivityAt` | 最終活動日時 |
 | `interested` | 閲覧者自身が「気になる」を付けているか |
 | `interestCount` | 「気になる」を付けている部員の人数 |
+| `interestedMembers` | 「気になる」を付けている部員の一覧（[`MemberProfile`](#memberprofile) の配列）。該当なしなら `[]` |
+| `unreadCount` | 閲覧者自身の未読回答数。「気になる」を付けていない場合は常に `0` |
 | `stamps` | 質問に付いているスタンプの配列（[`StampReaction`](#stampreaction)）。該当なしなら `[]` |
 
 ```json
@@ -70,28 +72,39 @@
   "createdAt": "2026-12-15T01:00:00.000000Z",
   "updatedAt": "2026-12-15T01:00:00.000000Z",
   "lastActivityAt": "2026-12-15T01:00:00.000000Z",
-  "interested": false,
-  "interestCount": 0,
+  "interested": true,
+  "interestCount": 1,
+  "interestedMembers": [
+    {"traqId": "alice", "displayName": "Alice"}
+  ],
+  "unreadCount": 0,
   "stamps": []
 }
 ```
 
-`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
+`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`interestedMembers`・`unreadCount`・`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
 
 ## `QuestionReactions`
 
-質問へのリアクション状態を表します。質問への「気になる」およびスタンプの付与・取り消し API のレスポンスで使われます。
+質問へのリアクション状態を表します。質問への「気になる」、既読化、およびスタンプの付与・取り消し API のレスポンスで使われます。
 
 | 項目 | 内容 |
 | --- | --- |
 | `interested` | 閲覧者自身が「気になる」を付けているか |
 | `interestCount` | 「気になる」を付けている部員の人数 |
+| `interestedMembers` | 「気になる」を付けている部員の一覧（[`MemberProfile`](#memberprofile) の配列）。該当なしなら `[]` |
+| `unreadCount` | 閲覧者自身の未読回答数。「気になる」を付けていない場合は常に `0` |
 | `stamps` | 質問に付いているスタンプの一覧（[`StampReaction`](#stampreaction) の配列）。該当なしなら `[]` |
 
 ```json
 {
   "interested": true,
-  "interestCount": 3,
+  "interestCount": 2,
+  "interestedMembers": [
+    {"traqId": "alice", "displayName": "Alice"},
+    {"traqId": "bob", "displayName": "Bob"}
+  ],
+  "unreadCount": 0,
   "stamps": [
     {
       "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
@@ -105,6 +118,19 @@
   ]
 }
 ```
+
+### `interestedMembers` の並び順と重複の規則
+
+- 同じ部員は重複させず、1 部員につき 1 要素へまとめます。要素数は `interestCount` と一致します。
+- 各部員が「気になる」を付けた日時の昇順、同時刻なら `traqId` の Unicode コードポイント昇順で並べます。
+- 「気になる」を取り消した後に付け直すと、付け直した時点を新しい日時として末尾に並びます。
+
+### `unreadCount` の集計規則
+
+- 「気になる」を付けた時点以降に他者が新しく投稿した回答のうち、未読の件数を返します。
+- 自分自身が投稿した回答、および既存回答の編集はカウントしません。
+- 「気になる」を付けていない質問では常に `0` を返します。
+- 他者の未読数は公開せず、常に閲覧者自身の値のみを返します。
 
 ### `stamps` の集計と並び順の規則
 

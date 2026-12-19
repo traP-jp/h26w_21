@@ -47,7 +47,11 @@
       "updatedAt": "2026-12-15T01:00:00.000000Z",
       "lastActivityAt": "2026-12-15T01:10:00.000000Z",
       "interested": false,
-      "interestCount": 3,
+      "interestCount": 1,
+      "interestedMembers": [
+        {"traqId": "alice", "displayName": "Alice"}
+      ],
+      "unreadCount": 0,
       "stamps": []
     }
   ],

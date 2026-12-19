@@ -36,7 +36,7 @@ func TestQuestionCategoriesWithMySQL(t *testing.T) {
 		second := createCategorizedQuestion(t, e, "programming")
 		third := createCategorizedQuestion(t, e, "other")
 		categories := map[int32]string{first.ID: "programming", second.ID: "programming", third.ID: "other"}
-		assertInterest(t, e, http.MethodPost, first.ID, bob, 1)
+		assertInterest(t, e, http.MethodPost, first.ID, bob, 2)
 		assertInterest(t, e, http.MethodPost, third.ID, alice, 1)
 		assertInterest(t, e, http.MethodPost, third.ID, bob, 2)
 		for _, query := range []string{"category=", "category=others", "category=Programming", "category=SysAd", "category=日常", "category=programming&category=programming"} {
