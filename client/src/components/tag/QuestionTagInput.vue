@@ -25,7 +25,7 @@
     no-filter
     chips
     closable-chips
-    placeholder="タグを追加..."
+    :placeholder="placeholder"
     @keydown.capture="onKeydown"
     @compositionstart="composing = true"
     @compositionend="composing = false"
@@ -45,7 +45,7 @@
         :class="{ 'is-current': item === activeTag, 'is-create': item === creation }"
         :title="
           item === creation
-            ? '「' + item + '」を' + (isNewTag(item) ? '新規追加' : '追加')
+            ? '「' + item + '」を' + (showsNew(item) ? '新規追加' : '追加')
             : '#' + item
         "
         :aria-selected="item === activeTag"
@@ -66,15 +66,15 @@
     <template #chip="{ props, item }">
       <v-chip
         v-bind="props"
-        :class="{ 'is-new-tag-chip': isNewTag(item) }"
-        :color="isNewTag(item) ? 'primary-soft' : 'background'"
-        :title="isNewTag(item) ? '新しいタグとして追加されます' : undefined"
-        :close-label="isNewTag(item) ? `新しいタグ「${item}」を削除` : `タグ「${item}」を削除`"
+        :class="{ 'is-new-tag-chip': showsNew(item) }"
+        :color="showsNew(item) ? 'primary-soft' : 'background'"
+        :title="showsNew(item) ? '新しいタグとして追加されます' : undefined"
+        :close-label="showsNew(item) ? `新しいタグ「${item}」を削除` : `タグ「${item}」を削除`"
         variant="flat"
         border
       >
         <span class="tag">#{{ item }}</span>
-        <span v-if="isNewTag(item)" class="chip-new-badge">新規</span>
+        <span v-if="showsNew(item)" class="chip-new-badge">新規</span>
       </v-chip>
     </template>
   </v-autocomplete>
@@ -105,8 +105,11 @@ const fieldProps = withDefaults(
     inline?: boolean;
     active?: boolean;
     errorMessage?: string;
+    /** 検索の絞り込みに使う。まだない新しいタグとしての表示をしない。 */
+    forSearch?: boolean;
+    placeholder?: string;
   }>(),
-  { active: true },
+  { active: true, placeholder: "タグを追加..." },
 );
 
 const menuHost = ref<HTMLElement>();
@@ -153,13 +156,14 @@ const creation = computed(() => choices.value.creation);
 const onlyNew = computed(
   () => creation.value && options.value.length === 1 && isNewTag(creation.value),
 );
+const showsNew = (tag: string) => !fieldProps.forSearch && isNewTag(tag);
 const activeIndex = ref(0);
 const activeTag = computed(() =>
   menuOpen.value && candidateTag.value ? options.value[activeIndex.value] : undefined,
 );
 const optionId = (index: number) => fieldProps.inputId + "-option-" + index;
 
-const newSelectedTagCount = computed(() => tags.value.filter((tag) => isNewTag(tag)).length);
+const newSelectedTagCount = computed(() => tags.value.filter(showsNew).length);
 const newTagNotice = computed(() =>
   !combinedError.value && newSelectedTagCount.value > 0
     ? `新しいタグが${newSelectedTagCount.value}件含まれています`

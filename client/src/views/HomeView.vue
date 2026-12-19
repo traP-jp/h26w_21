@@ -1,5 +1,5 @@
 <template>
-  <QuestionLayout :category="category" :tag="tag" :author="author">
+  <QuestionLayout :category="category" :tags="tags" :author="author">
     <h1 class="d-sr-only">質問一覧</h1>
     <QuestionToolbar
       :tab="tab"
@@ -16,7 +16,7 @@
       :query="searchText"
       :mode="mode"
       :category="category"
-      :tag="tag"
+      :tags="tags"
       :author="author"
       @remove="removeFilter"
       @clear-all="clearAllFilters"
@@ -58,7 +58,11 @@ import SearchSummaryBar from "@/components/search/SearchSummaryBar.vue";
 import { useQuestions } from "@/composables/useQuestions";
 import { useScrollRestoration } from "@/composables/useScrollRestoration";
 import { DEFAULT_QUESTION_PAGE_SIZE, QUESTION_TABS, type QuestionTab } from "@/lib/question";
-import { parseQuestionSearchQuery, updateQuestionSearch } from "@/lib/questionRoutes";
+import {
+  parseQuestionSearchQuery,
+  updateQuestionSearch,
+  withQuestionTags,
+} from "@/lib/questionRoutes";
 import type { QuestionSort, SearchMode } from "@/types/question";
 
 const route = useRoute();
@@ -66,7 +70,7 @@ const router = useRouter();
 
 const searchQuery = computed(() => parseQuestionSearchQuery(route.query));
 const category = computed(() => searchQuery.value.category);
-const tag = computed(() => searchQuery.value.tag);
+const tags = computed(() => searchQuery.value.tags);
 const author = computed(() => searchQuery.value.author);
 const searchText = computed(() => searchQuery.value.query);
 
@@ -91,15 +95,20 @@ const sortBy = computed<QuestionSort>({
 });
 
 const hasSearchFilters = computed(
-  () => !!(searchText.value || category.value || tag.value || author.value),
+  () => !!(searchText.value || category.value || tags.value.length > 0 || author.value),
 );
 const hasAnyCondition = computed(() => hasSearchFilters.value || tab.value !== "all");
 
-function removeFilter(key: "tab" | "query" | "category" | "tag" | "author") {
+function removeFilter(key: "tab" | "query" | "category" | "tag" | "author", value?: string) {
   const query =
     key === "query"
       ? updateQuestionSearch(route.query, { query: "" })
-      : { ...route.query, [key]: undefined };
+      : key === "tag"
+        ? withQuestionTags(
+            route.query,
+            tags.value.filter((tag) => tag !== value),
+          )
+        : { ...route.query, [key]: undefined };
   void router.replace({ query });
 }
 
@@ -124,8 +133,7 @@ const filters = computed(() => ({
         : undefined,
   unanswered: tab.value === "unanswered" ? true : undefined,
   category: category.value,
-  // API は複数タグの AND 検索に対応しているが、画面ではまだ 1 つしか選べない（#61）。
-  tag: tag.value ? [tag.value] : undefined,
+  tag: tags.value.length > 0 ? tags.value : undefined,
   author: author.value,
   sort: sortBy.value,
 }));

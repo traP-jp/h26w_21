@@ -64,7 +64,7 @@ import type { Category } from "@/types/question";
 
 const props = defineProps<{
   category?: Category;
-  tag?: string;
+  tags?: string[];
   author?: string;
 }>();
 
@@ -82,7 +82,7 @@ const mineActive = computed(
     !!me.value &&
     props.author === me.value.traqId &&
     !props.category &&
-    !props.tag,
+    !props.tags?.length,
 );
 
 const categoryBaseQuery = computed(() => {
@@ -102,7 +102,11 @@ const navItems = computed(() => [
     label: "ホーム",
     disabled: false,
     active:
-      route.name === "home" && !mineActive.value && !props.category && !props.tag && !props.author,
+      route.name === "home" &&
+      !mineActive.value &&
+      !props.category &&
+      !props.tags?.length &&
+      !props.author,
   },
   {
     key: "mine",

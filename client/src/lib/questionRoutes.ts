@@ -9,6 +9,7 @@ import {
   isValidAuthor,
   isValidTag,
   MAX_SEARCH_LENGTH,
+  MAX_TAG_COUNT,
   normalizeAuthor,
   normalizeTag,
 } from "./question";
@@ -18,18 +19,23 @@ export type QuestionSearchQuery = {
   sort: QuestionSort;
   query?: string;
   category?: Category;
-  tag?: string;
+  /** すべてを持つ質問に絞り込むタグ（AND）。 */
+  tags: string[];
   author?: string;
 };
 
 export function parseQuestionSearchQuery(query: LocationQuery): QuestionSearchQuery {
   const category = isCategory(query.category) ? query.category : undefined;
 
-  let tag: string | undefined;
-  if (typeof query.tag === "string") {
-    const normalized = normalizeTag(query.tag);
-    if (isValidTag(normalized)) tag = normalized;
-  }
+  const rawTags = Array.isArray(query.tag) ? query.tag : [query.tag];
+  const tags = [
+    ...new Set(
+      rawTags
+        .filter((value) => typeof value === "string")
+        .map(normalizeTag)
+        .filter(isValidTag),
+    ),
+  ].slice(0, MAX_TAG_COUNT);
 
   let author: string | undefined;
   if (typeof query.author === "string") {
@@ -45,7 +51,7 @@ export function parseQuestionSearchQuery(query: LocationQuery): QuestionSearchQu
     query: text,
     sort: sort === "relevance" && !text ? "updated" : sort,
     category,
-    tag,
+    tags,
     author,
   };
 }
@@ -83,6 +89,11 @@ export function migrateQuestionSearch(params: LocationQuery) {
 
 export function questionCategoryLocation(category?: Category, query: LocationQuery = {}) {
   return { name: "home", query: { ...query, category } };
+}
+
+/** URL のタグを tags に入れ替える。空なら tag を消す。 */
+export function withQuestionTags(query: LocationQuery, tags: readonly string[]) {
+  return { ...query, tag: tags.length > 0 ? [...tags] : undefined };
 }
 
 export function questionTagLocation(tag: string, query: LocationQuery = {}) {

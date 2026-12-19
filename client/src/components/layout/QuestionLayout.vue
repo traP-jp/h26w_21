@@ -14,7 +14,12 @@
     width="280"
     aria-label="サイドメニュー"
   >
-    <HomeSidebar :category="category" :tag="tag" :author="author" @navigate="drawerOpen = false" />
+    <HomeSidebar
+      :category="category"
+      :tags="tags"
+      :author="author"
+      @navigate="drawerOpen = false"
+    />
   </v-navigation-drawer>
 
   <v-main tag="div">
@@ -24,7 +29,7 @@
           v-sidebar-scroll
           class="desktop-sidebar"
           :category="category"
-          :tag="tag"
+          :tags="tags"
           :author="author"
         />
       </div>
@@ -53,7 +58,7 @@ import HomeSidebar from "./HomeSidebar.vue";
 
 defineProps<{
   detail?: boolean;
-  tag?: string;
+  tags?: string[];
   category?: Category;
   author?: string;
 }>();
