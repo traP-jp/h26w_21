@@ -1,5 +1,5 @@
 <template>
-  <v-app-bar flat border="b" :height="xs && $slots.search ? 112 : 64">
+  <v-app-bar flat border="b" :height="width < 768 && $slots.search ? 112 : 64">
     <div class="header-inner">
       <div class="brand-group">
         <v-btn
@@ -9,7 +9,7 @@
           size="36"
           rounded="sm"
           aria-label="メニューを開く"
-          class="menu-toggle d-md-none"
+          class="menu-toggle"
           @click="emit('toggle-drawer')"
         >
           <v-icon :icon="mdiMenu" size="22" />
@@ -44,7 +44,7 @@ import UserMenu from "@/components/user/UserMenu.vue";
 defineProps<{ showDrawerToggle?: boolean }>();
 const emit = defineEmits<{ "toggle-drawer": [] }>();
 
-const { xs } = useDisplay();
+const { width } = useDisplay();
 </script>
 
 <style scoped>
@@ -109,7 +109,7 @@ const { xs } = useDisplay();
   }
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: 767.98px) {
   .header-inner {
     flex-wrap: wrap;
     gap: 10px 8px;

@@ -1,10 +1,10 @@
 <template>
-  <AppHeader show-drawer-toggle @toggle-drawer="drawerOpen = !drawerOpen">
+  <AppHeader :show-drawer-toggle="isDrawerMode" @toggle-drawer="drawerOpen = !drawerOpen">
     <template #search><SearchField /></template>
   </AppHeader>
 
   <v-navigation-drawer
-    v-if="smAndDown"
+    v-if="isDrawerMode"
     v-model="drawerOpen"
     temporary
     width="280"
@@ -33,9 +33,9 @@
   </v-navigation-drawer>
 
   <v-main tag="div">
-    <div class="layout" :class="{ detail }">
+    <div class="layout" :class="{ detail, compact: isDrawerMode }">
       <HomeSidebar
-        v-if="mdAndUp"
+        v-if="!isDrawerMode"
         v-sidebar-scroll
         class="desktop-sidebar"
         :category="category"
@@ -56,7 +56,7 @@ let sidebarScrollTop = 0;
 
 <script setup lang="ts">
 import { mdiChatOutline, mdiClose } from "@mdi/js";
-import { nextTick, ref, watch, type ObjectDirective } from "vue";
+import { computed, nextTick, ref, watch, type ObjectDirective } from "vue";
 import { useRoute } from "vue-router";
 import { useDisplay } from "vuetify";
 
@@ -73,7 +73,8 @@ defineProps<{
   author?: string;
 }>();
 
-const { mdAndUp, smAndDown } = useDisplay();
+const { width } = useDisplay();
+const isDrawerMode = computed(() => width.value < 960);
 const vSidebarScroll: ObjectDirective<HTMLElement> = {
   async mounted(element) {
     // AppHeader の高さがレイアウトに反映されてから復元する。
@@ -88,12 +89,9 @@ const vSidebarScroll: ObjectDirective<HTMLElement> = {
 const drawerOpen = ref(false);
 const route = useRoute();
 
-watch(
-  () => route.fullPath,
-  () => {
-    drawerOpen.value = false;
-  },
-);
+watch([isDrawerMode, () => route.fullPath], () => {
+  drawerOpen.value = false;
+});
 </script>
 
 <style scoped>
@@ -141,6 +139,11 @@ watch(
   margin: 0 auto;
 }
 
+.layout.compact {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+}
+
 @media (min-width: 960px) {
   .desktop-sidebar {
     position: sticky;
@@ -161,12 +164,5 @@ watch(
 
 .detail .main {
   gap: 20px;
-}
-
-@media (max-width: 959.98px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-  }
 }
 </style>
