@@ -17,7 +17,6 @@ import (
 
 const (
 	maxDisplayNameLength = 32
-	maxBioLength         = 1000
 	maxTitleLength       = 120
 	maxBodyLength        = 20000
 	maxPageSize          = 100
@@ -107,18 +106,6 @@ func checkText(name, value string, maxLength int) error {
 	}
 	if strings.TrimSpace(value) == "" {
 		return badRequest(name + " must contain a non-whitespace character")
-	}
-	return nil
-}
-
-// checkBio は、文字列が有効な UTF-8 かつ maxBioLength 文字以下か確認する。
-// 空文字列や空白のみの文字列も許可する。文字数は Unicode のコードポイントで数える。
-func checkBio(value string) error {
-	if !utf8.ValidString(value) {
-		return badRequest("bio must be valid UTF-8")
-	}
-	if utf8.RuneCountInString(value) > maxBioLength {
-		return badRequest("bio must be at most " + strconv.Itoa(maxBioLength) + " characters")
 	}
 	return nil
 }

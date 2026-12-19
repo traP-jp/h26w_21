@@ -22,7 +22,6 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 
 	api.GET("/me", h.GetMe)
 	api.PATCH("/me", h.UpdateMe)
-	api.GET("/members/:traqId", h.GetMember)
 
 	api.GET("/tags", h.ListTags)
 	api.GET("/authors", h.ListAuthors)

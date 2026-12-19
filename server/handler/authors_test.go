@@ -41,7 +41,7 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", qAlice.ID), "answer_only_ali", `{"body":"ans"}`, http.StatusCreated)
 
 	// 表示名が同じでも ID ごとに区別され、ID の Unicode コードポイント昇順で返る
-	apiRequest(t, e, http.MethodPatch, "/api/me", "alice", `{"displayName":"Alice","bio":"UniqueBioKeyword"}`, http.StatusOK)
+	apiRequest(t, e, http.MethodPatch, "/api/me", "alice", `{"displayName":"Alice"}`, http.StatusOK)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "alice2", `{"displayName":"Alice"}`, http.StatusOK)
 	apiRequest(t, e, http.MethodPatch, "/api/me", "answer_only_ali", `{"displayName":"Alice"}`, http.StatusOK)
 
@@ -52,12 +52,6 @@ func TestListAuthorsWithMySQL(t *testing.T) {
 	}
 	if !slices.Equal(got.Items, want) {
 		t.Fatalf("authors query=ALI = %+v, want %+v", got.Items, want)
-	}
-
-	// bio は入力補完の照合対象外
-	bioSearch := decodeResponse[handler.AuthorList](t, apiRequest(t, e, http.MethodGet, "/api/authors?query=UniqueBioKeyword", bob, "", http.StatusOK))
-	if bioSearch.Items == nil || len(bioSearch.Items) != 0 {
-		t.Fatalf("authors query=UniqueBioKeyword = %+v, want empty", bioSearch.Items)
 	}
 
 	// 表示名変更後の反映と濁点区別・ワイルドカードエスケープ

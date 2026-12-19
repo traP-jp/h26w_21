@@ -19,12 +19,6 @@ type MemberProfile struct {
 	TraqID      string `json:"traqId"`
 }
 
-type MemberProfileDetail struct {
-	DisplayName string `json:"displayName"`
-	TraqID      string `json:"traqId"`
-	Bio         string `json:"bio"`
-}
-
 type QuestionListItem struct {
 	ID             int32         `json:"id"`
 	Title          string        `json:"title"`

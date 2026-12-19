@@ -18,24 +18,6 @@
 }
 ```
 
-## `MemberProfileDetail`
-
-自己紹介を含む部員のプロフィール詳細を表します。`GET /api/me`、`PATCH /api/me`、`GET /api/members/{traqId}` のレスポンスとして使われます。
-
-| 項目 | 内容 |
-| --- | --- |
-| `traqId` | 部員の traQ ID（先頭の `@` を除く） |
-| `displayName` | 知恵袋上の現在の表示名。未設定の初期値は traQ ID |
-| `bio` | 部員の自己紹介（Markdown 文字列）。未設定の初期値は空文字列 |
-
-```json
-{
-  "traqId": "alice",
-  "displayName": "Alice",
-  "bio": "SysAd 班です。"
-}
-```
-
 ## `Question`
 
 質問本体を表します。`POST /api/questions`、`PATCH /api/questions/{questionId}`、`PUT /api/questions/{questionId}/tags` のレスポンスで使われ、`QuestionDetail` や `ClosedQuestion` のベースになります。

@@ -13,8 +13,7 @@ export interface paths {
     };
     /**
      * 自分のプロフィールを取得する
-     * @description 表示名を設定するまでは traQ ID を表示名として返し、bio は空文字列を返す。
-     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
+     * @description 表示名を設定するまでは traQ ID を表示名として返す。
      */
     get: operations["getMe"];
     put?: never;
@@ -23,36 +22,10 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * 自分のプロフィールを変更する
-     * @description 表示名または bio のうち指定した項目だけを更新する。変更した表示名は、過去に投稿した質問と回答にも反映される。
-     *     指定しなかった項目は現在の値を維持する（プロフィール未登録の状態で bio のみ更新した場合は displayName に traQ ID が保存され、displayName のみ更新した場合は bio は空文字列のままになる）。
-     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
+     * 自分の表示名を変更する
+     * @description 変更した表示名は、過去に投稿した質問と回答にも反映される。
      */
     patch: operations["updateMe"];
-    trace?: never;
-  };
-  "/api/members/{traqId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
-        traqId: components["schemas"]["TraqId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * 指定した部員のプロフィールを取得する
-     * @description 指定した traQ ID の現在のプロフィールを返す。大文字と小文字を区別する。
-     *     traQ 上に実在するアカウントかの確認は行わず、プロフィール未設定の部員を含め traQ ID の形式が正しければ displayName を指定された traQ ID、bio を空文字列として 200 を返す。
-     */
-    get: operations["getMember"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
     trace?: never;
   };
   "/api/tags": {
@@ -459,8 +432,6 @@ export interface components {
     UtcTimestamp: string;
     /** @description 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。 */
     DisplayName: string;
-    /** @description 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。 */
-    Bio: string;
     QuestionTitle: string;
     /** @description Markdown の文字列。改行と空白を保持する。 */
     PostBody: string;
@@ -470,17 +441,11 @@ export interface components {
       displayName: components["schemas"]["DisplayName"];
       traqId: components["schemas"]["TraqId"];
     };
-    MemberProfileDetail: {
-      displayName: components["schemas"]["DisplayName"];
-      traqId: components["schemas"]["TraqId"];
-      bio: components["schemas"]["Bio"];
-    };
     AuthorList: {
       items: components["schemas"]["MemberProfile"][];
     };
     UpdateMeRequest: {
-      displayName?: components["schemas"]["DisplayName"];
-      bio?: components["schemas"]["Bio"];
+      displayName: components["schemas"]["DisplayName"];
     };
     /**
      * @description 質問に指定するカテゴリ ID。大文字と小文字を区別する。
@@ -739,13 +704,13 @@ export interface components {
     };
   };
   responses: {
-    /** @description 部員の現在のプロフィール */
-    MemberProfileDetail: {
+    /** @description 自分の現在のプロフィール */
+    MemberProfile: {
       headers: {
         [name: string]: unknown;
       };
       content: {
-        "application/json": components["schemas"]["MemberProfileDetail"];
+        "application/json": components["schemas"]["MemberProfile"];
       };
     };
     /** @description 保存した質問 */
@@ -858,7 +823,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["MemberProfileDetail"];
+      200: components["responses"]["MemberProfile"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
@@ -877,30 +842,11 @@ export interface operations {
       };
     };
     responses: {
-      200: components["responses"]["MemberProfileDetail"];
+      200: components["responses"]["MemberProfile"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       413: components["responses"]["PayloadTooLarge"];
-      500: components["responses"]["InternalServerError"];
-    };
-  };
-  getMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
-        traqId: components["schemas"]["TraqId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: components["responses"]["MemberProfileDetail"];
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
     };
   };
