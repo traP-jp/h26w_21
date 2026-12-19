@@ -1,7 +1,8 @@
-import { getAuthors } from "../lib/api";
-import { validPostText } from "../lib/post";
-import { MAX_TAG_LENGTH, normalizeAuthor } from "../lib/question";
-import type { MemberProfile } from "../types/question";
+import { getAuthors } from "@/lib/api";
+import { validPostText } from "@/lib/post";
+import { MAX_TAG_LENGTH, normalizeAuthor } from "@/lib/question";
+import type { MemberProfile } from "@/types/question";
+
 import { useSuggestions, type SuggestionWatchOptions } from "./useSuggestions";
 
 export function useAuthorSuggestions(input: () => string, options?: SuggestionWatchOptions) {

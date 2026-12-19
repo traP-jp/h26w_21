@@ -1,9 +1,9 @@
-import type { components, operations } from "../gen/api-types";
+import type { components, operations } from "@/gen/api-types";
 
 type Schemas = components["schemas"];
 export type Category = Schemas["Category"];
+export type StampReaction = Schemas["StampReaction"];
 // 現行の Go API では省略されるプレビュー用の情報。
-export type StampReaction = Schemas["StampReaction"] & { memberPreview?: MemberProfile[] };
 export type QuestionExtras = { bodyPreview?: string; interestPreview?: MemberProfile[] };
 export type QuestionSummary = Schemas["QuestionListItem"] & QuestionExtras;
 export type QuestionDetail = Schemas["QuestionDetail"] & QuestionExtras;
@@ -15,7 +15,14 @@ export type MemberProfile = Schemas["MemberProfile"];
 export type TagsQuery = NonNullable<operations["listTags"]["parameters"]["query"]>;
 export type AuthorsQuery = NonNullable<operations["listAuthors"]["parameters"]["query"]>;
 export type QuestionsQuery = NonNullable<operations["listQuestions"]["parameters"]["query"]>;
-export type QuestionFilters = Omit<QuestionsQuery, "page" | "pageSize">;
+export type SearchMode = "lexical" | "vector";
+export type QuestionFilters = Omit<
+  QuestionsQuery,
+  "page" | "pageSize" | "fullText" | "vectorQuery"
+> & {
+  query?: string;
+  mode: SearchMode;
+};
 export type QuestionSort = NonNullable<QuestionsQuery["sort"]>;
 
 export type SavedQuestion = Schemas["Question"];

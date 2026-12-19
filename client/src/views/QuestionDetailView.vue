@@ -36,7 +36,8 @@
         :on-copy-markdown="copyPostMarkdown"
         @saved="onSaved"
         @toggle-interest="toggleInterest"
-        @toggle-stamp="toggleStamp(null, $event)"
+        @add-stamp="updateStamp(null, $event, 'add')"
+        @toggle-stamp="updateStamp(null, $event, 'toggle')"
       />
 
       <section class="answers" aria-labelledby="answers-heading">
@@ -54,7 +55,8 @@
             :on-copy-markdown="copyPostMarkdown"
             @saved="onSaved"
             @toggle-heart="toggleHeart(answer.id)"
-            @toggle-stamp="toggleStamp(answer.id, $event)"
+            @add-stamp="updateStamp(answer.id, $event, 'add')"
+            @toggle-stamp="updateStamp(answer.id, $event, 'toggle')"
           />
         </div>
 
@@ -96,13 +98,13 @@
 import { ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import PostEditor from "../components/PostEditor.vue";
-import QuestionCloseDialog from "../components/QuestionCloseDialog.vue";
-import QuestionLayout from "../components/QuestionLayout.vue";
-import QuestionPost from "../components/QuestionPost.vue";
-import { useQuestionDetail } from "../composables/useQuestionDetail";
-import { useScrollRestoration } from "../composables/useScrollRestoration";
-import { questionCategoryLocation } from "../lib/questionRoutes";
+import QuestionLayout from "@/components/layout/QuestionLayout.vue";
+import PostEditor from "@/components/post/PostEditor.vue";
+import QuestionCloseDialog from "@/components/question/detail/QuestionCloseDialog.vue";
+import QuestionPost from "@/components/question/detail/QuestionPost.vue";
+import { useQuestionDetail } from "@/composables/useQuestionDetail";
+import { useScrollRestoration } from "@/composables/useScrollRestoration";
+import { questionCategoryLocation } from "@/lib/questionRoutes";
 
 const route = useRoute();
 const closeDialogOpen = ref(false);
@@ -133,7 +135,7 @@ const {
   actionError,
   toggleInterest,
   toggleHeart,
-  toggleStamp,
+  updateStamp,
   saveTags,
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);

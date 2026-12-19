@@ -1,7 +1,7 @@
 import { ref } from "vue";
 
-import { getMe, updateMe } from "../lib/api";
-import type { MemberProfile } from "../types/question";
+import { getMe, updateMe } from "@/lib/api";
+import type { MemberProfile } from "@/types/question";
 
 const me = ref<MemberProfile | null>(null);
 let pendingLoad: Promise<void> | undefined;

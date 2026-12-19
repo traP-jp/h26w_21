@@ -1,22 +1,23 @@
 import { HttpResponse, http } from "msw/http";
 
-import { apiBase } from "../../lib/api";
+import { apiBase } from "@/lib/api";
 import {
   MAX_BODY_LENGTH,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   validPostText,
-} from "../../lib/post";
-import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "../../lib/question";
-import type { QuestionChanges, QuestionDetail } from "../../types/question";
+} from "@/lib/post";
+import { isCategory, isValidTag, MAX_TAG_COUNT, sameTags } from "@/lib/question";
 import {
   type MockQuestionRecord,
   mockAnswer,
   addMockQuestion,
   mockQuestions,
   viewer,
-} from "../data/questions";
-import { stampData } from "../data/stamps";
+} from "@/mocks/data/questions";
+import { stampData } from "@/mocks/data/stamps";
+import type { QuestionChanges, QuestionDetail } from "@/types/question";
+
 import {
   type Schemas,
   findQuestion,
@@ -104,16 +105,22 @@ function updateStamp(kind: "questions" | "answers", id: unknown, raw: unknown, a
   if (found instanceof Response) return found;
   const stamps = "answer" in found ? found.answer.reactions.stamps : found.stamps;
   const existing = stamps.find((s) => s.stampId === stampId);
-  if (add && !existing)
-    stamps.push({ stampId, stamped: true, count: 1, createdAt: new Date().toISOString() });
-  if (existing && existing.stamped !== add) {
-    existing.stamped = add;
-    existing.count += add ? 1 : -1;
+  const mine = existing?.members.find((entry) => entry.member.traqId === viewer.traqId);
+  if (add) {
+    if (!existing) {
+      stamps.push({ stampId, stamped: true, count: 1, members: [{ member: viewer, count: 1 }] });
+    } else {
+      if (mine) mine.count++;
+      else existing.members.push({ member: viewer, count: 1 });
+      existing.count++;
+      existing.stamped = true;
+    }
+  } else if (existing && mine) {
+    existing.members.splice(existing.members.indexOf(mine), 1);
+    existing.count -= mine.count;
+    existing.stamped = false;
     if (!existing.count) stamps.splice(stamps.indexOf(existing), 1);
   }
-  stamps.sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.stampId.localeCompare(b.stampId),
-  );
   return HttpResponse.json(
     "answer" in found
       ? found.answer.reactions

@@ -1,5 +1,5 @@
-import type { components } from "../../gen/api-types";
-import type { StampReaction } from "../../types/question";
+import type { components } from "@/gen/api-types";
+import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
@@ -18,7 +18,7 @@ export function mockAnswer(
   author = viewer,
   timestamp = new Date().toISOString(),
   updatedAt = timestamp,
-  reactions: components["schemas"]["AnswerReactions"] & { stamps: StampReaction[] } = {
+  reactions: components["schemas"]["AnswerReactions"] = {
     hearted: false,
     stamps: [],
   },
@@ -86,16 +86,18 @@ export const mockQuestions = [
             {
               stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
               count: 3,
-              memberPreview: [prime, aiueo],
+              members: [
+                { member: viewer, count: 1 },
+                { member: prime, count: 1 },
+                { member: aiueo, count: 1 },
+              ],
               stamped: true,
-              createdAt: "2026-12-12T09:46:00.000000Z",
             },
             {
               stampId: "c502c794-b5d3-4816-a5a1-1584a32c2102",
               count: 1,
-              memberPreview: [prime],
+              members: [{ member: prime, count: 1 }],
               stamped: false,
-              createdAt: "2026-12-12T09:47:00.000000Z",
             },
           ],
         },
@@ -144,8 +146,10 @@ export const mockQuestions = [
         stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
         count: 4,
         stamped: false,
-        memberPreview: [prime, aiueo],
-        createdAt: "2026-12-12T10:10:00Z",
+        members: [
+          { member: prime, count: 3 },
+          { member: aiueo, count: 1 },
+        ],
       },
     ],
     interestPreview: [prime, aiueo],

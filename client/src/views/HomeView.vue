@@ -1,13 +1,20 @@
 <template>
   <QuestionLayout :category="category" :tag="tag" :author="author">
     <h1 class="d-sr-only">質問一覧</h1>
-    <QuestionToolbar :tab="tab" v-model:sort="sortBy" @update:tab="setTab" />
+    <QuestionToolbar
+      :tab="tab"
+      :has-search-text="!!searchText"
+      v-model:mode="mode"
+      v-model:sort="sortBy"
+      @update:tab="setTab"
+    />
 
     <SearchSummaryBar
       v-if="hasAnyCondition"
       :tab="tab"
-      :total="totalQuestions"
-      :full-text="fullText"
+      :total="isLoading || errorMessage ? undefined : totalQuestions"
+      :query="searchText"
+      :mode="mode"
       :category="category"
       :tag="tag"
       :author="author"
@@ -43,21 +50,16 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import PaginationBar from "../components/PaginationBar.vue";
-import QuestionLayout from "../components/QuestionLayout.vue";
-import QuestionList from "../components/QuestionList.vue";
-import QuestionToolbar from "../components/QuestionToolbar.vue";
-import SearchSummaryBar from "../components/SearchSummaryBar.vue";
-import { useQuestions } from "../composables/useQuestions";
-import { useScrollRestoration } from "../composables/useScrollRestoration";
-import {
-  DEFAULT_QUESTION_PAGE_SIZE,
-  QUESTION_SORTS,
-  QUESTION_TABS,
-  type QuestionTab,
-} from "../lib/question";
-import { parseQuestionSearchQuery } from "../lib/questionRoutes";
-import type { QuestionSort } from "../types/question";
+import PaginationBar from "@/components/common/PaginationBar.vue";
+import QuestionLayout from "@/components/layout/QuestionLayout.vue";
+import QuestionList from "@/components/question/list/QuestionList.vue";
+import QuestionToolbar from "@/components/question/list/QuestionToolbar.vue";
+import SearchSummaryBar from "@/components/search/SearchSummaryBar.vue";
+import { useQuestions } from "@/composables/useQuestions";
+import { useScrollRestoration } from "@/composables/useScrollRestoration";
+import { DEFAULT_QUESTION_PAGE_SIZE, QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import { parseQuestionSearchQuery, updateQuestionSearch } from "@/lib/questionRoutes";
+import type { QuestionSort, SearchMode } from "@/types/question";
 
 const route = useRoute();
 const router = useRouter();
@@ -66,7 +68,7 @@ const searchQuery = computed(() => parseQuestionSearchQuery(route.query));
 const category = computed(() => searchQuery.value.category);
 const tag = computed(() => searchQuery.value.tag);
 const author = computed(() => searchQuery.value.author);
-const fullText = computed(() => searchQuery.value.fullText);
+const searchText = computed(() => searchQuery.value.query);
 
 const tab = computed<QuestionTab>(
   () => QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all",
@@ -79,37 +81,40 @@ function setTab(value: QuestionTab) {
   });
 }
 
+const mode = computed<SearchMode>({
+  get: () => searchQuery.value.mode,
+  set: (value) => router.replace({ query: updateQuestionSearch(route.query, { mode: value }) }),
+});
 const sortBy = computed<QuestionSort>({
-  get: () => QUESTION_SORTS.find((item) => item.value === route.query.sort)?.value ?? "updated",
-  set(value) {
-    void router.replace({
-      query: { ...route.query, sort: value === "updated" ? undefined : value },
-    });
-  },
+  get: () => searchQuery.value.sort,
+  set: (value) => router.replace({ query: updateQuestionSearch(route.query, { sort: value }) }),
 });
 
 const hasSearchFilters = computed(
-  () => !!(fullText.value || category.value || tag.value || author.value),
+  () => !!(searchText.value || category.value || tag.value || author.value),
 );
 const hasAnyCondition = computed(() => hasSearchFilters.value || tab.value !== "all");
 
-function removeFilter(key: "tab" | "fullText" | "category" | "tag" | "author") {
-  void router.replace({
-    query: { ...route.query, [key]: undefined },
-  });
+function removeFilter(key: "tab" | "query" | "category" | "tag" | "author") {
+  const query =
+    key === "query"
+      ? updateQuestionSearch(route.query, { query: "" })
+      : { ...route.query, [key]: undefined };
+  void router.replace({ query });
 }
 
 function clearAllFilters() {
   void router.replace({
     name: "home",
     query: {
-      sort: route.query.sort,
+      sort: route.query.sort === "relevance" ? undefined : route.query.sort,
     },
   });
 }
 
 const filters = computed(() => ({
-  fullText: fullText.value,
+  query: searchText.value,
+  mode: mode.value,
   status:
     tab.value === "open" || tab.value === "unanswered"
       ? ("open" as const)

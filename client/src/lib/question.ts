@@ -1,4 +1,5 @@
-import type { Category, QuestionSort, QuestionSummary } from "../types/question";
+import type { Category, QuestionSort, QuestionSummary } from "@/types/question";
+
 import { postTextLength } from "./post";
 
 export function bodyPreview(body: string) {
@@ -20,6 +21,7 @@ export const QUESTION_SORTS = [
   { value: "newest", label: "新着順" },
   { value: "interest", label: "気になる順" },
   { value: "answers", label: "回答数順" },
+  { value: "relevance", label: "関連度順" },
 ] satisfies { value: QuestionSort; label: string }[];
 
 const TAG_LINE_BREAK_PATTERN = /[\r\n\u0085\u2028\u2029]/;
@@ -126,7 +128,7 @@ export function updateTags(current: readonly string[], values: readonly string[]
   return [...retained, ...next];
 }
 
-export const MAX_SEARCH_LENGTH = 120;
+export const MAX_SEARCH_LENGTH = 500;
 export const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 export function normalizeAuthor(input: string) {

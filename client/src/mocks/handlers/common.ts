@@ -1,7 +1,7 @@
 import { HttpResponse } from "msw/http";
 
-import type { components } from "../../gen/api-types";
-import { mockQuestions } from "../data/questions";
+import type { components } from "@/gen/api-types";
+import { mockQuestions } from "@/mocks/data/questions";
 
 export type Schemas = components["schemas"];
 

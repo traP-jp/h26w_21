@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 
-import type { paths, components } from "../gen/api-types";
+import type { paths, components } from "@/gen/api-types";
 import type {
   AuthorsQuery,
   QuestionSummary,
@@ -9,7 +9,7 @@ import type {
   QuestionChanges,
   QuestionsQuery,
   TagsQuery,
-} from "../types/question";
+} from "@/types/question";
 
 export const apiBase = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
 export type Stamp = components["schemas"]["Stamp"];
