@@ -1,31 +1,34 @@
 <template>
-  <QuestionLayout>
-    <template #search>
-      <form role="search" @submit.prevent="search">
-        <SearchField v-model="keywordInput" />
-      </form>
-    </template>
-    <template #sidebar>
-      <HomeSidebar
-        :tab="activeTab"
-        :category="categoryFilter"
-        :unanswered-count="unansweredCount"
-      />
-    </template>
+  <QuestionLayout :category="category" :tag="tag" :author="author">
     <h1 class="d-sr-only">質問一覧</h1>
     <QuestionToolbar
-      :tab="activeTab"
-      v-model:level="levelFilter"
-      v-model:status="statusFilter"
+      :tab="tab"
+      :has-search-text="!!searchText"
+      v-model:mode="mode"
       v-model:sort="sortBy"
       @update:tab="setTab"
+    />
+
+    <SearchSummaryBar
+      v-if="hasAnyCondition"
+      :tab="tab"
+      :total="isLoading || errorMessage ? undefined : totalQuestions"
+      :query="searchText"
+      :mode="mode"
+      :category="category"
+      :tag="tag"
+      :author="author"
+      @remove="removeFilter"
+      @clear-all="clearAllFilters"
     />
 
     <QuestionList
       :questions="questions"
       :is-loading="isLoading"
       :error-message="errorMessage"
+      :has-filters="hasAnyCondition"
       @retry="reload"
+      @clear-filters="clearAllFilters"
       @toggle-interest="toggleInterest"
     />
 
@@ -44,70 +47,85 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import HomeSidebar from "../components/HomeSidebar.vue";
-import PaginationBar from "../components/PaginationBar.vue";
-import QuestionLayout from "../components/QuestionLayout.vue";
-import QuestionList from "../components/QuestionList.vue";
-import QuestionToolbar from "../components/QuestionToolbar.vue";
-import SearchField from "../components/SearchField.vue";
-import { useQuestions } from "../composables/useQuestions";
-import { useScrollRestoration } from "../composables/useScrollRestoration";
-import {
-  DEFAULT_QUESTION_PAGE_SIZE,
-  QUESTION_CATEGORY_FILTERS,
-  isQuestionTab,
-  type QuestionLevelFilter,
-  type QuestionSort,
-  type QuestionStatusFilter,
-  type QuestionTab,
-} from "../lib/question";
-import { questionSearchLocation, questionTabLocation } from "../lib/questionRoutes";
+import PaginationBar from "@/components/common/PaginationBar.vue";
+import QuestionLayout from "@/components/layout/QuestionLayout.vue";
+import QuestionList from "@/components/question/list/QuestionList.vue";
+import QuestionToolbar from "@/components/question/list/QuestionToolbar.vue";
+import SearchSummaryBar from "@/components/search/SearchSummaryBar.vue";
+import { useQuestions } from "@/composables/useQuestions";
+import { useScrollRestoration } from "@/composables/useScrollRestoration";
+import { DEFAULT_QUESTION_PAGE_SIZE, QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import { parseQuestionSearchQuery, updateQuestionSearch } from "@/lib/questionRoutes";
+import type { QuestionSort, SearchMode } from "@/types/question";
 
-const SEARCH_DEBOUNCE_MS = 300;
 const route = useRoute();
 const router = useRouter();
-const activeTab = computed(() => (isQuestionTab(route.query.tab) ? route.query.tab : "timeline"));
 
-function setTab(tab: QuestionTab) {
-  if (tab !== activeTab.value) {
-    void router.push(questionTabLocation(tab, route.query));
-  }
+const searchQuery = computed(() => parseQuestionSearchQuery(route.query));
+const category = computed(() => searchQuery.value.category);
+const tag = computed(() => searchQuery.value.tag);
+const author = computed(() => searchQuery.value.author);
+const searchText = computed(() => searchQuery.value.query);
+
+const tab = computed<QuestionTab>(
+  () => QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all",
+);
+function setTab(value: QuestionTab) {
+  if (value === tab.value) return;
+  void router.push({
+    name: "home",
+    query: { ...route.query, tab: value === "all" ? undefined : value },
+  });
 }
 
-const appliedKeyword = computed(() =>
-  typeof route.query.keyword === "string" ? route.query.keyword.trim() : "",
-);
-const keywordInput = ref(appliedKeyword.value);
-function search() {
-  if (keywordInput.value.trim() !== appliedKeyword.value) {
-    void router.replace(questionSearchLocation(keywordInput.value, route.query));
-  }
-}
-watch(appliedKeyword, (keyword) => {
-  keywordInput.value = keyword;
+const mode = computed<SearchMode>({
+  get: () => searchQuery.value.mode,
+  set: (value) => router.replace({ query: updateQuestionSearch(route.query, { mode: value }) }),
 });
-watch(keywordInput, (keyword, _, onCleanup) => {
-  if (keyword.trim() === appliedKeyword.value) return;
-  const timer = setTimeout(search, SEARCH_DEBOUNCE_MS);
-  onCleanup(() => clearTimeout(timer));
+const sortBy = computed<QuestionSort>({
+  get: () => searchQuery.value.sort,
+  set: (value) => router.replace({ query: updateQuestionSearch(route.query, { sort: value }) }),
 });
 
-const categoryFilter = computed(
-  () =>
-    QUESTION_CATEGORY_FILTERS.find(({ value }) => value === route.query.category)?.value ?? "all",
+const hasSearchFilters = computed(
+  () => !!(searchText.value || category.value || tag.value || author.value),
 );
-const levelFilter = ref<QuestionLevelFilter>("all");
-const statusFilter = ref<QuestionStatusFilter>("all");
-const sortBy = ref<QuestionSort>("updated");
+const hasAnyCondition = computed(() => hasSearchFilters.value || tab.value !== "all");
+
+function removeFilter(key: "tab" | "query" | "category" | "tag" | "author") {
+  const query =
+    key === "query"
+      ? updateQuestionSearch(route.query, { query: "" })
+      : { ...route.query, [key]: undefined };
+  void router.replace({ query });
+}
+
+function clearAllFilters() {
+  void router.replace({
+    name: "home",
+    query: {
+      sort: route.query.sort === "relevance" ? undefined : route.query.sort,
+    },
+  });
+}
+
 const filters = computed(() => ({
-  keyword: appliedKeyword.value,
-  category: categoryFilter.value,
-  tab: activeTab.value,
-  level: levelFilter.value,
-  status: statusFilter.value,
+  query: searchText.value,
+  mode: mode.value,
+  status:
+    tab.value === "open" || tab.value === "unanswered"
+      ? ("open" as const)
+      : tab.value === "closed"
+        ? ("closed" as const)
+        : undefined,
+  unanswered: tab.value === "unanswered" ? true : undefined,
+  category: category.value,
+  // API は複数タグの AND 検索に対応しているが、画面ではまだ 1 つしか選べない（#61）。
+  tag: tag.value ? [tag.value] : undefined,
+  author: author.value,
   sort: sortBy.value,
 }));
 
@@ -115,7 +133,6 @@ const {
   page,
   questions,
   totalQuestions,
-  unansweredCount,
   isLoading,
   errorMessage,
   showInterestError,

@@ -1,20 +1,35 @@
-import type { QuestionLevelFilter } from "../../lib/question";
-import type { AnswerDetail, QuestionSummary } from "../../types/question";
-
+import type { components } from "@/gen/api-types";
+import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
 
-export type MockQuestionRecord = Omit<QuestionSummary, "answerCount"> & {
-  level: Exclude<QuestionLevelFilter, "all">;
-  updateSequence: number;
-  assignedToMe?: boolean;
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-  answers: AnswerDetail[];
-  readonly answerCount: number;
+export type MockQuestionRecord = components["schemas"]["Question"] & {
+  answers: components["schemas"]["Answer"][];
 };
+
+export function questionReactions(
+  question: MockQuestionRecord,
+): components["schemas"]["QuestionReactions"] {
+  const { interested, interestCount, interestedMembers, unreadCount, stamps } = question;
+  return { interested, interestCount, interestedMembers, unreadCount, stamps };
+}
+
+// 閲覧者が既読にした最後の回答 ID。API のレスポンスに混ざらないよう、質問とは別に持つ。
+const lastReadAnswerIds = new Map<number, number>();
+
+export function markAnswersRead(question: MockQuestionRecord) {
+  lastReadAnswerIds.set(question.id, Math.max(0, ...question.answers.map((answer) => answer.id)));
+}
+
+// 「気になる」を付けている質問だけ、既読より新しい他者の回答を未読として数える。
+function countUnread(question: MockQuestionRecord) {
+  if (!question.interested) return 0;
+  const lastRead = lastReadAnswerIds.get(question.id) ?? 0;
+  return question.answers.filter(
+    (answer) => answer.id > lastRead && answer.author.traqId !== viewer.traqId,
+  ).length;
+}
 
 const createdAt = "2026-12-12T09:30:00.000000Z";
 
@@ -25,7 +40,11 @@ export function mockAnswer(
   author = viewer,
   timestamp = new Date().toISOString(),
   updatedAt = timestamp,
-): AnswerDetail {
+  reactions: components["schemas"]["AnswerReactions"] = {
+    hearted: false,
+    stamps: [],
+  },
+): components["schemas"]["Answer"] {
   return {
     id: nextAnswerId++,
     questionId,
@@ -33,19 +52,39 @@ export function mockAnswer(
     author,
     createdAt: timestamp,
     updatedAt,
-    permissions: { canEdit: author.traqId === viewer.traqId },
+    reactions,
   };
 }
 
 function mockQuestion(
-  data: Omit<MockQuestionRecord, "createdAt" | "updatedAt" | "answerCount">,
+  data: Omit<
+    MockQuestionRecord,
+    | "createdAt"
+    | "updatedAt"
+    | "lastActivityAt"
+    | "answerCount"
+    | "stamps"
+    | "interestedMembers"
+    | "unreadCount"
+  > & { stamps?: StampReaction[]; interestedMembers?: components["schemas"]["MemberProfile"][] },
+  timestamp = createdAt,
 ): MockQuestionRecord {
   return {
+    stamps: [],
+    interestedMembers: [],
     ...data,
-    createdAt,
-    updatedAt: createdAt,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    lastActivityAt: data.answers.reduce(
+      (latest, answer) =>
+        Date.parse(answer.updatedAt) > Date.parse(latest) ? answer.updatedAt : latest,
+      timestamp,
+    ),
     get answerCount() {
       return this.answers.length;
+    },
+    get unreadCount() {
+      return countUnread(this);
     },
   };
 }
@@ -55,7 +94,8 @@ export const mockQuestions = [
     id: 42,
     title: "NeoShowcase で Go サーバーのヘルスチェックが 502 になる",
     status: "open",
-    category: "SysAd",
+    category: "programming",
+    tags: ["Go", "NeoShowcase"],
     author: viewer,
     body: [
       "NeoShowcase に Go サーバーをデプロイしたところ、ヘルスチェックが 502 になります。",
@@ -71,6 +111,28 @@ export const mockQuestions = [
         'Go サーバーが localhost にだけバインドしていないか確認してください。\n```text\nhttp.ListenAndServe("0.0.0.0:8080", mux)\n```',
         prime,
         "2026-12-12T09:45:00.000000Z",
+        "2026-12-12T09:45:00.000000Z",
+        {
+          hearted: true,
+          stamps: [
+            {
+              stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+              count: 3,
+              members: [
+                { member: viewer, count: 1 },
+                { member: prime, count: 1 },
+                { member: aiueo, count: 1 },
+              ],
+              stamped: true,
+            },
+            {
+              stampId: "c502c794-b5d3-4816-a5a1-1584a32c2102",
+              count: 1,
+              members: [{ member: prime, count: 1 }],
+              stamped: false,
+            },
+          ],
+        },
       ),
       mockAnswer(
         42,
@@ -88,14 +150,13 @@ export const mockQuestions = [
     ],
     interestCount: 0,
     interested: false,
-    level: "intermediate",
-    updateSequence: 5,
   }),
   mockQuestion({
     id: 1,
     title: "Go サーバーのヘルスチェック",
     status: "open",
-    category: "SysAd",
+    category: "programming",
+    tags: ["Go"],
     author: viewer,
     body: "Go のサーバーにヘルスチェック用のエンドポイントを追加したいです。何を返せばよいですか？",
     answers: [
@@ -112,30 +173,39 @@ export const mockQuestions = [
         "2026-12-12T11:00:00Z",
       ),
     ],
+    stamps: [
+      {
+        stampId: "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+        count: 4,
+        stamped: false,
+        members: [
+          { member: prime, count: 3 },
+          { member: aiueo, count: 1 },
+        ],
+      },
+    ],
+    interestedMembers: [prime, aiueo, viewer],
     interestCount: 12,
     interested: true,
-    level: "intermediate",
-    updateSequence: 4,
-    assignedToMe: true,
   }),
   mockQuestion({
     id: 2,
     title: "シェーダーのバッファについて",
     status: "open",
-    category: "graphics",
+    category: "creation",
+    tags: ["シェーダー", "C++"],
     author: { displayName: "きつね", traqId: "kitsne" },
     body: "複数のシェーダーで同じ行列を共有するとき、どのバッファを使うのがよいでしょうか？",
     answers: [],
     interestCount: 6,
     interested: false,
-    level: "advanced",
-    updateSequence: 3,
   }),
   mockQuestion({
     id: 3,
     title: "traQ の送信設定",
-    status: "solved",
-    category: "日常",
+    status: "closed",
+    category: "relationship",
+    tags: ["traQ"],
     author: { displayName: "新入部員", traqId: "traP_newbie" },
     body: "Enter キーで改行するように変更できますか？",
     answers: [
@@ -148,14 +218,13 @@ export const mockQuestions = [
     ],
     interestCount: 24,
     interested: false,
-    level: "beginner",
-    updateSequence: 2,
   }),
   mockQuestion({
     id: 4,
     title: "木DP のマージ方法",
     status: "open",
-    category: "algorithm",
+    category: "study",
+    tags: ["DP", "C++"],
     author: { displayName: "あるご", traqId: "algo_lover" },
     body: "部分木の集合を親にマージするときの計算量を削減したいです。",
     answers: [
@@ -168,7 +237,25 @@ export const mockQuestions = [
     ],
     interestCount: 9,
     interested: false,
-    level: "intermediate",
-    updateSequence: 1,
   }),
 ];
+
+export function addMockQuestion(data: components["schemas"]["CreateQuestionRequest"]) {
+  const record = mockQuestion(
+    {
+      ...data,
+      tags: data.tags ?? [],
+      id: Math.max(0, ...mockQuestions.map((q) => q.id)) + 1,
+      author: viewer,
+      answers: [],
+      status: "open",
+      // 質問者には自動で「気になる」が付く。
+      interestCount: 1,
+      interested: true,
+      interestedMembers: [viewer],
+    },
+    new Date().toISOString(),
+  );
+  mockQuestions.push(record);
+  return record;
+}

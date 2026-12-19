@@ -13,7 +13,8 @@ export interface paths {
     };
     /**
      * 自分のプロフィールを取得する
-     * @description 表示名を設定するまでは traQ ID を表示名として返す。
+     * @description 表示名を設定するまでは traQ ID を表示名として返し、bio は空文字列を返す。
+     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
      */
     get: operations["getMe"];
     put?: never;
@@ -22,10 +23,234 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * 自分の表示名を変更する
-     * @description 変更した表示名は、過去に投稿した質問と回答にも反映される。
+     * 自分のプロフィールを変更する
+     * @description 表示名または bio のうち指定した項目だけを更新する。変更した表示名は、過去に投稿した質問と回答にも反映される。
+     *     指定しなかった項目は現在の値を維持する（プロフィール未登録の状態で bio のみ更新した場合は displayName に traQ ID が保存され、displayName のみ更新した場合は bio は空文字列のままになる）。
+     *     認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
      */
     patch: operations["updateMe"];
+    trace?: never;
+  };
+  "/api/me/interests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 自分が「気になる」を付けている質問の一覧を取得する
+     * @description 閲覧者自身が「気になる」を付けている質問をページ単位で返す。
+     *     未読回答がある質問（unreadCount > 0）を先頭にし、同じグループ内は lastActivityAt 降順、createdAt 降順、id 降順で並べてからページを分ける。
+     *     該当する質問がない場合や最終ページを超えた場合も 200 で空の items とページ情報・集計値を返す。
+     */
+    get: operations["listMyInterests"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/members/{traqId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
+        traqId: components["schemas"]["TraqId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * 指定した部員のプロフィールを取得する
+     * @description 指定した traQ ID の現在のプロフィールを返す。大文字と小文字を区別する。
+     *     traQ 上に実在するアカウントかの確認は行わず、プロフィール未設定の部員を含め traQ ID の形式が正しければ displayName を指定された traQ ID、bio を空文字列として 200 を返す。
+     */
+    get: operations["getMember"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/tags": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 使用中のタグの一覧または入力補完候補を取得する
+     * @description query と limit をどちらも省略すると使用中のタグを全件返す。query を省略して limit だけを指定すると先頭から指定件数まで返す。
+     *     query を指定するとタグ名に部分一致する候補を既定で 10 件まで返す。
+     *     照合時は大文字と小文字を区別しない。元の表記が異なるタグは別の候補として扱う。
+     *     重複を除き、タグ名の Unicode コードポイント昇順で並べてから件数を制限する。
+     *     該当なしなら 200 で items は空配列。選択したタグはそのまま質問一覧の tag に指定できる。
+     *     一覧にないタグも質問に追加できる。
+     */
+    get: operations["listTags"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/authors": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 質問者の入力補完候補を取得する
+     * @description 開閉を問わず質問を投稿した部員のうち、traQ ID または現在の表示名に query が部分一致する人を返す。
+     *     照合時は大文字と小文字を区別しない。回答だけを投稿した部員は含めない。
+     *     traQ ID ごとに 1 件にまとめ、元の ID の Unicode コードポイント昇順で並べてから件数を制限する。
+     *     表示名が同じでも ID が異なる人は別の候補として返す。該当なしなら 200 で items は空配列。
+     *     選択した候補の traqId を質問一覧の author に指定する。
+     */
+    get: operations["listAuthors"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/stamps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * traQ スタンプの一覧または入力補完候補を取得する
+     * @description traQ に登録されているスタンプの一覧または入力補完候補を返す。
+     *     query と limit をどちらも省略すると全件を name の Unicode コードポイント昇順（同順位は id 昇順）で返す。
+     *     query を省略して limit だけを指定すると先頭から指定件数まで返す。
+     *     query を指定すると既定で 10 件まで返す。照合時は大文字と小文字を区別せず、先頭の : などの記号は自動除去せずそのまま照合する。
+     *     match は query 指定時のみ指定でき、query なしで match を指定すると 400 になる。
+     *     match=prefix は前方一致のみを name 昇順で返す。
+     *     match=partial（省略時の既定値）は部分一致する候補を完全一致、前方一致、部分一致の優先順（同順位内は name 昇順）で返す。
+     *     該当なしなら 200 で items は空配列。
+     */
+    get: operations["listStamps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/stamps/{stampId}/image": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * traQ スタンプの画像を取得する
+     * @description 指定されたスタンプ ID の画像を traQ から中継して返す。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     */
+    get: operations["getStampImage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * ファイルをアップロードする
+     * @description 質問や回答に添付するファイルをアップロードし、メタデータを返す。
+     *     multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定、空ファイル（0 バイト）は 400 になる。
+     *     ファイル種別は制限せず全形式を受け付ける。1 ファイルの上限は 30 MiB で、超過時は 413 になる。
+     *     返された id を使って質問・回答の Markdown 本文に {origin}/files/{id} を記載することで、traq-markdown-it の埋め込みファイル抽出と連携できる。
+     */
+    post: operations["uploadFile"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files/{fileId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * ファイル本体を取得する
+     * @description 指定されたファイル ID のバイナリ本体をストレージから中継して返す。
+     *     Stored XSS 対策として常に Content-Disposition: attachment、X-Content-Type-Options: nosniff、Content-Security-Policy: default-src 'none'; sandbox を付与する。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     */
+    get: operations["getFile"];
+    put?: never;
+    post?: never;
+    /**
+     * 自分がアップロードしたファイルを削除する
+     * @description 指定されたファイルのメタデータと本体を削除する。
+     *     アップロードした本人以外は 403、存在しない場合は 404 になる。
+     */
+    delete: operations["deleteFile"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files/{fileId}/meta": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * ファイルのメタデータを取得する
+     * @description 指定されたファイル ID のファイル名、MIME タイプ、サイズ、アップロード者情報、削除権限を返す。
+     */
+    get: operations["getFileMeta"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/questions": {
@@ -36,16 +261,26 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * 質問一覧を取得する
-     * @description 開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
-     *     気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
+     * 質問を検索して一覧を取得する
+     * @description 開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
+     *     tag を除く同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
+     *     fullText と vectorQuery は同時に指定できない。どちらも省略した場合も他の絞り込み条件を適用する。
+     *     fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句で OR 検索する。
+     *     大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別したうえで、いずれかの語が検索対象に部分一致する質問を返す。
+     *     vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
+     *     カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
+     *     絞り込み、並べ替え、ページ分割の順に処理する。
+     *     sort 省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest になる。fullText と vectorQuery をどちらも指定せずに sort=relevance を指定すると 400 になる。
+     *     指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
      *     最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
      */
     get: operations["listQuestions"];
     put?: never;
     /**
      * 質問を投稿する
-     * @description 成功したリクエストごとに状態が open の新しい質問を作成する。
+     * @description タイトル、本文、カテゴリ ID の 3 項目が必須。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。タグを省略した場合は空配列として扱う。
+     *     成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
      */
     post: operations["createQuestion"];
     delete?: never;
@@ -65,7 +300,10 @@ export interface paths {
     };
     /**
      * 質問詳細と回答を取得する
-     * @description 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+     * @description クローズ後に投稿された回答も含め、作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+     *     質問の編集と各回答へのハートは質問の permissions.isAuthor、回答の編集はその回答の permissions.isAuthor で判定する。
+     *     クローズ後も本人の判定は変わらず、質問の permissions.canClose は false になる。
+     *     この操作だけでは既読状態は更新されない。既読にするには POST /api/questions/{questionId}/read を呼び出す。
      */
     get: operations["getQuestion"];
     put?: never;
@@ -75,12 +313,37 @@ export interface paths {
     head?: never;
     /**
      * 自分の質問を編集する
-     * @description 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+     * @description 質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+     *     検索専用の all や未定義のカテゴリ ID は 400 になる。
+     *     タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
+     *     指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
      */
     patch: operations["updateQuestion"];
     trace?: never;
   };
-  "/api/questions/{questionId}/status": {
+  "/api/questions/{questionId}/tags": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * 質問のタグを置き換える
+     * @description 質問の開閉を問わず、全部員が編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
+     *     指定順を保存し、順序だけの変更を含め配列が変わった場合は updatedAt のみ更新する。
+     *     同じ配列の再送では updatedAt を維持する。タグの変更では lastActivityAt は変わらない。
+     */
+    put: operations["replaceQuestionTags"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/questions/{questionId}/close": {
     parameters: {
       query?: never;
       header?: never;
@@ -89,16 +352,19 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post?: never;
+    /**
+     * 自分の質問を閉じる
+     * @description 手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
+     *     open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
+     *     既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+     *     クローズ後も回答や編集ができ、日時の更新条件は変わらない。
+     *     手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
+     */
+    post: operations["closeQuestion"];
     delete?: never;
     options?: never;
     head?: never;
-    /**
-     * 質問を閉じる、または再開する
-     * @description 質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
-     *     現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
-     */
-    patch: operations["updateQuestionStatus"];
+    patch?: never;
     trace?: never;
   };
   "/api/questions/{questionId}/interest": {
@@ -114,12 +380,15 @@ export interface paths {
     put?: never;
     /**
      * 質問に「気になる」を付ける
-     * @description 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+     * @description 閲覧者自身の「気になる」を付ける。新たに付けた時点までに存在する回答は既読扱いとなり、unreadCount は 0 から始まる。
+     *     既に付けている状態で再送しても、付けた日時と既読状態（unreadCount）を維持したまま現在の状態を返す。
+     *     質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
      */
     post: operations["addQuestionInterest"];
     /**
      * 質問の「気になる」を外す
-     * @description 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+     * @description 閲覧者自身の「気になる」を外す。取り消し後は interested が false、unreadCount が 0 になる。
+     *     付けていない場合も現在の状態を返す。スタンプには影響しない。
      */
     delete: operations["removeQuestionInterest"];
     options?: never;
@@ -127,21 +396,59 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/questions/{questionId}/interested-members": {
+  "/api/questions/{questionId}/read": {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
       cookie?: never;
     };
-    /**
-     * 質問に「気になる」を付けている部員を取得する
-     * @description 認証済みの部員なら誰でも取得できる。traQ ID の昇順で全員を返す。付けている部員がいない場合、items は空の配列になる。
-     */
-    get: operations["listInterestedMembers"];
+    get?: never;
     put?: never;
-    post?: never;
+    /**
+     * 質問の未読回答を既読にする
+     * @description 閲覧者自身が「気になる」を付けている質問について、呼び出し時点までに存在するすべての回答を既読にし、unreadCount を 0 にする。
+     *     「気になる」を付けていない質問に対して呼び出した場合も、状態を変更せずに 200 で現在の QuestionReactions を返す。
+     *     質問の updatedAt と lastActivityAt は変わらない。
+     */
+    post: operations["markQuestionRead"];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/questions/{questionId}/stamps/{stampId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 質問にスタンプを付ける
+     * @description 同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
+     *     質問者自身も、質問の開閉を問わず操作できる。
+     *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプや「気になる」には影響しない。
+     */
+    post: operations["addQuestionStamp"];
+    /**
+     * 質問に自分が付けたスタンプを取り消す
+     * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
+     *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
+     *     他のスタンプや「気になる」には影響しない。
+     */
+    delete: operations["removeQuestionStamp"];
     options?: never;
     head?: never;
     patch?: never;
@@ -158,7 +465,10 @@ export interface paths {
     put?: never;
     /**
      * 質問に回答を投稿する
-     * @description 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+     * @description 質問の開閉を問わず、質問者を含む全部員が回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+     *     質問の answerCount を 1 増やし、lastActivityAt を更新する。status と質問の updatedAt は変わらない。
+     *     回答者以外の「気になる」を付けている部員では、この質問の unreadCount が 1 増える。
+     *     質問者は回答の通知を受け取る。
      */
     post: operations["createAnswer"];
     delete?: never;
@@ -182,9 +492,69 @@ export interface paths {
     head?: never;
     /**
      * 自分の回答を編集する
-     * @description 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+     * @description 質問の開閉を問わず、回答者本人が本文を更新できる。後から保存した本文を採用する。
+     *     本文が変わった場合は回答の updatedAt と質問の lastActivityAt を更新する。質問の status と updatedAt は変わらない。
      */
     patch: operations["updateAnswer"];
+    trace?: never;
+  };
+  "/api/answers/{answerId}/heart": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 回答にハートを付ける
+     * @description 質問者本人だけが、自分の回答を含む各回答にハートを 1 つ付けられる。付与済みでも 200 で hearted が true の状態を返す。
+     */
+    post: operations["addAnswerHeart"];
+    /**
+     * 回答のハートを取り消す
+     * @description 質問者本人だけがハートを取り消せる。ハートが付いていなくても 200 で hearted が false の状態を返す。スタンプには影響しない。
+     */
+    delete: operations["removeAnswerHeart"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/answers/{answerId}/stamps/{stampId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 回答にスタンプを付ける
+     * @description 同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
+     *     サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+     *     操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプやハートには影響しない。
+     */
+    post: operations["addAnswerStamp"];
+    /**
+     * 回答に自分が付けたスタンプを取り消す
+     * @description 指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
+     *     traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+     *     他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
+     *     他のスタンプやハートには影響しない。
+     */
+    delete: operations["removeAnswerStamp"];
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
 }
@@ -193,6 +563,12 @@ export interface components {
   schemas: {
     /** Format: int32 */
     PostId: number;
+    /** @description 前後の空白を含め 32 文字以内。前後の空白を除き、分割せずに照合する。空文字、空白のみ、上限超過、複数指定は 400 になる。 */
+    SuggestionQuery: string;
+    /** Format: int32 */
+    SuggestionLimit: number;
+    /** @description 前後の空白を含めて 500 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。 */
+    SearchText: string;
     /**
      * Format: int32
      * @default 1
@@ -210,62 +586,147 @@ export interface components {
     UtcTimestamp: string;
     /** @description 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。 */
     DisplayName: string;
+    /** @description 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。 */
+    Bio: string;
     QuestionTitle: string;
     /** @description Markdown の文字列。改行と空白を保持する。 */
     PostBody: string;
+    /** @description traQ の固定アカウント名。先頭の @ は含めない。 */
+    TraqId: string;
     MemberProfile: {
       displayName: components["schemas"]["DisplayName"];
-      /** @description traQ の固定アカウント名。 */
-      traqId: string;
+      traqId: components["schemas"]["TraqId"];
+    };
+    MemberProfileDetail: {
+      displayName: components["schemas"]["DisplayName"];
+      traqId: components["schemas"]["TraqId"];
+      bio: components["schemas"]["Bio"];
+    };
+    AuthorList: {
+      items: components["schemas"]["MemberProfile"][];
     };
     UpdateMeRequest: {
-      displayName: components["schemas"]["DisplayName"];
+      displayName?: components["schemas"]["DisplayName"];
+      bio?: components["schemas"]["Bio"];
     };
-    /** @enum {string} */
+    /**
+     * @description 質問に指定するカテゴリ ID。大文字と小文字を区別する。
+     *     各 ID と表示名の対応は次のとおり。
+     *     - creation: 創作・アイデア
+     *     - programming: プログラミング
+     *     - study: 学業・研究
+     *     - life: 趣味・生活
+     *     - relationship: 交流・traP
+     *     - other: その他
+     * @enum {string}
+     */
+    Category: "creation" | "programming" | "study" | "life" | "relationship" | "other";
+    /** @description 表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。 */
+    Tag: string;
+    /** @description 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。 */
+    Tags: components["schemas"]["Tag"][];
+    TagList: {
+      items: components["schemas"]["Tag"][];
+    };
+    /**
+     * @description 初期状態は open。手動または自動で closed に移行し、再開できない。closed でも回答や編集は可能。
+     * @enum {string}
+     */
     QuestionStatus: "open" | "closed";
     CreateQuestionRequest: {
       title: components["schemas"]["QuestionTitle"];
       body: components["schemas"]["PostBody"];
+      category: components["schemas"]["Category"];
+      tags?: components["schemas"]["Tags"];
     };
     UpdateQuestionRequest: {
       title?: components["schemas"]["QuestionTitle"];
       body?: components["schemas"]["PostBody"];
+      category?: components["schemas"]["Category"];
     };
-    UpdateQuestionStatusRequest: {
-      status: components["schemas"]["QuestionStatus"];
+    ReplaceQuestionTagsRequest: {
+      tags: components["schemas"]["Tags"];
     };
     WriteAnswerRequest: {
       body: components["schemas"]["PostBody"];
     };
-    QuestionListItem: {
+    Question: {
       id: components["schemas"]["PostId"];
       title: components["schemas"]["QuestionTitle"];
+      body: components["schemas"]["PostBody"];
       status: components["schemas"]["QuestionStatus"];
+      category: components["schemas"]["Category"];
+      tags: components["schemas"]["Tags"];
+      /**
+       * Format: int32
+       * @description この質問への回答の総数。0 件なら未回答。
+       */
+      answerCount: number;
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description 質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
+       *     質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
+       *     カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
+       */
+      lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      interestedMembers: components["schemas"]["InterestedMembers"];
+      unreadCount: components["schemas"]["UnreadCount"];
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      stamps: components["schemas"]["StampReaction"][];
     };
-    Question: components["schemas"]["QuestionListItem"] & {
-      body: components["schemas"]["PostBody"];
+    ClosedQuestion: components["schemas"]["Question"] & {
+      /** @constant */
+      status: "closed";
+      permissions: components["schemas"]["QuestionPermissions"] & {
+        /** @constant */
+        isAuthor: true;
+        /** @constant */
+        canClose: false;
+      };
     };
     QuestionDetail: components["schemas"]["Question"] & {
       answers: components["schemas"]["AnswerDetail"][];
       permissions: components["schemas"]["QuestionPermissions"];
     };
     QuestionPermissions: {
-      /** @description 閲覧者が質問者本人かどうか。 */
-      canEdit: boolean;
-      /** @description 閲覧者が質問者本人または管理者かどうか。 */
-      canChangeStatus: boolean;
+      /** @description 閲覧者が質問者本人なら true。質問の編集と、自己回答を含む各回答へのハートの付与・取り消しができる。 */
+      isAuthor: boolean;
+      /** @description 質問の isAuthor が true かつ status が open のときだけ true。 */
+      canClose: boolean;
     };
     QuestionPage: {
-      items: components["schemas"]["QuestionListItem"][];
+      items: components["schemas"]["Question"][];
       page: components["schemas"]["PageNumber"];
       pageSize: components["schemas"]["PageSize"];
-      /** Format: int32 */
-      totalCount: number;
+      /**
+       * Format: int32
+       * @description 検索条件に一致する質問の総件数。ページ分割前に集計する。
+       */
+      total: number;
+      /**
+       * Format: int32
+       * @description 検索条件やページにかかわらず、受付中（open）で回答が 0 件の質問の総数。
+       */
+      unansweredCount: number;
+    };
+    InterestedQuestionPage: {
+      items: components["schemas"]["Question"][];
+      page: components["schemas"]["PageNumber"];
+      pageSize: components["schemas"]["PageSize"];
+      /**
+       * Format: int32
+       * @description 閲覧者自身が「気になる」を付けている質問の総件数。ページ分割前に集計する。
+       */
+      total: number;
+      /**
+       * Format: int32
+       * @description 閲覧者自身が「気になる」を付けているすべての質問における unreadCount の合計。ページをまたいで集計する。
+       */
+      totalUnreadCount: number;
     };
     /** @description 閲覧者自身がこの質問に「気になる」を付けているかどうか。 */
     Interested: boolean;
@@ -274,13 +735,155 @@ export interface components {
      * @description この質問に「気になる」を付けている部員の人数。
      */
     InterestCount: number;
-    QuestionInterest: {
-      id: components["schemas"]["PostId"];
+    /**
+     * @description この質問に「気になる」を付けている部員の一覧。同じ部員は重複せず、要素数は interestCount と一致する。
+     *     各部員が「気になる」を付けた日時の昇順、同時刻なら traqId の Unicode コードポイント昇順で並べる。
+     *     取り消した後に付け直すと、その時点を新しい日時として末尾に並ぶ。該当なしなら空配列。
+     */
+    InterestedMembers: components["schemas"]["MemberProfile"][];
+    /**
+     * Format: int32
+     * @description 閲覧者自身の未読回答数。「気になる」を付けた時点以降に他者が新しく投稿した未読の回答件数を返す。
+     *     自分自身が投稿した回答や既存回答の編集は含めない。「気になる」を付けていない質問では常に 0 を返す。
+     */
+    UnreadCount: number;
+    /**
+     * @example {
+     *       "interested": true,
+     *       "interestCount": 2,
+     *       "interestedMembers": [
+     *         {
+     *           "traqId": "alice",
+     *           "displayName": "Alice"
+     *         },
+     *         {
+     *           "traqId": "bob",
+     *           "displayName": "Bob"
+     *         }
+     *       ],
+     *       "unreadCount": 0,
+     *       "stamps": [
+     *         {
+     *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *           "count": 3,
+     *           "stamped": true,
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
+     *         }
+     *       ]
+     *     }
+     */
+    QuestionReactions: {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      interestedMembers: components["schemas"]["InterestedMembers"];
+      unreadCount: components["schemas"]["UnreadCount"];
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      stamps: components["schemas"]["StampReaction"][];
     };
-    InterestedMembers: {
-      items: components["schemas"]["MemberProfile"][];
+    /**
+     * Format: uuid
+     * @description traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+     */
+    StampId: string;
+    /**
+     * @description スタンプ補完時の一致方式。prefix は前方一致のみ、partial は部分一致で完全一致・前方一致・部分一致の順に返す。
+     * @enum {string}
+     */
+    StampMatchMode: "prefix" | "partial";
+    Stamp: {
+      id: components["schemas"]["StampId"];
+      /** @description traQ 上のスタンプ名。前後のコロンは含まない。 */
+      name: string;
+    };
+    StampList: {
+      items: components["schemas"]["Stamp"][];
+    };
+    StampReactionMember: {
+      member: components["schemas"]["MemberProfile"];
+      /**
+       * Format: int32
+       * @description この部員がこのスタンプを付けた回数。
+       */
+      count: number;
+    };
+    StampReaction: {
+      stampId: components["schemas"]["StampId"];
+      /**
+       * Format: int32
+       * @description このスタンプが付けられた合計回数。
+       */
+      count: number;
+      /** @description 閲覧者自身がこのスタンプを 1 回以上付けているか。同じ投稿で複数のスタンプが true になり得る。 */
+      stamped: boolean;
+      /**
+       * @description このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+       *     各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+       *     自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+       */
+      members: components["schemas"]["StampReactionMember"][];
+    };
+    /**
+     * @example {
+     *       "hearted": true,
+     *       "stamps": [
+     *         {
+     *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *           "count": 3,
+     *           "stamped": true,
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 2
+     *             },
+     *             {
+     *               "member": {
+     *                 "traqId": "bob",
+     *                 "displayName": "Bob"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
+     *         },
+     *         {
+     *           "stampId": "c502c794-b5d3-4816-a5a1-1584a32c2102",
+     *           "count": 1,
+     *           "stamped": true,
+     *           "members": [
+     *             {
+     *               "member": {
+     *                 "traqId": "alice",
+     *                 "displayName": "Alice"
+     *               },
+     *               "count": 1
+     *             }
+     *           ]
+     *         }
+     *       ]
+     *     }
+     */
+    AnswerReactions: {
+      /** @description 現在、質問者のハートが付いているか。取り消した後は false。 */
+      hearted: boolean;
+      /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
+      stamps: components["schemas"]["StampReaction"][];
     };
     Answer: {
       id: components["schemas"]["PostId"];
@@ -289,26 +892,67 @@ export interface components {
       author: components["schemas"]["MemberProfile"];
       createdAt: components["schemas"]["UtcTimestamp"];
       updatedAt: components["schemas"]["UtcTimestamp"];
+      reactions: components["schemas"]["AnswerReactions"];
     };
     AnswerDetail: components["schemas"]["Answer"] & {
       permissions: components["schemas"]["AnswerPermissions"];
     };
     AnswerPermissions: {
-      /** @description 閲覧者が回答者本人かどうか。 */
-      canEdit: boolean;
+      /** @description 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。 */
+      isAuthor: boolean;
+    };
+    /**
+     * Format: uuid
+     * @description ファイルを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+     */
+    FileId: string;
+    FilePermissions: {
+      /** @description 閲覧者がこのファイルをアップロードした本人なら true。 */
+      canDelete: boolean;
+    };
+    /**
+     * @example {
+     *       "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+     *       "name": "screenshot.png",
+     *       "mime": "image/png",
+     *       "size": 12345,
+     *       "uploader": {
+     *         "traqId": "alice",
+     *         "displayName": "Alice"
+     *       },
+     *       "createdAt": "2026-12-19T03:00:00.000000Z",
+     *       "permissions": {
+     *         "canDelete": true
+     *       }
+     *     }
+     */
+    FileMeta: {
+      id: components["schemas"]["FileId"];
+      /** @description ファイル名。制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列。 */
+      name: string;
+      /** @description 判定された MIME タイプ（例: image/png、application/octet-stream）。 */
+      mime: string;
+      /**
+       * Format: int64
+       * @description ファイルサイズ（バイト単位）。1 バイト以上 30 MiB 以下。
+       */
+      size: number;
+      uploader: components["schemas"]["MemberProfile"];
+      createdAt: components["schemas"]["UtcTimestamp"];
+      permissions: components["schemas"]["FilePermissions"];
     };
     ApiError: {
       message: string;
     };
   };
   responses: {
-    /** @description 自分の現在のプロフィール */
-    MemberProfile: {
+    /** @description 部員の現在のプロフィール */
+    MemberProfileDetail: {
       headers: {
         [name: string]: unknown;
       };
       content: {
-        "application/json": components["schemas"]["MemberProfile"];
+        "application/json": components["schemas"]["MemberProfileDetail"];
       };
     };
     /** @description 保存した質問 */
@@ -320,16 +964,25 @@ export interface components {
         "application/json": components["schemas"]["Question"];
       };
     };
-    /** @description 操作後の「気になる」の状態と人数 */
-    UpdatedQuestionInterest: {
+    /** @description 操作後の質問のリアクション */
+    UpdatedQuestionReactions: {
       headers: {
         [name: string]: unknown;
       };
       content: {
-        "application/json": components["schemas"]["QuestionInterest"];
+        "application/json": components["schemas"]["QuestionReactions"];
       };
     };
-    /** @description ID、ページ指定、JSON、または入力値が不正 */
+    /** @description 操作後の回答のリアクション */
+    UpdatedAnswerReactions: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["AnswerReactions"];
+      };
+    };
+    /** @description ID、検索条件、ページ指定、JSON、または入力値が不正 */
     BadRequest: {
       headers: {
         [name: string]: unknown;
@@ -356,8 +1009,26 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
-    /** @description 指定された質問または回答が存在しない */
+    /** @description 指定された質問、回答、スタンプ、またはファイルが存在しない */
     NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description リクエストボディが 1 MiB を超えている */
+    PayloadTooLarge: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
+    /** @description アップロードされたファイルが 30 MiB を超えている */
+    FilePayloadTooLarge: {
       headers: {
         [name: string]: unknown;
       };
@@ -374,10 +1045,21 @@ export interface components {
         "application/json": components["schemas"]["ApiError"];
       };
     };
+    /** @description ベクトル検索、スタンプ連携、またはファイルストレージなどの依存機能が一時的に利用できない、または未設定 */
+    ServiceUnavailable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ApiError"];
+      };
+    };
   };
   parameters: {
     QuestionId: components["schemas"]["PostId"];
     AnswerId: components["schemas"]["PostId"];
+    /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+    FileId: components["schemas"]["FileId"];
   };
   requestBodies: never;
   headers: never;
@@ -394,7 +1076,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["MemberProfile"];
+      200: components["responses"]["MemberProfileDetail"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
@@ -413,20 +1095,421 @@ export interface operations {
       };
     };
     responses: {
-      200: components["responses"]["MemberProfile"];
+      200: components["responses"]["MemberProfileDetail"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      413: components["responses"]["PayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listMyInterests: {
+    parameters: {
+      query?: {
+        /** @description 1 以上の整数。空文字、不正な値、複数指定は 400 になる。 */
+        page?: components["schemas"]["PageNumber"];
+        /** @description 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。 */
+        pageSize?: components["schemas"]["PageSize"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 自分が「気になる」を付けている質問一覧とページ情報・未読総数 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InterestedQuestionPage"];
+        };
+      };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
     };
   };
+  getMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。 */
+        traqId: components["schemas"]["TraqId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["MemberProfileDetail"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listTags: {
+    parameters: {
+      query?: {
+        /**
+         * @description 表示用の先頭の # を除いたタグ名の一部。先頭の # などの記号は自動除去せず、そのまま部分一致で照合する。
+         * @example vu
+         */
+        query?: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description 返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 使用中のタグの一覧または入力補完候補 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         "Vue",
+           *         "Vuetify"
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["TagList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listAuthors: {
+    parameters: {
+      query: {
+        /**
+         * @description traQ ID（先頭の @ を除く）または表示名の一部。先頭の @ などの記号は自動除去せず、そのまま部分一致で照合する。
+         * @example ali
+         */
+        query: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description 返す件数の上限。省略時は 10 件。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 質問者の入力補完候補 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         {
+           *           "traqId": "alice",
+           *           "displayName": "Alice"
+           *         },
+           *         {
+           *           "traqId": "alice2",
+           *           "displayName": "Alice"
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["AuthorList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listStamps: {
+    parameters: {
+      query?: {
+        /**
+         * @description スタンプ名の一部。先頭の : などの記号は自動除去せずそのまま照合する。
+         * @example go
+         */
+        query?: components["schemas"]["SuggestionQuery"];
+        /**
+         * @description query の一致方式。query 指定時のみ使用でき、省略時は partial。
+         *     query を指定せずに match を指定した場合や、空文字・未定義の値・複数指定は 400 になる。
+         */
+        match?: components["schemas"]["StampMatchMode"];
+        /**
+         * @description 返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+         *     空文字、不正な値、範囲外の値、複数指定は 400 になる。
+         */
+        limit?: components["schemas"]["SuggestionLimit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description traQ スタンプの一覧または入力補完候補 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "items": [
+           *         {
+           *           "id": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
+           *           "name": "thumbsup"
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["StampList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getStampImage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description スタンプの画像バイナリ */
+      200: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  uploadFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /**
+           * Format: binary
+           * @description アップロードするファイル（1 バイト以上 30 MiB 以下）
+           */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description アップロードしたファイルのメタデータ */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FileMeta"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      413: components["responses"]["FilePayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ファイルのバイナリ本体 */
+      200: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          /** @description ダウンロードを強制する Content-Disposition ヘッダー（attachment; filename=...） */
+          "Content-Disposition"?: string;
+          /** @description MIME スニッフィング防止ヘッダー（nosniff） */
+          "X-Content-Type-Options"?: string;
+          /** @description スクリプト実行等を禁止するサンドボックスヘッダー（default-src 'none'; sandbox） */
+          "Content-Security-Policy"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  deleteFile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 削除完了 */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getFileMeta: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        fileId: components["parameters"]["FileId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ファイルのメタデータ */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FileMeta"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
   listQuestions: {
     parameters: {
       query?: {
+        /**
+         * @description タイトル・質問本文・すべての回答本文を横断して OR 検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         *     照合ルールで同じとみなす語が重複しているときは 1 種類にまとめる。
+         *     複数の回答に一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+         *     sort=relevance では、一致した語の種類数が多い順に並べ、同じ場合はタイトル・質問本文・すべての回答本文で一致した合計件数が多い質問を優先する。
+         *     vectorQuery と同時に指定すると 400 になる。
+         * @example Vue TypeScript
+         */
+        fullText?: components["schemas"]["SearchText"];
+        /**
+         * @description タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
+         *     複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+         *     fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
+         * @example テスト用コンテナを共有する方法
+         */
+        vectorQuery?: components["schemas"]["SearchText"];
+        /**
+         * @description 質問者の traQ ID を @ なしで指定し、大文字と小文字を区別して完全一致で絞り込む。
+         *     表示名と回答者は対象外。形式が不正なら 400、該当する質問がなければ 200 で items は空配列、total は 0。
+         * @example alice
+         */
+        author?: components["schemas"]["TraqId"];
+        /**
+         * @description カテゴリ ID の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+         * @example programming
+         */
+        category?: components["schemas"]["Category"] | "all";
+        /**
+         * @description 指定したタグをすべて持つ質問だけを AND 検索で返す。大文字と小文字を区別して完全一致で検索する。
+         *     複数のタグを指定できる（例: ?tag=Vue&tag=TypeScript）。
+         *     同じタグを重複して指定した場合は重複を除いて検索する。
+         *     重複を含めて 51 回以上指定した場合や、空文字・不正な形式のタグが含まれる場合は 400 になる。
+         */
+        tag?: components["schemas"]["Tag"][];
+        /** @description open は受付中、closed はクローズ済みの質問を返す。省略時は両方を含む。 */
+        status?: components["schemas"]["QuestionStatus"];
+        /**
+         * @description true は回答が 0 件、false は 1 件以上の質問を返す。省略時は回答数を問わない。
+         *     クエリでは小文字の true と false のみ受け付け、1、0、TRUE などは 400 になる。
+         *     開閉状態とは独立した条件。未回答タブでは status=open と unanswered=true を併用する。
+         */
+        unanswered?: boolean;
+        /** @description 1 以上の整数。空文字、不正な値、複数指定は 400 になる。 */
         page?: components["schemas"]["PageNumber"];
+        /** @description 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。 */
         pageSize?: components["schemas"]["PageSize"];
-        /** @description newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。 */
-        sort?: "newest" | "interest";
+        /**
+         * @description newest は作成日時、updated は最終活動日時（lastActivityAt）、
+         *     interest は「気になる」の人数、answers は回答数、relevance は検索の関連度の降順。
+         *     省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest。
+         *     fullText と vectorQuery をどちらも指定せずに relevance を選ぶと 400 になる。
+         */
+        sort?: "newest" | "updated" | "interest" | "answers" | "relevance";
       };
       header?: never;
       path?: never;
@@ -447,6 +1530,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
     };
   };
   createQuestion: {
@@ -458,22 +1542,65 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "title": "Vue の型定義について",
+         *       "body": "型を共有する方法を教えてください。",
+         *       "category": "programming",
+         *       "tags": [
+         *         "Vue",
+         *         "TypeScript"
+         *       ]
+         *     }
+         */
         "application/json": components["schemas"]["CreateQuestionRequest"];
       };
     };
     responses: {
-      /** @description 作成した質問 */
+      /** @description 作成した質問。初期状態は open で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。 */
       201: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 42,
+           *       "title": "Vue の型定義について",
+           *       "body": "型を共有する方法を教えてください。",
+           *       "category": "programming",
+           *       "tags": [
+           *         "Vue",
+           *         "TypeScript"
+           *       ],
+           *       "status": "open",
+           *       "answerCount": 0,
+           *       "author": {
+           *         "traqId": "alice",
+           *         "displayName": "Alice"
+           *       },
+           *       "createdAt": "2026-12-15T01:00:00.000000Z",
+           *       "updatedAt": "2026-12-15T01:00:00.000000Z",
+           *       "lastActivityAt": "2026-12-15T01:00:00.000000Z",
+           *       "interested": true,
+           *       "interestCount": 1,
+           *       "interestedMembers": [
+           *         {
+           *           "traqId": "alice",
+           *           "displayName": "Alice"
+           *         }
+           *       ],
+           *       "unreadCount": 0,
+           *       "stamps": []
+           *     }
+           */
           "application/json": components["schemas"]["Question"];
         };
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -488,7 +1615,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description 質問詳細と閲覧者の操作権限 */
+      /** @description 質問本体と回答一覧、それぞれに対する閲覧者の操作権限 */
       200: {
         headers: {
           [name: string]: unknown;
@@ -524,10 +1651,11 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
-  updateQuestionStatus: {
+  replaceQuestionTags: {
     parameters: {
       query?: never;
       header?: never;
@@ -538,11 +1666,39 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["UpdateQuestionStatusRequest"];
+        "application/json": components["schemas"]["ReplaceQuestionTagsRequest"];
       };
     };
     responses: {
       200: components["responses"]["UpdatedQuestion"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  closeQuestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClosedQuestion"];
+        };
+      };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
@@ -561,7 +1717,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["UpdatedQuestionInterest"];
+      200: components["responses"]["UpdatedQuestionReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
@@ -580,7 +1736,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      200: components["responses"]["UpdatedQuestionInterest"];
+      200: components["responses"]["UpdatedQuestionReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
@@ -588,7 +1744,7 @@ export interface operations {
       500: components["responses"]["InternalServerError"];
     };
   };
-  listInterestedMembers: {
+  markQuestionRead: {
     parameters: {
       query?: never;
       header?: never;
@@ -599,15 +1755,50 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description 「気になる」を付けている部員の一覧 */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["InterestedMembers"];
-        };
+      200: components["responses"]["UpdatedQuestionReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
       };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  removeQuestionStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
@@ -643,6 +1834,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -670,6 +1862,88 @@ export interface operations {
           "application/json": components["schemas"]["Answer"];
         };
       };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      413: components["responses"]["PayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addAnswerHeart: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  removeAnswerHeart: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  addAnswerStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  removeAnswerStamp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        answerId: components["parameters"]["AnswerId"];
+        /** @description ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。 */
+        stampId: components["schemas"]["StampId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedAnswerReactions"];
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];

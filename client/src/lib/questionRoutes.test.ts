@@ -1,0 +1,166 @@
+import { describe, expect, test } from "vite-plus/test";
+import { parseQuery, stringifyQuery, type LocationQuery } from "vue-router";
+
+import { MAX_SEARCH_LENGTH, MAX_TAG_LENGTH } from "./question";
+import {
+  migrateQuestionSearch,
+  parseQuestionSearchQuery,
+  updateQuestionSearch,
+} from "./questionRoutes";
+
+describe("parseQuestionSearchQuery", () => {
+  test("有効なクエリを正規化して返す", () => {
+    expect(
+      parseQuestionSearchQuery({
+        category: "study",
+        tag: " #C++ ",
+        author: " @alice_1 ",
+        query: "  グラフ探索 について  ",
+      }),
+    ).toEqual({
+      mode: "lexical",
+      sort: "updated",
+      category: "study",
+      tag: "C++",
+      author: "alice_1",
+      query: "グラフ探索 について",
+    });
+
+    expect(
+      parseQuestionSearchQuery({
+        query: "  コンテナの構築方法  ",
+        mode: "vector",
+        sort: "relevance",
+      }),
+    ).toEqual({
+      mode: "vector",
+      sort: "relevance",
+      category: undefined,
+      tag: undefined,
+      author: undefined,
+      query: "コンテナの構築方法",
+    });
+  });
+
+  test("不正または空のクエリを除外する", () => {
+    expect(
+      parseQuestionSearchQuery({
+        category: "unknown",
+        tag: "###",
+        author: "alice!",
+        query: "   ",
+      }),
+    ).toEqual({
+      mode: "lexical",
+      sort: "updated",
+      category: undefined,
+      tag: undefined,
+      author: undefined,
+      query: undefined,
+    });
+
+    expect(
+      parseQuestionSearchQuery({
+        category: ["study", "other"],
+        tag: ["a", "b"],
+        author: ["alice"],
+        query: ["hello"],
+      }),
+    ).toEqual({
+      mode: "lexical",
+      sort: "updated",
+      category: undefined,
+      tag: undefined,
+      author: undefined,
+      query: undefined,
+    });
+  });
+
+  test("長さ上限と改行の境界を検証する", () => {
+    expect(
+      parseQuestionSearchQuery({
+        tag: "a\nb",
+        author: "a".repeat(33),
+        query: "あ".repeat(MAX_SEARCH_LENGTH + 1),
+      }),
+    ).toEqual({
+      mode: "lexical",
+      sort: "updated",
+      category: undefined,
+      tag: undefined,
+      author: undefined,
+      query: undefined,
+    });
+
+    expect(
+      parseQuestionSearchQuery({
+        tag: "a".repeat(MAX_TAG_LENGTH + 1),
+        query: "あ".repeat(MAX_SEARCH_LENGTH),
+      }),
+    ).toEqual({
+      mode: "lexical",
+      sort: "updated",
+      category: undefined,
+      tag: undefined,
+      author: undefined,
+      query: "あ".repeat(MAX_SEARCH_LENGTH),
+    });
+  });
+});
+
+describe("updateQuestionSearch", () => {
+  const filters = { tag: "Go", author: "alice", category: "programming", tab: "open" };
+  function url(current: LocationQuery, changes: Parameters<typeof updateQuestionSearch>[1]) {
+    return parseQuery(stringifyQuery(updateQuestionSearch(current, changes)));
+  }
+
+  test.each(["updated", "newest", "interest", "answers"] as const)(
+    "%s と検索語と絞り込みを維持して方式だけを切り替える",
+    (sort) => {
+      const lexical = url(filters, { query: "C++ 入門", sort });
+      const vector = url(lexical, { mode: "vector" });
+      expect(lexical).toMatchObject({ ...filters, query: "C++ 入門", mode: "lexical" });
+      expect(vector).toEqual({ ...lexical, mode: "vector" });
+      expect(parseQuestionSearchQuery(vector).sort).toBe(sort);
+      expect(url(vector, { mode: "lexical" })).toEqual(lexical);
+    },
+  );
+
+  test("入力前に選んだ方式を維持し、検索順序にかかわらず同じ URL になる", () => {
+    const first = url({}, { mode: "vector" });
+    expect(first).toEqual({ mode: "vector" });
+    const vector = url(first, { query: "Vue" });
+    expect(stringifyQuery(vector)).toBe("query=Vue&mode=vector");
+    expect(url(url({}, { query: "Vue" }), { mode: "vector" })).toEqual(vector);
+    expect(parseQuestionSearchQuery(vector).sort).toBe("updated");
+  });
+
+  test("関連度順は検索語のあるベクトル検索だけで選べる", () => {
+    const q = url({ query: "abc", mode: "vector" }, { sort: "relevance" });
+    expect(q).toEqual({ mode: "vector", query: "abc", sort: "relevance" });
+    expect(url(q, { mode: "lexical" })).toEqual({ mode: "lexical", query: "abc" });
+    expect(url(q, { query: "  " })).toEqual({ mode: "vector" });
+    expect(parseQuestionSearchQuery({ mode: "invalid", sort: "relevance" })).toMatchObject({
+      mode: "lexical",
+      sort: "updated",
+    });
+  });
+});
+
+describe("migrateQuestionSearch", () => {
+  test.each([
+    ["fullText=Vue&tag=Go", "query=Vue&mode=lexical&tag=Go"],
+    ["vectorQuery=Vue", "query=Vue&mode=vector&sort=relevance"],
+    ["vectorQuery=Vue&sort=updated", "query=Vue&mode=vector"],
+    ["vectorQuery=Vue&sort=answers", "query=Vue&mode=vector&sort=answers"],
+    ["fullText=Vue&vectorQuery=Go", "query=Vue&mode=lexical"],
+    ["query=Vue&mode=vector&fullText=Go", "query=Vue&mode=vector"],
+    ["vectorQuery=%20", ""],
+  ])("旧URL %s を一度だけ変換する", (from, to) => {
+    const migrated = migrateQuestionSearch(parseQuery(from));
+    expect(migrated).toBeDefined();
+    const result = parseQuery(stringifyQuery(migrated ?? {}));
+    expect(result).toEqual(parseQuery(to));
+    expect(migrateQuestionSearch(result)).toBeUndefined();
+  });
+});

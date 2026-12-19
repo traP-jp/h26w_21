@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import { migrateQuestionSearch } from "@/lib/questionRoutes";
+
+const HomeView = () => import("./views/HomeView.vue");
 const PlaceholderView = () => import("./views/PlaceholderView.vue");
 
 const router = createRouter({
@@ -13,7 +16,13 @@ const router = createRouter({
     {
       path: "/",
       name: "home",
-      component: () => import("./views/HomeView.vue"),
+      component: HomeView,
+    },
+    {
+      path: "/profile",
+      name: "profile",
+      component: PlaceholderView,
+      meta: { title: "プロフィール" },
     },
     {
       path: "/ranking",
@@ -24,8 +33,7 @@ const router = createRouter({
     {
       path: "/questions/new",
       name: "question-new",
-      component: PlaceholderView,
-      meta: { title: "質問する" },
+      component: HomeView,
     },
     {
       path: "/questions/:id(\\d+)",
@@ -38,6 +46,12 @@ const router = createRouter({
       component: PlaceholderView,
     },
   ],
+});
+
+router.beforeEach((to) => {
+  if (to.name !== "home" && to.name !== "question-new") return;
+  const query = migrateQuestionSearch(to.query);
+  if (query) return { path: to.path, query, hash: to.hash, replace: true };
 });
 
 export default router;

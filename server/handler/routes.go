@@ -22,16 +22,35 @@ func (h *Handler) RegisterRoutes(e *echo.Echo) {
 
 	api.GET("/me", h.GetMe)
 	api.PATCH("/me", h.UpdateMe)
+	api.GET("/me/interests", h.ListMyInterests)
+	api.GET("/members/:traqId", h.GetMember)
+
+	api.GET("/tags", h.ListTags)
+	api.GET("/authors", h.ListAuthors)
+	api.GET("/stamps", h.ListStamps)
+	api.GET("/stamps/:stampId/image", h.GetStampImage)
+
+	api.POST("/files", h.UploadFile)
+	api.GET("/files/:fileId", h.GetFile)
+	api.GET("/files/:fileId/meta", h.GetFileMeta)
+	api.DELETE("/files/:fileId", h.DeleteFile)
 
 	api.GET("/questions", h.ListQuestions)
 	api.POST("/questions", h.CreateQuestion)
 	api.GET("/questions/:questionId", h.GetQuestion)
 	api.PATCH("/questions/:questionId", h.UpdateQuestion)
-	api.PATCH("/questions/:questionId/status", h.UpdateQuestionStatus)
+	api.PUT("/questions/:questionId/tags", h.ReplaceQuestionTags)
+	api.POST("/questions/:questionId/close", h.CloseQuestion)
 	api.POST("/questions/:questionId/interest", h.AddQuestionInterest)
 	api.DELETE("/questions/:questionId/interest", h.RemoveQuestionInterest)
-	api.GET("/questions/:questionId/interested-members", h.ListInterestedMembers)
+	api.POST("/questions/:questionId/read", h.MarkQuestionRead)
+	api.POST("/questions/:questionId/stamps/:stampId", h.AddQuestionStamp)
+	api.DELETE("/questions/:questionId/stamps/:stampId", h.RemoveQuestionStamp)
 	api.POST("/questions/:questionId/answers", h.CreateAnswer)
 
 	api.PATCH("/answers/:answerId", h.UpdateAnswer)
+	api.POST("/answers/:answerId/heart", h.AddAnswerHeart)
+	api.DELETE("/answers/:answerId/heart", h.RemoveAnswerHeart)
+	api.POST("/answers/:answerId/stamps/:stampId", h.AddAnswerStamp)
+	api.DELETE("/answers/:answerId/stamps/:stampId", h.RemoveAnswerStamp)
 }

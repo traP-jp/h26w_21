@@ -8,15 +8,35 @@ import (
 )
 
 type Handler struct {
-	db *sqlx.DB
-	// admins は管理者の traQ ID。
-	admins map[string]bool
+	db          *sqlx.DB
+	vectorIndex *VectorIndex
+	stampStore  *StampStore
+	fileStorage FileStorage
 }
 
-func New(db *sqlx.DB, admins map[string]bool) *Handler {
-	return &Handler{db: db, admins: admins}
+func New(db *sqlx.DB) *Handler {
+	return &Handler{db: db}
 }
 
+func NewWithVectorIndex(db *sqlx.DB, vectorIndex *VectorIndex) *Handler {
+	return &Handler{db: db, vectorIndex: vectorIndex}
+}
+
+func (h *Handler) WithStampStore(store *StampStore) *Handler {
+	h.stampStore = store
+	return h
+}
+
+func (h *Handler) WithFileStorage(storage FileStorage) *Handler {
+	h.fileStorage = storage
+	return h
+}
+
+func (h *Handler) notifyVectorIndex() {
+	if h.vectorIndex != nil {
+		h.vectorIndex.Notify()
+	}
+}
 // readSnapshot は、一覧の件数と中身、質問と回答を同じ時点の状態で読むための設定。
 var readSnapshot = &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead}
 

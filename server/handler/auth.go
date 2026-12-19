@@ -1,10 +1,8 @@
 package handler
 
 import (
-	"fmt"
 	"net/http"
 	"regexp"
-	"strings"
 
 	"github.com/labstack/echo/v4"
 )
@@ -14,8 +12,7 @@ import (
 const HeaderForwardedUser = "X-Forwarded-User"
 
 type member struct {
-	traqID  string
-	isAdmin bool
+	traqID string
 }
 
 const memberKey = "member"
@@ -34,27 +31,11 @@ func (h *Handler) RequireMember(next echo.HandlerFunc) echo.HandlerFunc {
 		if !traqIDPattern.MatchString(id) {
 			return echo.NewHTTPError(http.StatusUnauthorized, HeaderForwardedUser+" must contain a traQ ID")
 		}
-		c.Set(memberKey, member{traqID: id, isAdmin: h.admins[id]})
+		c.Set(memberKey, member{traqID: id})
 		return next(c)
 	}
 }
 
 func currentMember(c echo.Context) member {
 	return c.Get(memberKey).(member)
-}
-
-// ParseTraqIDs はカンマ区切りの traQ ID を読み取る。name はエラーメッセージに使う環境変数名。
-func ParseTraqIDs(name, raw string) (map[string]bool, error) {
-	ids := make(map[string]bool)
-	if strings.TrimSpace(raw) == "" {
-		return ids, nil
-	}
-	for value := range strings.SplitSeq(raw, ",") {
-		id := strings.TrimSpace(value)
-		if !traqIDPattern.MatchString(id) {
-			return nil, fmt.Errorf("%s must contain comma-separated traQ IDs", name)
-		}
-		ids[id] = true
-	}
-	return ids, nil
 }

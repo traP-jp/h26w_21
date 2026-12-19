@@ -1,8 +1,12 @@
 package main
 
 import (
+	"context"
 	"log"
+	"math"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,16 +38,18 @@ func main() {
 		log.Fatalf("failed to apply db schema: %v", err)
 	}
 
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+
+	vectorIndex := buildVectorIndex(workerCtx, db)
+	stampStore := buildStampStore()
+	fileStorage := buildFileStorage()
 	e := echo.New()
 	e.HideBanner = true
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
 
-	admins, err := handler.ParseTraqIDs("QA_ADMIN_USERS", os.Getenv("QA_ADMIN_USERS"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	h := handler.New(db, admins)
+	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore).WithFileStorage(fileStorage)
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
@@ -88,6 +94,134 @@ func assetsMiddleware(dir string) echo.MiddlewareFunc {
 	// このミドルウェアでは /api/ 以下を処理しない
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return files(spa(next))
+	}
+}
+
+func buildVectorIndex(ctx context.Context, db *sqlx.DB) *handler.VectorIndex {
+	minScore := handler.DefaultVectorSearchMinScore
+	if raw := strings.TrimSpace(os.Getenv("VECTOR_SEARCH_MIN_SCORE")); raw != "" {
+		parsed, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < -1 || parsed > 1 {
+			log.Fatalf("invalid VECTOR_SEARCH_MIN_SCORE %q: must be a number between -1 and 1", raw)
+		}
+		minScore = parsed
+	}
+
+	var embedder handler.Embedder
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("EMBEDDING_PROVIDER")))
+	baseURL := strings.TrimSpace(os.Getenv("EMBEDDING_API_BASE_URL"))
+	apiKey := strings.TrimSpace(os.Getenv("EMBEDDING_API_KEY"))
+
+	switch provider {
+	case "fake":
+		embedder = handler.NewFakeEmbedder(0)
+		log.Printf("vector search enabled with fake embedder (minScore=%.2f)", minScore)
+	case "", "http":
+		if baseURL == "" {
+			if provider == "http" {
+				log.Fatalf("EMBEDDING_API_BASE_URL is required when EMBEDDING_PROVIDER=http")
+			}
+			log.Printf("vector search disabled (EMBEDDING_API_BASE_URL is not set)")
+		} else {
+			parsed, err := url.Parse(baseURL)
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+				log.Fatalf("invalid EMBEDDING_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+			}
+			embedder = handler.NewHTTPEmbedder(baseURL, apiKey, nil)
+			log.Printf("vector search enabled with http embedder %s (minScore=%.2f)", parsed.Redacted(), minScore)
+		}
+	default:
+		log.Fatalf("invalid EMBEDDING_PROVIDER %q: must be http or fake", provider)
+	}
+
+	index := handler.NewVectorIndex(db, embedder, handler.VectorIndexConfig{MinScore: minScore})
+	if index.Available() {
+		if err := index.LoadFromDB(ctx); err != nil {
+			log.Fatalf("failed to load vector embeddings: %v", err)
+		}
+		index.Start(ctx)
+	}
+	return index
+}
+
+func buildStampStore() *handler.StampStore {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("TRAQ_STAMP_PROVIDER")))
+	switch provider {
+	case "", "traq":
+		token := strings.TrimSpace(os.Getenv("TRAQ_BOT_ACCESS_TOKEN"))
+		if token == "" {
+			log.Fatalf("TRAQ_BOT_ACCESS_TOKEN is required when TRAQ_STAMP_PROVIDER is traq (or unset); set TRAQ_STAMP_PROVIDER=fake or disabled for local development without a token")
+		}
+		baseURL := strings.TrimSpace(os.Getenv("TRAQ_API_BASE_URL"))
+		if baseURL == "" {
+			baseURL = handler.DefaultTraQAPIBaseURL
+		}
+		parsed, err := url.Parse(baseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Fatalf("invalid TRAQ_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+		}
+		log.Printf("traQ stamp store enabled (%s)", parsed.Redacted())
+		return handler.NewStampStore(handler.NewHTTPTraQStampFetcher(baseURL, token, nil), handler.StampStoreConfig{})
+	case "fake":
+		log.Printf("traQ stamp store enabled with fake provider")
+		return handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{})
+	case "disabled":
+		log.Printf("traQ stamp store disabled (TRAQ_STAMP_PROVIDER=disabled)")
+		return nil
+	default:
+		log.Fatalf("invalid TRAQ_STAMP_PROVIDER %q: must be traq, fake, or disabled", provider)
+		return nil
+	}
+}
+
+func buildFileStorage() handler.FileStorage {
+	provider := strings.ToLower(strings.TrimSpace(os.Getenv("FILE_STORAGE_PROVIDER")))
+	switch provider {
+	case "", "r2":
+		endpoint := strings.TrimSpace(os.Getenv("R2_ENDPOINT"))
+		if endpoint == "" {
+			if accountID := strings.TrimSpace(os.Getenv("R2_ACCOUNT_ID")); accountID != "" {
+				endpoint = "https://" + accountID + ".r2.cloudflarestorage.com"
+			}
+		}
+		bucket := strings.TrimSpace(os.Getenv("R2_BUCKET"))
+		accessKeyID := strings.TrimSpace(os.Getenv("R2_ACCESS_KEY_ID"))
+		secretAccessKey := strings.TrimSpace(os.Getenv("R2_SECRET_ACCESS_KEY"))
+		if endpoint == "" || bucket == "" || accessKeyID == "" || secretAccessKey == "" {
+			log.Fatalf("R2_ENDPOINT (or R2_ACCOUNT_ID), R2_BUCKET, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY are required when FILE_STORAGE_PROVIDER is r2 (or unset); set FILE_STORAGE_PROVIDER=local or disabled for local development without R2 credentials")
+		}
+		parsed, err := url.Parse(endpoint)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			log.Fatalf("invalid R2_ENDPOINT %q: must be an http or https URL without query or fragment", endpoint)
+		}
+		storage, err := handler.NewR2FileStorage(handler.R2FileStorageConfig{
+			Endpoint:        endpoint,
+			Bucket:          bucket,
+			AccessKeyID:     accessKeyID,
+			SecretAccessKey: secretAccessKey,
+		})
+		if err != nil {
+			log.Fatalf("failed to initialize R2 file storage: %v", err)
+		}
+		log.Printf("file storage enabled with Cloudflare R2 (%s, bucket=%s)", parsed.Redacted(), bucket)
+		return storage
+	case "local":
+		dir := strings.TrimSpace(os.Getenv("FILE_STORAGE_LOCAL_DIR"))
+		if dir == "" {
+			dir = "uploads"
+		}
+		storage, err := handler.NewLocalFileStorage(dir)
+		if err != nil {
+			log.Fatalf("failed to initialize local file storage: %v", err)
+		}
+		log.Printf("file storage enabled with local directory (%s)", dir)
+		return storage
+	case "disabled":
+		log.Printf("file storage disabled (FILE_STORAGE_PROVIDER=disabled)")
+		return nil
+	default:
+		log.Fatalf("invalid FILE_STORAGE_PROVIDER %q: must be r2, local, or disabled", provider)
+		return nil
 	}
 }
 

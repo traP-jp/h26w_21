@@ -40,20 +40,23 @@ func (h *Handler) CreateAnswer(c echo.Context) error {
 	me := currentMember(c)
 	var created answerRow
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
-		// 質問が存在するときだけ 1 行挿入する。
+		var existingQuestionID int32
+		if err := tx.GetContext(ctx, &existingQuestionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
+			return notFoundIfNoRows(err, "Question not found")
+		}
+		now, err := dbNow(ctx, tx)
+		if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, `
 			INSERT INTO qa_answers (question_id, author_id, body, created_at, updated_at)
-			SELECT id, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6) FROM qa_questions WHERE id = ?`,
-			me.traqID, body, questionID)
+			VALUES (?, ?, ?, ?, ?)`,
+			questionID, me.traqID, body, now, now)
 		if err != nil {
 			return err
 		}
-		inserted, err := result.RowsAffected()
-		if err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE qa_questions SET last_activity_at = ? WHERE id = ?`, now, questionID); err != nil {
 			return err
-		}
-		if inserted == 0 {
-			return echo.NewHTTPError(http.StatusNotFound, "Question not found")
 		}
 		id, err := result.LastInsertId()
 		if err != nil {
@@ -65,6 +68,7 @@ func (h *Handler) CreateAnswer(c echo.Context) error {
 	if err != nil {
 		return err
 	}
+	h.notifyVectorIndex()
 	return c.JSON(http.StatusCreated, created.answer())
 }
 
@@ -81,28 +85,58 @@ func (h *Handler) UpdateAnswer(c echo.Context) error {
 
 	ctx := c.Request().Context()
 	me := currentMember(c)
+	// トランザクション内でロック前に非ロック SELECT を行うと MVCC Read View が固定されるため、
+	// 不変の question_id はトランザクション開始前に取得し、ロック取得後に最新の行とリアクションを読む。
+	var questionID int32
+	if err := h.db.GetContext(ctx, &questionID, `SELECT question_id FROM qa_answers WHERE id = ?`, id); err != nil {
+		return notFoundIfNoRows(err, "Answer not found")
+	}
+
 	var saved answerRow
+	var stampsByAnswer map[int32][]StampReaction
+	var bodyChanged bool
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		if err := tx.GetContext(ctx, &questionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
+			return notFoundIfNoRows(err, "Question not found")
+		}
 		var current answerRow
-		err := tx.GetContext(ctx, &current, `SELECT author_id, body FROM qa_answers WHERE id = ? FOR UPDATE`, id)
-		if err != nil {
+		if err := tx.GetContext(ctx, &current, `SELECT id, question_id, author_id, body FROM qa_answers WHERE id = ? FOR UPDATE`, id); err != nil {
 			return notFoundIfNoRows(err, "Answer not found")
 		}
 		if me.traqID != current.AuthorID {
 			return echo.NewHTTPError(http.StatusForbidden, "You cannot change this answer")
 		}
 		if body != current.Body {
-			_, err := tx.ExecContext(ctx, `
-				UPDATE qa_answers SET body = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?`, body, id)
+			bodyChanged = true
+			now, err := dbNow(ctx, tx)
 			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_answers SET body = ?, updated_at = ? WHERE id = ?`, body, now, id); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE qa_questions SET last_activity_at = ? WHERE id = ?`, now, current.QuestionID); err != nil {
 				return err
 			}
 		}
 		saved, err = readAnswer(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		stampsByAnswer, err = loadAnswerStamps(ctx, tx, []int32{id}, me.traqID)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, saved.answer())
+	if bodyChanged {
+		h.notifyVectorIndex()
+	}
+	res := saved.answer()
+	if stamps := stampsByAnswer[id]; stamps != nil {
+		res.Reactions.Stamps = stamps
+	}
+	return c.JSON(http.StatusOK, res)
 }

@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import vue from "@vitejs/plugin-vue";
 import vuetify from "vite-plugin-vuetify";
 import { defineConfig, loadEnv } from "vite-plus";
@@ -11,6 +13,7 @@ export default defineConfig(({ mode }) => {
     plugins: [vue(), vuetify({ autoImport: true })],
     resolve: {
       alias: [
+        { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
         // コードブロックは単色表示のため、全言語の定義は読み込まない。
         { find: /^highlight\.js$/, replacement: "highlight.js/lib/core" },
         // traq-markdown-it と数式プラグインが別々に読み込む ESM 版と CJS 版を一本化する。

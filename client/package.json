@@ -8,6 +8,7 @@
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint . --deny-warnings",
+    "test": "vp test run",
     "dev": "vp dev",
     "build": "vue-tsc --noEmit && vp build",
     "preview": "vp preview"

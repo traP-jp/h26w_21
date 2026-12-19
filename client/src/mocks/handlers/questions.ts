@@ -1,116 +1,283 @@
 import { HttpResponse, http } from "msw/http";
 
-import { apiBase } from "../../lib/api";
-import { DEFAULT_QUESTION_PAGE_SIZE, getDisplayStatus } from "../../lib/question";
-import type {
-  QuestionInterestResponse,
-  QuestionSummary,
-  QuestionsResponse,
-} from "../../types/question";
-import { type MockQuestionRecord, mockQuestions } from "../data/questions";
+import { apiBase } from "@/lib/api";
+import { validPostText } from "@/lib/post";
+import {
+  DEFAULT_QUESTION_PAGE_SIZE,
+  isCategory,
+  isValidTag,
+  MAX_TAG_COUNT,
+  MAX_TAG_LENGTH,
+  normalizeForSearch,
+  MAX_SEARCH_LENGTH,
+  QUESTION_SORTS,
+} from "@/lib/question";
+import {
+  type MockQuestionRecord,
+  markAnswersRead,
+  mockQuestions,
+  questionReactions,
+  viewer,
+} from "@/mocks/data/questions";
+import type { QuestionSummary, QuestionsQuery } from "@/types/question";
 
-function isUnanswered(question: MockQuestionRecord) {
-  return getDisplayStatus(question) === "unanswered";
+import {
+  type Schemas,
+  findQuestion,
+  invalid,
+  parseRawSearchParams,
+  positiveInt,
+  trimUnicodeWhitespace,
+} from "./common";
+
+const DEFAULT_SUGGESTION_LIMIT = 10;
+const MAX_SUGGESTION_LIMIT = 50;
+const MAX_SUGGESTION_QUERY_LENGTH = MAX_TAG_LENGTH;
+const TRAQ_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+function compareCodePoints(a: string, b: string) {
+  const aPoints = Array.from(a, (char) => char.codePointAt(0) ?? 0);
+  const bPoints = Array.from(b, (char) => char.codePointAt(0) ?? 0);
+  const length = Math.min(aPoints.length, bPoints.length);
+  for (let i = 0; i < length; i++) {
+    if (aPoints[i] !== bPoints[i]) return aPoints[i] - bPoints[i];
+  }
+  return aPoints.length - bPoints.length;
 }
 
-function toQuestionSummary(record: MockQuestionRecord): QuestionSummary {
+function parseSuggestionQuery(params: URLSearchParams, requireQuery = false) {
+  for (const key of params.keys()) {
+    if ((key !== "query" && key !== "limit") || params.getAll(key).length > 1) return;
+  }
+
+  const rawQuery = params.get("query");
+  if (requireQuery && rawQuery === null) return;
+  if (rawQuery !== null && !validPostText(rawQuery, MAX_SUGGESTION_QUERY_LENGTH)) return;
+
+  const rawLimit = params.get("limit");
+  const limit = rawLimit !== null ? positiveInt(rawLimit, MAX_SUGGESTION_LIMIT) : undefined;
+  if (rawLimit !== null && !limit) return;
+
   return {
-    id: record.id,
-    title: record.title,
-    status: record.status,
-    category: record.category,
-    author: record.author,
-    answerCount: record.answerCount,
-    interestCount: record.interestCount,
-    interested: record.interested,
+    query: rawQuery !== null ? normalizeForSearch(trimUnicodeWhitespace(rawQuery)) : undefined,
+    limit: limit ?? (rawQuery !== null ? DEFAULT_SUGGESTION_LIMIT : undefined),
   };
 }
 
-function updateQuestionInterest(
-  rawId: string | readonly string[] | undefined,
-  interested: boolean,
-) {
-  const questionId = Number(rawId);
-  const question = mockQuestions.find((item) => item.id === questionId);
-  if (!question) {
-    return HttpResponse.json({ message: "投稿が見つかりません。" }, { status: 404 });
-  }
+function toQuestionSummary({ answers: _answers, ...summary }: MockQuestionRecord): QuestionSummary {
+  return summary;
+}
+
+function updateQuestionInterest(rawId: unknown, interested: boolean) {
+  const question = findQuestion(rawId);
+  if (question instanceof Response) return question;
 
   if (question.interested !== interested) {
     question.interested = interested;
-    question.interestCount = Math.max(0, question.interestCount + (interested ? 1 : -1));
+    question.interestCount += interested ? 1 : -1;
+    question.interestedMembers = interested
+      ? [...question.interestedMembers, viewer]
+      : question.interestedMembers.filter((member) => member.traqId !== viewer.traqId);
+    // 新しく付けた時点までの回答は既読として扱う。
+    if (interested) markAnswersRead(question);
   }
+  return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
+}
 
-  const body: QuestionInterestResponse = {
-    id: question.id,
-    interested: question.interested,
-    interestCount: question.interestCount,
-  };
-  return HttpResponse.json(body);
+function bigrams(text: string): Set<string> {
+  const grams = new Set<string>();
+  for (const token of normalizeForSearch(text).split(/\p{White_Space}+/u)) {
+    const chars = Array.from(token);
+    if (chars.length === 1) {
+      grams.add(chars[0]!);
+    } else {
+      for (let i = 0; i < chars.length - 1; i++) {
+        grams.add(chars[i]! + chars[i + 1]!);
+      }
+    }
+  }
+  return grams;
+}
+
+function vectorScore(queryText: string, question: MockQuestionRecord): number {
+  const normalizedQuery = normalizeForSearch(trimUnicodeWhitespace(queryText));
+  const queryGrams = bigrams(normalizedQuery);
+  if (queryGrams.size === 0) return 0;
+
+  const docs = [`${question.title}\n${question.body}`, ...question.answers.map((a) => a.body)];
+  let best = 0;
+  for (const doc of docs) {
+    const normalizedDoc = normalizeForSearch(doc);
+    if (normalizedDoc.includes(normalizedQuery)) {
+      best = Math.max(best, 1);
+      continue;
+    }
+    const docGrams = bigrams(normalizedDoc);
+    let overlap = 0;
+    for (const gram of queryGrams) {
+      if (docGrams.has(gram)) overlap++;
+    }
+    if (overlap > 0) {
+      best = Math.max(best, overlap / queryGrams.size);
+    }
+  }
+  return best;
+}
+
+function parseQuery(params: URLSearchParams) {
+  const author = params.get("author") ?? undefined;
+  const category = params.get("category") ?? "all";
+  const tags = params.getAll("tag");
+  const fullText = params.get("fullText") ?? undefined;
+  const vectorQuery = params.get("vectorQuery") ?? undefined;
+  const status = params.get("status") ?? undefined;
+  const unanswered = params.get("unanswered");
+  if (fullText !== undefined && vectorQuery !== undefined) return;
+  if (author !== undefined && !TRAQ_ID_PATTERN.test(author)) return;
+  if (fullText !== undefined && !validPostText(fullText, MAX_SEARCH_LENGTH)) return;
+  if (vectorQuery !== undefined && !validPostText(vectorQuery, MAX_SEARCH_LENGTH)) return;
+  const defaultSort = vectorQuery !== undefined ? "relevance" : "newest";
+  const rawSort = params.get("sort") ?? defaultSort;
+  if (rawSort === "relevance" && !vectorQuery) return;
+  const sort = QUESTION_SORTS.find((item) => item.value === rawSort)?.value;
+  if (status !== undefined && status !== "open" && status !== "closed") return;
+  if (unanswered !== null && unanswered !== "true" && unanswered !== "false") return;
+  const page = positiveInt(params.get("page") ?? "1");
+  const pageSize = positiveInt(params.get("pageSize") ?? String(DEFAULT_QUESTION_PAGE_SIZE), 100);
+  if (!page || !pageSize || !sort) return;
+  if (category !== "all" && !isCategory(category)) return;
+  if (tags.length > MAX_TAG_COUNT || !tags.every(isValidTag)) return;
+
+  const query = {
+    author,
+    category,
+    fullText,
+    vectorQuery,
+    status,
+    unanswered: unanswered === null ? undefined : unanswered === "true",
+    tag: tags.length > 0 ? [...new Set(tags)] : undefined,
+    sort,
+    page,
+    pageSize,
+  } satisfies QuestionsQuery;
+  for (const key of params.keys()) {
+    if (!Object.hasOwn(query, key)) return;
+    if (key !== "tag" && params.getAll(key).length > 1) return;
+  }
+  return query;
 }
 
 export const questionHandlers = [
+  http.get(`${apiBase}/api/tags`, ({ request }) => {
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseSuggestionQuery(params);
+    if (!query) return invalid();
+
+    const uniqueTags = [...new Set(mockQuestions.flatMap((q) => q.tags))];
+    const needle = query.query;
+    const matched =
+      needle !== undefined
+        ? uniqueTags.filter((tag) => normalizeForSearch(tag).includes(needle))
+        : uniqueTags;
+    matched.sort(compareCodePoints);
+
+    return HttpResponse.json<Schemas["TagList"]>({
+      items: query.limit !== undefined ? matched.slice(0, query.limit) : matched,
+    });
+  }),
+  http.get(`${apiBase}/api/authors`, ({ request }) => {
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseSuggestionQuery(params, true);
+    if (!query || query.query === undefined) return invalid();
+
+    const byId = new Map<string, Schemas["MemberProfile"]>();
+    for (const q of mockQuestions) {
+      if (!byId.has(q.author.traqId)) byId.set(q.author.traqId, q.author);
+    }
+    const needle = query.query;
+    const matched = [...byId.values()]
+      .filter(
+        (author) =>
+          normalizeForSearch(author.traqId).includes(needle) ||
+          normalizeForSearch(author.displayName).includes(needle),
+      )
+      .sort((a, b) => compareCodePoints(a.traqId, b.traqId));
+
+    return HttpResponse.json<Schemas["AuthorList"]>({
+      items: query.limit !== undefined ? matched.slice(0, query.limit) : matched,
+    });
+  }),
   http.get(`${apiBase}/api/questions`, ({ request }) => {
-    const params = new URL(request.url).searchParams;
-    const keyword = (params.get("keyword") ?? "").trim().toLowerCase();
-    const category = params.get("category") ?? "all";
-    const tab = params.get("tab") ?? "timeline";
-    const level = params.get("level") ?? "all";
-    const status = params.get("status") ?? "all";
-    const sort = params.get("sort") ?? "updated";
-    const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
-    const pageSize = Math.max(
-      1,
-      Number.parseInt(params.get("pageSize") ?? "", 10) || DEFAULT_QUESTION_PAGE_SIZE,
-    );
-
-    const filtered = mockQuestions.filter((item) => {
-      if (category !== "all" && item.category !== category) return false;
-      if (level !== "all" && item.level !== level) return false;
-      if (status !== "all" && getDisplayStatus(item) !== status) return false;
-      if (tab === "unanswered" && !isUnanswered(item)) return false;
-      if (tab === "unresolved" && item.status !== "open") return false;
-      if (tab === "assigned" && !item.assignedToMe) return false;
-
-      return (
-        !keyword ||
-        `${item.title} ${item.category} @${item.author.traqId}`.toLowerCase().includes(keyword)
+    const params = parseRawSearchParams(request.url);
+    if (!params) return invalid();
+    const query = parseQuery(params);
+    if (!query) return invalid();
+    const { author, category, tag, sort, page, pageSize } = query;
+    const terms = query.fullText
+      ? trimUnicodeWhitespace(query.fullText)
+          .split(/\p{White_Space}+/u)
+          .filter(Boolean)
+          .map(normalizeForSearch)
+      : undefined;
+    const vectorScores = new Map<number, number>();
+    const filtered = mockQuestions.filter((q) => {
+      if (author && q.author.traqId !== author) return false;
+      if (category !== "all" && q.category !== category) return false;
+      if (tag && !tag.every((t) => q.tags.includes(t))) return false;
+      if (query.status && q.status !== query.status) return false;
+      if (query.unanswered !== undefined && query.unanswered !== (q.answerCount === 0))
+        return false;
+      if (query.vectorQuery) {
+        const score = vectorScore(query.vectorQuery, q);
+        if (score <= 0) return false;
+        vectorScores.set(q.id, score);
+        return true;
+      }
+      if (!terms) return true;
+      const texts = [q.title, q.body, ...q.answers.map((answer) => answer.body)].map(
+        normalizeForSearch,
       );
+      return terms.every((term) => texts.some((text) => text.includes(term)));
+    });
+    filtered.sort((a, b) => {
+      if (sort === "relevance") {
+        const diff = (vectorScores.get(b.id) ?? 0) - (vectorScores.get(a.id) ?? 0);
+        if (diff) return diff;
+      }
+      if (sort === "updated" && a.lastActivityAt !== b.lastActivityAt) {
+        const diff = Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt);
+        if (diff) return diff;
+      }
+      if (sort === "answers" && a.answerCount !== b.answerCount)
+        return b.answerCount - a.answerCount;
+      if (sort === "interest" && a.interestCount !== b.interestCount)
+        return b.interestCount - a.interestCount;
+      return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;
     });
 
-    switch (sort) {
-      case "newest":
-        filtered.sort((a, b) => b.id - a.id);
-        break;
-      case "interest":
-        filtered.sort((a, b) => b.interestCount - a.interestCount);
-        break;
-      case "answers":
-        filtered.sort((a, b) => b.answerCount - a.answerCount);
-        break;
-      case "updated":
-      default:
-        filtered.sort((a, b) => b.updateSequence - a.updateSequence);
-        break;
-    }
-
-    const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-    const body: QuestionsResponse = {
-      items: paged.map(toQuestionSummary),
+    return HttpResponse.json<Schemas["QuestionPage"]>({
+      items: filtered.slice((page - 1) * pageSize, page * pageSize).map(toQuestionSummary),
       total: filtered.length,
       page,
       pageSize,
-      unansweredCount: mockQuestions.filter(isUnanswered).length,
-    };
-
-    return HttpResponse.json(body);
+      unansweredCount: mockQuestions.filter((q) => q.status === "open" && q.answerCount === 0)
+        .length,
+    });
   }),
 
-  http.post(`${apiBase}/api/questions/:id/interest`, ({ params }) => {
-    return updateQuestionInterest(params.id, true);
-  }),
+  http.post(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
+    updateQuestionInterest(params.id, true),
+  ),
+  http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) =>
+    updateQuestionInterest(params.id, false),
+  ),
 
-  http.delete(`${apiBase}/api/questions/:id/interest`, ({ params }) => {
-    return updateQuestionInterest(params.id, false);
+  http.post(`${apiBase}/api/questions/:id/read`, ({ params }) => {
+    const question = findQuestion(params.id);
+    if (question instanceof Response) return question;
+    if (question.interested) markAnswersRead(question);
+    return HttpResponse.json<Schemas["QuestionReactions"]>(questionReactions(question));
   }),
 ];

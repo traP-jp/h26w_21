@@ -1,10 +1,19 @@
 openapi: 3.1.0
 info:
   title: traP 知恵袋 API
-  version: 0.1.0
+  version: 0.2.0
   description: |
+    Go サーバー、フロントエンド、MSW の機能ごとの実装状況は docs/backend-api.md を参照。
     知恵袋のすべての操作は、サーバーが特定した traP 部員として実行する。
     ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
+    質問と回答の編集履歴は保持しない。作成日時と最終更新日時を返す。
+    タイトル・本文・カテゴリ・タグ（順序を含む）・開閉状態が実際に変わったときにその投稿の updatedAt を更新する。
+    カテゴリ・タグの変更と手動・自動クローズでは lastActivityAt を更新しない。
+    編集が重なった項目は後から保存した値を採用する。タグは配列全体を 1 項目として扱う。
+    クローズ後も回答の投稿、質問・回答・タグの編集、リアクションができる。いずれの操作でも質問は再開しない。
+    質問詳細では質問と各回答の permissions で投稿者本人かどうかと質問を閉じられるかを示す。
+    全部員が行える回答の投稿、タグの編集、「気になる」とスタンプの付与・取り消しには個別の権限フラグを設けない。
+    サーバーは各操作の実行時に部員資格を確認し、本人に限る操作では投稿者と照合する。
 servers:
   - url: http://localhost:8080
 paths:
@@ -12,10 +21,12 @@ paths:
     get:
       operationId: getMe
       summary: 自分のプロフィールを取得する
-      description: 表示名を設定するまでは traQ ID を表示名として返す。
+      description: |
+        表示名を設定するまでは traQ ID を表示名として返し、bio は空文字列を返す。
+        認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
       responses:
         '200':
-          $ref: '#/components/responses/MemberProfile'
+          $ref: '#/components/responses/MemberProfileDetail'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -24,8 +35,11 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     patch:
       operationId: updateMe
-      summary: 自分の表示名を変更する
-      description: 変更した表示名は、過去に投稿した質問と回答にも反映される。
+      summary: 自分のプロフィールを変更する
+      description: |
+        表示名または bio のうち指定した項目だけを更新する。変更した表示名は、過去に投稿した質問と回答にも反映される。
+        指定しなかった項目は現在の値を維持する（プロフィール未登録の状態で bio のみ更新した場合は displayName に traQ ID が保存され、displayName のみ更新した場合は bio は空文字列のままになる）。
+        認証ヘッダーの traQ ID が traQ 上に実在するアカウントかの確認は行わない。
       requestBody:
         required: true
         content:
@@ -34,7 +48,43 @@ paths:
               $ref: '#/components/schemas/UpdateMeRequest'
       responses:
         '200':
-          $ref: '#/components/responses/MemberProfile'
+          $ref: '#/components/responses/MemberProfileDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/me/interests:
+    get:
+      operationId: listMyInterests
+      summary: 自分が「気になる」を付けている質問の一覧を取得する
+      description: |
+        閲覧者自身が「気になる」を付けている質問をページ単位で返す。
+        未読回答がある質問（unreadCount > 0）を先頭にし、同じグループ内は lastActivityAt 降順、createdAt 降順、id 降順で並べてからページを分ける。
+        該当する質問がない場合や最終ページを超えた場合も 200 で空の items とページ情報・集計値を返す。
+      parameters:
+        - name: page
+          in: query
+          description: 1 以上の整数。空文字、不正な値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/PageNumber'
+        - name: pageSize
+          in: query
+          description: 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/PageSize'
+      responses:
+        '200':
+          description: 自分が「気になる」を付けている質問一覧とページ情報・未読総数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterestedQuestionPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -43,30 +93,449 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/members/{traqId}:
+    parameters:
+      - name: traqId
+        in: path
+        required: true
+        description: traQ の固定アカウント名（先頭の @ を除く）。大文字と小文字を区別する。形式が不正なら 400 になる。
+        schema:
+          $ref: '#/components/schemas/TraqId'
+    get:
+      operationId: getMember
+      summary: 指定した部員のプロフィールを取得する
+      description: |
+        指定した traQ ID の現在のプロフィールを返す。大文字と小文字を区別する。
+        traQ 上に実在するアカウントかの確認は行わず、プロフィール未設定の部員を含め traQ ID の形式が正しければ displayName を指定された traQ ID、bio を空文字列として 200 を返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberProfileDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/tags:
+    get:
+      operationId: listTags
+      summary: 使用中のタグの一覧または入力補完候補を取得する
+      description: |
+        query と limit をどちらも省略すると使用中のタグを全件返す。query を省略して limit だけを指定すると先頭から指定件数まで返す。
+        query を指定するとタグ名に部分一致する候補を既定で 10 件まで返す。
+        照合時は大文字と小文字を区別しない。元の表記が異なるタグは別の候補として扱う。
+        重複を除き、タグ名の Unicode コードポイント昇順で並べてから件数を制限する。
+        該当なしなら 200 で items は空配列。選択したタグはそのまま質問一覧の tag に指定できる。
+        一覧にないタグも質問に追加できる。
+      parameters:
+        - name: query
+          in: query
+          description: '表示用の先頭の # を除いたタグ名の一部。先頭の # などの記号は自動除去せず、そのまま部分一致で照合する。'
+          schema:
+            $ref: '#/components/schemas/SuggestionQuery'
+          example: vu
+        - name: limit
+          in: query
+          description: |
+            返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+            空文字、不正な値、範囲外の値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/SuggestionLimit'
+      responses:
+        '200':
+          description: 使用中のタグの一覧または入力補完候補
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagList'
+              example:
+                items: [Vue, Vuetify]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/authors:
+    get:
+      operationId: listAuthors
+      summary: 質問者の入力補完候補を取得する
+      description: |
+        開閉を問わず質問を投稿した部員のうち、traQ ID または現在の表示名に query が部分一致する人を返す。
+        照合時は大文字と小文字を区別しない。回答だけを投稿した部員は含めない。
+        traQ ID ごとに 1 件にまとめ、元の ID の Unicode コードポイント昇順で並べてから件数を制限する。
+        表示名が同じでも ID が異なる人は別の候補として返す。該当なしなら 200 で items は空配列。
+        選択した候補の traqId を質問一覧の author に指定する。
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: traQ ID（先頭の @ を除く）または表示名の一部。先頭の @ などの記号は自動除去せず、そのまま部分一致で照合する。
+          schema:
+            $ref: '#/components/schemas/SuggestionQuery'
+          example: ali
+        - name: limit
+          in: query
+          description: |
+            返す件数の上限。省略時は 10 件。
+            空文字、不正な値、範囲外の値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/SuggestionLimit'
+            default: 10
+      responses:
+        '200':
+          description: 質問者の入力補完候補
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorList'
+              example:
+                items:
+                  - { traqId: alice, displayName: Alice }
+                  - { traqId: alice2, displayName: Alice }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/stamps:
+    get:
+      operationId: listStamps
+      summary: traQ スタンプの一覧または入力補完候補を取得する
+      description: |
+        traQ に登録されているスタンプの一覧または入力補完候補を返す。
+        query と limit をどちらも省略すると全件を name の Unicode コードポイント昇順（同順位は id 昇順）で返す。
+        query を省略して limit だけを指定すると先頭から指定件数まで返す。
+        query を指定すると既定で 10 件まで返す。照合時は大文字と小文字を区別せず、先頭の : などの記号は自動除去せずそのまま照合する。
+        match は query 指定時のみ指定でき、query なしで match を指定すると 400 になる。
+        match=prefix は前方一致のみを name 昇順で返す。
+        match=partial（省略時の既定値）は部分一致する候補を完全一致、前方一致、部分一致の優先順（同順位内は name 昇順）で返す。
+        該当なしなら 200 で items は空配列。
+      parameters:
+        - name: query
+          in: query
+          description: 'スタンプ名の一部。先頭の : などの記号は自動除去せずそのまま照合する。'
+          schema:
+            $ref: '#/components/schemas/SuggestionQuery'
+          example: go
+        - name: match
+          in: query
+          description: |
+            query の一致方式。query 指定時のみ使用でき、省略時は partial。
+            query を指定せずに match を指定した場合や、空文字・未定義の値・複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/StampMatchMode'
+            default: partial
+        - name: limit
+          in: query
+          description: |
+            返す件数の上限。query 指定時は既定で 10 件、query も limit も省略した場合は全件返す。
+            空文字、不正な値、範囲外の値、複数指定は 400 になる。
+          schema:
+            $ref: '#/components/schemas/SuggestionLimit'
+      responses:
+        '200':
+          description: traQ スタンプの一覧または入力補完候補
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StampList'
+              example:
+                items:
+                  - id: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+                    name: thumbsup
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/stamps/{stampId}/image:
+    parameters:
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
+    get:
+      operationId: getStampImage
+      summary: traQ スタンプの画像を取得する
+      description: |
+        指定されたスタンプ ID の画像を traQ から中継して返す。
+        ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+      responses:
+        '200':
+          description: スタンプの画像バイナリ
+          headers:
+            Cache-Control:
+              description: ブラウザーキャッシュ制御ヘッダー（private, max-age=86400）
+              schema:
+                type: string
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/files:
+    post:
+      operationId: uploadFile
+      summary: ファイルをアップロードする
+      description: |
+        質問や回答に添付するファイルをアップロードし、メタデータを返す。
+        multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定、空ファイル（0 バイト）は 400 になる。
+        ファイル種別は制限せず全形式を受け付ける。1 ファイルの上限は 30 MiB で、超過時は 413 になる。
+        返された id を使って質問・回答の Markdown 本文に {origin}/files/{id} を記載することで、traq-markdown-it の埋め込みファイル抽出と連携できる。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: アップロードするファイル（1 バイト以上 30 MiB 以下）
+      responses:
+        '201':
+          description: アップロードしたファイルのメタデータ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/FilePayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/FileId'
+    get:
+      operationId: getFile
+      summary: ファイル本体を取得する
+      description: |
+        指定されたファイル ID のバイナリ本体をストレージから中継して返す。
+        Stored XSS 対策として常に Content-Disposition: attachment、X-Content-Type-Options: nosniff、Content-Security-Policy: default-src 'none'; sandbox を付与する。
+        ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+      responses:
+        '200':
+          description: ファイルのバイナリ本体
+          headers:
+            Cache-Control:
+              description: ブラウザーキャッシュ制御ヘッダー（private, max-age=86400）
+              schema:
+                type: string
+            Content-Disposition:
+              description: ダウンロードを強制する Content-Disposition ヘッダー（attachment; filename=...）
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: MIME スニッフィング防止ヘッダー（nosniff）
+              schema:
+                type: string
+            Content-Security-Policy:
+              description: スクリプト実行等を禁止するサンドボックスヘッダー（default-src 'none'; sandbox）
+              schema:
+                type: string
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteFile
+      summary: 自分がアップロードしたファイルを削除する
+      description: |
+        指定されたファイルのメタデータと本体を削除する。
+        アップロードした本人以外は 403、存在しない場合は 404 になる。
+      responses:
+        '204':
+          description: 削除完了
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/files/{fileId}/meta:
+    parameters:
+      - $ref: '#/components/parameters/FileId'
+    get:
+      operationId: getFileMeta
+      summary: ファイルのメタデータを取得する
+      description: 指定されたファイル ID のファイル名、MIME タイプ、サイズ、アップロード者情報、削除権限を返す。
+      responses:
+        '200':
+          description: ファイルのメタデータ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/questions:
     get:
       operationId: listQuestions
-      summary: 質問一覧を取得する
+      summary: 質問を検索して一覧を取得する
       description: |
-        開いている質問と閉じた質問を返す。気になる順では人数の降順で並べてからページに分ける。
-        気になる順で同数の場合と新着順では、作成日時と質問 ID の降順で返す。
+        開いている質問と閉じた質問を対象に、指定した条件をすべて満たす質問を返す。
+        tag を除く同じパラメータの複数指定や不正な値は 400 になる。該当する質問がなければ空の一覧を返す。
+        fullText と vectorQuery は同時に指定できない。どちらも省略した場合も他の絞り込み条件を適用する。
+        fullText は前後の空白を除き、連続する空白文字（半角・全角スペースなど）で分割して字句で OR 検索する。
+        大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別したうえで、いずれかの語が検索対象に部分一致する質問を返す。
+        vectorQuery は質問のタイトル・本文・回答本文を対象に意味的な近さでベクトル検索し、一定の類似度を満たす質問を返す。
+        カテゴリ ID・タグ名・投稿者情報は fullText と vectorQuery の対象外。絞り込みには category、tag、author を使う。
+        絞り込み、並べ替え、ページ分割の順に処理する。
+        sort 省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest になる。fullText と vectorQuery をどちらも指定せずに sort=relevance を指定すると 400 になる。
+        指定した並び順で同順位の場合は作成日時の降順、さらに同時刻なら質問 ID の降順で返す。
         最終ページを超えた場合も指定したページと総件数を返し、items は空の配列になる。
       parameters:
+        - name: fullText
+          in: query
+          description: |
+            タイトル・質問本文・すべての回答本文を横断して OR 検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+            照合ルールで同じとみなす語が重複しているときは 1 種類にまとめる。
+            複数の回答に一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+            sort=relevance では、一致した語の種類数が多い順に並べ、同じ場合はタイトル・質問本文・すべての回答本文で一致した合計件数が多い質問を優先する。
+            vectorQuery と同時に指定すると 400 になる。
+          schema:
+            $ref: '#/components/schemas/SearchText'
+          example: 'Vue TypeScript'
+        - name: vectorQuery
+          in: query
+          description: |
+            タイトル・質問本文・すべての回答本文を対象にベクトル検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
+            複数の回答が一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
+            fullText と同時に指定すると 400 になる。ベクトル検索機能が利用できない場合は 503 を返す。
+          schema:
+            $ref: '#/components/schemas/SearchText'
+          example: 'テスト用コンテナを共有する方法'
+        - name: author
+          in: query
+          description: |
+            質問者の traQ ID を @ なしで指定し、大文字と小文字を区別して完全一致で絞り込む。
+            表示名と回答者は対象外。形式が不正なら 400、該当する質問がなければ 200 で items は空配列、total は 0。
+          schema:
+            $ref: '#/components/schemas/TraqId'
+          example: alice
+        - name: category
+          in: query
+          description: カテゴリ ID の完全一致で絞り込む。省略時と all は全カテゴリが対象。未定義の値は 400 になる。
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/Category'
+              - type: string
+                const: all
+          example: programming
+        - name: tag
+          in: query
+          description: |
+            指定したタグをすべて持つ質問だけを AND 検索で返す。大文字と小文字を区別して完全一致で検索する。
+            複数のタグを指定できる（例: ?tag=Vue&tag=TypeScript）。
+            同じタグを重複して指定した場合は重複を除いて検索する。
+            重複を含めて 51 回以上指定した場合や、空文字・不正な形式のタグが含まれる場合は 400 になる。
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items:
+              $ref: '#/components/schemas/Tag'
+        - name: status
+          in: query
+          description: open は受付中、closed はクローズ済みの質問を返す。省略時は両方を含む。
+          schema:
+            $ref: '#/components/schemas/QuestionStatus'
+        - name: unanswered
+          in: query
+          description: |
+            true は回答が 0 件、false は 1 件以上の質問を返す。省略時は回答数を問わない。
+            クエリでは小文字の true と false のみ受け付け、1、0、TRUE などは 400 になる。
+            開閉状態とは独立した条件。未回答タブでは status=open と unanswered=true を併用する。
+          schema:
+            type: boolean
         - name: page
           in: query
+          description: 1 以上の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageNumber'
         - name: pageSize
           in: query
+          description: 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。
           schema:
             $ref: '#/components/schemas/PageSize'
         - name: sort
           in: query
-          description: newest は新着順。interest は気になる順。未指定時は newest。不正な値や複数指定は 400 になる。
+          description: |
+            newest は作成日時、updated は最終活動日時（lastActivityAt）、
+            interest は「気になる」の人数、answers は回答数、relevance は検索の関連度の降順。
+            省略時は fullText または vectorQuery 指定時のみ relevance、それ以外は newest。
+            fullText と vectorQuery をどちらも指定せずに relevance を選ぶと 400 になる。
           schema:
             type: string
-            enum: [newest, interest]
-            default: newest
+            enum: [newest, updated, interest, answers, relevance]
       responses:
         '200':
           description: 質問一覧とページ情報
@@ -82,29 +551,59 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     post:
       operationId: createQuestion
       summary: 質問を投稿する
-      description: 成功したリクエストごとに状態が open の新しい質問を作成する。
+      description: |
+        タイトル、本文、カテゴリ ID の 3 項目が必須。
+        検索専用の all や未定義のカテゴリ ID は 400 になる。タグを省略した場合は空配列として扱う。
+        成功したリクエストごとに新しい質問を作成する。詳細画面への遷移にはレスポンスの id を使う。
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateQuestionRequest'
+            example:
+              title: Vue の型定義について
+              body: 型を共有する方法を教えてください。
+              category: programming
+              tags: [Vue, TypeScript]
       responses:
         '201':
-          description: 作成した質問
+          description: 作成した質問。初期状態は open で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Question'
+              example:
+                id: 42
+                title: Vue の型定義について
+                body: 型を共有する方法を教えてください。
+                category: programming
+                tags: [Vue, TypeScript]
+                status: open
+                answerCount: 0
+                author: { traqId: alice, displayName: Alice }
+                createdAt: '2026-12-15T01:00:00.000000Z'
+                updatedAt: '2026-12-15T01:00:00.000000Z'
+                lastActivityAt: '2026-12-15T01:00:00.000000Z'
+                interested: true
+                interestCount: 1
+                interestedMembers:
+                  - { traqId: alice, displayName: Alice }
+                unreadCount: 0
+                stamps: []
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/questions/{questionId}:
@@ -113,10 +612,14 @@ paths:
     get:
       operationId: getQuestion
       summary: 質問詳細と回答を取得する
-      description: 回答は作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+      description: |
+        クローズ後に投稿された回答も含め、作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
+        質問の編集と各回答へのハートは質問の permissions.isAuthor、回答の編集はその回答の permissions.isAuthor で判定する。
+        クローズ後も本人の判定は変わらず、質問の permissions.canClose は false になる。
+        この操作だけでは既読状態は更新されない。既読にするには POST /api/questions/{questionId}/read を呼び出す。
       responses:
         '200':
-          description: 質問詳細と閲覧者の操作権限
+          description: 質問本体と回答一覧、それぞれに対する閲覧者の操作権限
           content:
             application/json:
               schema:
@@ -134,7 +637,11 @@ paths:
     patch:
       operationId: updateQuestion
       summary: 自分の質問を編集する
-      description: 投稿者本人が指定した項目だけを更新する。項目ごとに後から保存した値を採用する。
+      description: |
+        質問の開閉を問わず、質問者本人がタイトル、本文、カテゴリのうち指定した項目だけを更新する。タグは別の操作で編集する。
+        検索専用の all や未定義のカテゴリ ID は 400 になる。
+        タイトルまたは本文が変わると updatedAt と lastActivityAt を更新する。カテゴリだけの変更では updatedAt のみ更新する。
+        指定した値がすべて現在と同じ場合は updatedAt と lastActivityAt を維持する。
       requestBody:
         required: true
         content:
@@ -152,15 +659,18 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /api/questions/{questionId}/status:
-    patch:
-      operationId: updateQuestionStatus
-      summary: 質問を閉じる、または再開する
+  /api/questions/{questionId}/tags:
+    put:
+      operationId: replaceQuestionTags
+      summary: 質問のタグを置き換える
       description: |
-        質問者または管理者が状態を変更できる。閉じた質問も閲覧、新規回答、本人による編集を続けられる。
-        現在と同じ状態を指定すると 200 を返し、更新日時は維持する。
+        質問の開閉を問わず、全部員が編集できる。指定した配列で全件を置き換え、空配列ならすべて外す。
+        指定順を保存し、順序だけの変更を含め配列が変わった場合は updatedAt のみ更新する。
+        同じ配列の再送では updatedAt を維持する。タグの変更では lastActivityAt は変わらない。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -168,10 +678,41 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateQuestionStatusRequest'
+              $ref: '#/components/schemas/ReplaceQuestionTagsRequest'
       responses:
         '200':
           $ref: '#/components/responses/UpdatedQuestion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/close:
+    post:
+      operationId: closeQuestion
+      summary: 自分の質問を閉じる
+      description: |
+        手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
+        open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
+        既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+        クローズ後も回答や編集ができ、日時の更新条件は変わらない。
+        手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
+      parameters:
+        - $ref: '#/components/parameters/QuestionId'
+      responses:
+        '200':
+          description: 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosedQuestion'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -188,10 +729,13 @@ paths:
     post:
       operationId: addQuestionInterest
       summary: 質問に「気になる」を付ける
-      description: 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。
+      description: |
+        閲覧者自身の「気になる」を付ける。新たに付けた時点までに存在する回答は既読扱いとなり、unreadCount は 0 から始まる。
+        既に付けている状態で再送しても、付けた日時と既読状態（unreadCount）を維持したまま現在の状態を返す。
+        質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
       responses:
         '200':
-          $ref: '#/components/responses/UpdatedQuestionInterest'
+          $ref: '#/components/responses/UpdatedQuestionReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -205,10 +749,12 @@ paths:
     delete:
       operationId: removeQuestionInterest
       summary: 質問の「気になる」を外す
-      description: 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。
+      description: |
+        閲覧者自身の「気になる」を外す。取り消し後は interested が false、unreadCount が 0 になる。
+        付けていない場合も現在の状態を返す。スタンプには影響しない。
       responses:
         '200':
-          $ref: '#/components/responses/UpdatedQuestionInterest'
+          $ref: '#/components/responses/UpdatedQuestionReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -219,20 +765,72 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /api/questions/{questionId}/interested-members:
-    get:
-      operationId: listInterestedMembers
-      summary: 質問に「気になる」を付けている部員を取得する
-      description: 認証済みの部員なら誰でも取得できる。traQ ID の昇順で全員を返す。付けている部員がいない場合、items は空の配列になる。
-      parameters:
-        - $ref: '#/components/parameters/QuestionId'
+  /api/questions/{questionId}/read:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+    post:
+      operationId: markQuestionRead
+      summary: 質問の未読回答を既読にする
+      description: |
+        閲覧者自身が「気になる」を付けている質問について、呼び出し時点までに存在するすべての回答を既読にし、unreadCount を 0 にする。
+        「気になる」を付けていない質問に対して呼び出した場合も、状態を変更せずに 200 で現在の QuestionReactions を返す。
+        質問の updatedAt と lastActivityAt は変わらない。
       responses:
         '200':
-          description: 「気になる」を付けている部員の一覧
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InterestedMembers'
+          $ref: '#/components/responses/UpdatedQuestionReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/questions/{questionId}/stamps/{stampId}:
+    parameters:
+      - $ref: '#/components/parameters/QuestionId'
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
+    post:
+      operationId: addQuestionStamp
+      summary: 質問にスタンプを付ける
+      description: |
+        同じ部員が同じ質問に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
+        質問者自身も、質問の開閉を問わず操作できる。
+        サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+        操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプや「気になる」には影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: removeQuestionStamp
+      summary: 質問に自分が付けたスタンプを取り消す
+      description: |
+        指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
+        traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+        他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
+        他のスタンプや「気になる」には影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedQuestionReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -247,7 +845,11 @@ paths:
     post:
       operationId: createAnswer
       summary: 質問に回答を投稿する
-      description: 質問者自身も回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+      description: |
+        質問の開閉を問わず、質問者を含む全部員が回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
+        質問の answerCount を 1 増やし、lastActivityAt を更新する。status と質問の updatedAt は変わらない。
+        回答者以外の「気になる」を付けている部員では、この質問の unreadCount が 1 増える。
+        質問者は回答の通知を受け取る。
       parameters:
         - $ref: '#/components/parameters/QuestionId'
       requestBody:
@@ -271,13 +873,17 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/answers/{answerId}:
     patch:
       operationId: updateAnswer
       summary: 自分の回答を編集する
-      description: 投稿者本人が本文を更新できる。後から保存した本文を採用する。
+      description: |
+        質問の開閉を問わず、回答者本人が本文を更新できる。後から保存した本文を採用する。
+        本文が変わった場合は回答の updatedAt と質問の lastActivityAt を更新する。質問の status と updatedAt は変わらない。
       parameters:
         - $ref: '#/components/parameters/AnswerId'
       requestBody:
@@ -293,6 +899,97 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Answer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/answers/{answerId}/heart:
+    parameters:
+      - $ref: '#/components/parameters/AnswerId'
+    post:
+      operationId: addAnswerHeart
+      summary: 回答にハートを付ける
+      description: 質問者本人だけが、自分の回答を含む各回答にハートを 1 つ付けられる。付与済みでも 200 で hearted が true の状態を返す。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: removeAnswerHeart
+      summary: 回答のハートを取り消す
+      description: 質問者本人だけがハートを取り消せる。ハートが付いていなくても 200 で hearted が false の状態を返す。スタンプには影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/answers/{answerId}/stamps/{stampId}:
+    parameters:
+      - $ref: '#/components/parameters/AnswerId'
+      - name: stampId
+        in: path
+        required: true
+        description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+        schema:
+          $ref: '#/components/schemas/StampId'
+    post:
+      operationId: addAnswerStamp
+      summary: 回答にスタンプを付ける
+      description: |
+        同じ部員が同じ回答に同じスタンプを複数回、または複数種類の traQ スタンプを付けられる。1 回の操作で 1 種類を 1 回分追加する。
+        サーバーは stampId が traQ に存在するスタンプかを確認し、存在しない場合は 404 を返す。
+        操作後は対象スタンプの count が 1 増え、stamped は true になり、members の自分の要素の count が 1 増える（未付与なら末尾に追加される）。他のスタンプやハートには影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: removeAnswerStamp
+      summary: 回答に自分が付けたスタンプを取り消す
+      description: |
+        指定したスタンプのうち、自分が付けた分をすべて取り消す。自分が付けていない場合も回数を変えず 200 を返す。
+        traQ 側で後から削除されたスタンプでも取り消せるよう、削除時は traQ への存在確認を行わない。
+        他の部員の分が残っていれば stamped は false になり、members から自分の要素が除かれる。合計回数が 0 になれば対象を stamps から除く。
+        他のスタンプやハートには影響しない。
+      responses:
+        '200':
+          $ref: '#/components/responses/UpdatedAnswerReactions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -317,27 +1014,40 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/PostId'
+    FileId:
+      name: fileId
+      in: path
+      required: true
+      description: ハイフン付き 36 文字の UUID。形式が不正なら 400 を返し、大文字は小文字に正規化して扱う。
+      schema:
+        $ref: '#/components/schemas/FileId'
   responses:
-    MemberProfile:
-      description: 自分の現在のプロフィール
+    MemberProfileDetail:
+      description: 部員の現在のプロフィール
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/MemberProfile'
+            $ref: '#/components/schemas/MemberProfileDetail'
     UpdatedQuestion:
       description: 保存した質問
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Question'
-    UpdatedQuestionInterest:
-      description: 操作後の「気になる」の状態と人数
+    UpdatedQuestionReactions:
+      description: 操作後の質問のリアクション
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/QuestionInterest'
+            $ref: '#/components/schemas/QuestionReactions'
+    UpdatedAnswerReactions:
+      description: 操作後の回答のリアクション
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AnswerReactions'
     BadRequest:
-      description: ID、ページ指定、JSON、または入力値が不正
+      description: ID、検索条件、ページ指定、JSON、または入力値が不正
       content:
         application/json:
           schema:
@@ -355,7 +1065,19 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
     NotFound:
-      description: 指定された質問または回答が存在しない
+      description: 指定された質問、回答、スタンプ、またはファイルが存在しない
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    PayloadTooLarge:
+      description: リクエストボディが 1 MiB を超えている
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    FilePayloadTooLarge:
+      description: アップロードされたファイルが 30 MiB を超えている
       content:
         application/json:
           schema:
@@ -366,12 +1088,35 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+    ServiceUnavailable:
+      description: ベクトル検索、スタンプ連携、またはファイルストレージなどの依存機能が一時的に利用できない、または未設定
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
   schemas:
     PostId:
       type: integer
       format: int32
       minimum: 1
       maximum: 2147483647
+    SuggestionQuery:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+      description: 前後の空白を含め 32 文字以内。前後の空白を除き、分割せずに照合する。空文字、空白のみ、上限超過、複数指定は 400 になる。
+    SuggestionLimit:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 50
+    SearchText:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+      description: 前後の空白を含めて 500 文字以内。空文字、空白のみ、上限を超えた指定は 400 になる。
     PageNumber:
       type: integer
       format: int32
@@ -393,6 +1138,10 @@ components:
       maxLength: 32
       description: 知恵袋で本人が設定する名前。同じ名前を複数の部員が使える。
       pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    Bio:
+      type: string
+      maxLength: 1000
+      description: 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。
     QuestionTitle:
       type: string
       minLength: 1
@@ -404,6 +1153,12 @@ components:
       maxLength: 20000
       description: Markdown の文字列。改行と空白を保持する。
       pattern: "[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    TraqId:
+      type: string
+      description: traQ の固定アカウント名。先頭の @ は含めない。
+      minLength: 1
+      maxLength: 32
+      pattern: '^[A-Za-z0-9_-]+$'
     MemberProfile:
       type: object
       required: [displayName, traqId]
@@ -411,29 +1166,89 @@ components:
         displayName:
           $ref: '#/components/schemas/DisplayName'
         traqId:
-          type: string
-          description: traQ の固定アカウント名。
-          minLength: 1
-          maxLength: 32
-    UpdateMeRequest:
+          $ref: '#/components/schemas/TraqId'
+    MemberProfileDetail:
       type: object
-      additionalProperties: false
-      required: [displayName]
+      required: [displayName, traqId, bio]
       properties:
         displayName:
           $ref: '#/components/schemas/DisplayName'
+        traqId:
+          $ref: '#/components/schemas/TraqId'
+        bio:
+          $ref: '#/components/schemas/Bio'
+    AuthorList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/MemberProfile'
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        displayName:
+          $ref: '#/components/schemas/DisplayName'
+        bio:
+          $ref: '#/components/schemas/Bio'
+    Category:
+      type: string
+      enum: [creation, programming, study, life, relationship, other]
+      description: |
+        質問に指定するカテゴリ ID。大文字と小文字を区別する。
+        各 ID と表示名の対応は次のとおり。
+        - creation: 創作・アイデア
+        - programming: プログラミング
+        - study: 学業・研究
+        - life: 趣味・生活
+        - relationship: 交流・traP
+        - other: その他
+    Tag:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: "^[^#\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000](?:.*[^\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000])?$"
+      not:
+        pattern: "[\r\n\u0085\u2028\u2029]"
+      description: '表示用の先頭の # と前後の空白を除いたタグ名。改行は不可。大文字と小文字を区別する。'
+    Tags:
+      type: array
+      description: 1 件の質問に付けられるタグは 50 件まで。指定された順序を保持する。
+      maxItems: 50
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/Tag'
+    TagList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Tag'
     QuestionStatus:
       type: string
       enum: [open, closed]
+      description: 初期状態は open。手動または自動で closed に移行し、再開できない。closed でも回答や編集は可能。
     CreateQuestionRequest:
       type: object
       additionalProperties: false
-      required: [title, body]
+      required: [title, body, category]
       properties:
         title:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
+        category:
+          $ref: '#/components/schemas/Category'
+        tags:
+          $ref: '#/components/schemas/Tags'
     UpdateQuestionRequest:
       type: object
       additionalProperties: false
@@ -443,13 +1258,15 @@ components:
           $ref: '#/components/schemas/QuestionTitle'
         body:
           $ref: '#/components/schemas/PostBody'
-    UpdateQuestionStatusRequest:
+        category:
+          $ref: '#/components/schemas/Category'
+    ReplaceQuestionTagsRequest:
       type: object
       additionalProperties: false
-      required: [status]
+      required: [tags]
       properties:
-        status:
-          $ref: '#/components/schemas/QuestionStatus'
+        tags:
+          $ref: '#/components/schemas/Tags'
     WriteAnswerRequest:
       type: object
       additionalProperties: false
@@ -457,34 +1274,74 @@ components:
       properties:
         body:
           $ref: '#/components/schemas/PostBody'
-    QuestionListItem:
+    Question:
       type: object
-      required: [id, title, status, author, createdAt, updatedAt, interested, interestCount]
+      required: [id, title, body, status, category, tags, answerCount, author, createdAt, updatedAt, lastActivityAt, interested, interestCount, interestedMembers, unreadCount, stamps]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
         title:
           $ref: '#/components/schemas/QuestionTitle'
+        body:
+          $ref: '#/components/schemas/PostBody'
         status:
           $ref: '#/components/schemas/QuestionStatus'
+        category:
+          $ref: '#/components/schemas/Category'
+        tags:
+          $ref: '#/components/schemas/Tags'
+        answerCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この質問への回答の総数。0 件なら未回答。
         author:
           $ref: '#/components/schemas/MemberProfile'
         createdAt:
           $ref: '#/components/schemas/UtcTimestamp'
         updatedAt:
           $ref: '#/components/schemas/UtcTimestamp'
+        lastActivityAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+          description: |
+            質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
+            質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
+            カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
-    Question:
+        interestedMembers:
+          $ref: '#/components/schemas/InterestedMembers'
+        unreadCount:
+          $ref: '#/components/schemas/UnreadCount'
+        stamps:
+          type: array
+          uniqueItems: true
+          description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          items:
+            $ref: '#/components/schemas/StampReaction'
+    ClosedQuestion:
       allOf:
-        - $ref: '#/components/schemas/QuestionListItem'
+        - $ref: '#/components/schemas/Question'
         - type: object
-          required: [body]
+          required: [status, permissions]
           properties:
-            body:
-              $ref: '#/components/schemas/PostBody'
+            status:
+              type: string
+              const: closed
+            permissions:
+              allOf:
+                - $ref: '#/components/schemas/QuestionPermissions'
+                - type: object
+                  required: [isAuthor, canClose]
+                  properties:
+                    isAuthor:
+                      type: boolean
+                      const: true
+                    canClose:
+                      type: boolean
+                      const: false
     QuestionDetail:
       allOf:
         - $ref: '#/components/schemas/Question'
@@ -497,32 +1354,76 @@ components:
                 $ref: '#/components/schemas/AnswerDetail'
             permissions:
               $ref: '#/components/schemas/QuestionPermissions'
+          if:
+            properties:
+              status: { const: open }
+              permissions:
+                properties:
+                  isAuthor: { const: true }
+          then:
+            properties:
+              permissions:
+                properties:
+                  canClose: { const: true }
+          else:
+            properties:
+              permissions:
+                properties:
+                  canClose: { const: false }
     QuestionPermissions:
       type: object
-      required: [canEdit, canChangeStatus]
+      required: [isAuthor, canClose]
       properties:
-        canEdit:
+        isAuthor:
           type: boolean
-          description: 閲覧者が質問者本人かどうか。
-        canChangeStatus:
+          description: 閲覧者が質問者本人なら true。質問の編集と、自己回答を含む各回答へのハートの付与・取り消しができる。
+        canClose:
           type: boolean
-          description: 閲覧者が質問者本人または管理者かどうか。
+          description: 質問の isAuthor が true かつ status が open のときだけ true。
     QuestionPage:
       type: object
-      required: [items, page, pageSize, totalCount]
+      required: [items, page, pageSize, total, unansweredCount]
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/QuestionListItem'
+            $ref: '#/components/schemas/Question'
         page:
           $ref: '#/components/schemas/PageNumber'
         pageSize:
           $ref: '#/components/schemas/PageSize'
-        totalCount:
+        total:
           type: integer
           format: int32
           minimum: 0
+          description: 検索条件に一致する質問の総件数。ページ分割前に集計する。
+        unansweredCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 検索条件やページにかかわらず、受付中（open）で回答が 0 件の質問の総数。
+    InterestedQuestionPage:
+      type: object
+      required: [items, page, pageSize, total, totalUnreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Question'
+        page:
+          $ref: '#/components/schemas/PageNumber'
+        pageSize:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 閲覧者自身が「気になる」を付けている質問の総件数。ページ分割前に集計する。
+        totalUnreadCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 閲覧者自身が「気になる」を付けているすべての質問における unreadCount の合計。ページをまたいで集計する。
     Interested:
       type: boolean
       description: 閲覧者自身がこの質問に「気になる」を付けているかどうか。
@@ -531,27 +1432,151 @@ components:
       format: int32
       minimum: 0
       description: この質問に「気になる」を付けている部員の人数。
-    QuestionInterest:
+    InterestedMembers:
+      type: array
+      uniqueItems: true
+      description: |
+        この質問に「気になる」を付けている部員の一覧。同じ部員は重複せず、要素数は interestCount と一致する。
+        各部員が「気になる」を付けた日時の昇順、同時刻なら traqId の Unicode コードポイント昇順で並べる。
+        取り消した後に付け直すと、その時点を新しい日時として末尾に並ぶ。該当なしなら空配列。
+      items:
+        $ref: '#/components/schemas/MemberProfile'
+    UnreadCount:
+      type: integer
+      format: int32
+      minimum: 0
+      description: |
+        閲覧者自身の未読回答数。「気になる」を付けた時点以降に他者が新しく投稿した未読の回答件数を返す。
+        自分自身が投稿した回答や既存回答の編集は含めない。「気になる」を付けていない質問では常に 0 を返す。
+    QuestionReactions:
       type: object
-      required: [id, interested, interestCount]
+      required: [interested, interestCount, interestedMembers, unreadCount, stamps]
+      examples:
+        - interested: true
+          interestCount: 2
+          interestedMembers:
+            - { traqId: alice, displayName: Alice }
+            - { traqId: bob, displayName: Bob }
+          unreadCount: 0
+          stamps:
+            - stampId: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+              count: 3
+              stamped: true
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 2
+                - member: { traqId: bob, displayName: Bob }
+                  count: 1
       properties:
-        id:
-          $ref: '#/components/schemas/PostId'
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
           $ref: '#/components/schemas/InterestCount'
-    InterestedMembers:
+        interestedMembers:
+          $ref: '#/components/schemas/InterestedMembers'
+        unreadCount:
+          $ref: '#/components/schemas/UnreadCount'
+        stamps:
+          type: array
+          uniqueItems: true
+          description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          items:
+            $ref: '#/components/schemas/StampReaction'
+    StampId:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      description: traQ のスタンプを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+    StampMatchMode:
+      type: string
+      enum: [prefix, partial]
+      description: スタンプ補完時の一致方式。prefix は前方一致のみ、partial は部分一致で完全一致・前方一致・部分一致の順に返す。
+    Stamp:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/StampId'
+        name:
+          type: string
+          minLength: 1
+          description: traQ 上のスタンプ名。前後のコロンは含まない。
+    StampList:
       type: object
       required: [items]
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/MemberProfile'
+            $ref: '#/components/schemas/Stamp'
+    StampReactionMember:
+      type: object
+      required: [member, count]
+      properties:
+        member:
+          $ref: '#/components/schemas/MemberProfile'
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: この部員がこのスタンプを付けた回数。
+    StampReaction:
+      type: object
+      required: [stampId, count, stamped, members]
+      properties:
+        stampId:
+          $ref: '#/components/schemas/StampId'
+        count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: このスタンプが付けられた合計回数。
+        stamped:
+          type: boolean
+          description: 閲覧者自身がこのスタンプを 1 回以上付けているか。同じ投稿で複数のスタンプが true になり得る。
+        members:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: |
+            このスタンプを付けた部員と回数の配列。同じ部員は重複せず、各要素の count の合計は StampReaction.count と一致する。
+            各部員が最初に付けた日時の昇順、同時刻なら traqId の昇順で並べる。
+            自分のスタンプを取り消した後に付け直すと、その時点を最初に付けた日時として扱う。
+          items:
+            $ref: '#/components/schemas/StampReactionMember'
+    AnswerReactions:
+      type: object
+      required: [hearted, stamps]
+      examples:
+        - hearted: true
+          stamps:
+            - stampId: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+              count: 3
+              stamped: true
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 2
+                - member: { traqId: bob, displayName: Bob }
+                  count: 1
+            - stampId: 'c502c794-b5d3-4816-a5a1-1584a32c2102'
+              count: 1
+              stamped: true
+              members:
+                - member: { traqId: alice, displayName: Alice }
+                  count: 1
+      properties:
+        hearted:
+          type: boolean
+          description: 現在、質問者のハートが付いているか。取り消した後は false。
+        stamps:
+          type: array
+          uniqueItems: true
+          description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
+          items:
+            $ref: '#/components/schemas/StampReaction'
     Answer:
       type: object
-      required: [id, questionId, body, author, createdAt, updatedAt]
+      required: [id, questionId, body, author, createdAt, updatedAt, reactions]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
@@ -565,6 +1590,8 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
         updatedAt:
           $ref: '#/components/schemas/UtcTimestamp'
+        reactions:
+          $ref: '#/components/schemas/AnswerReactions'
     AnswerDetail:
       allOf:
         - $ref: '#/components/schemas/Answer'
@@ -575,11 +1602,61 @@ components:
               $ref: '#/components/schemas/AnswerPermissions'
     AnswerPermissions:
       type: object
-      required: [canEdit]
+      required: [isAuthor]
       properties:
-        canEdit:
+        isAuthor:
           type: boolean
-          description: 閲覧者が回答者本人かどうか。
+          description: 閲覧者がこの回答の投稿者本人なら true。質問の開閉を問わず回答本文を編集できる。
+    FileId:
+      type: string
+      format: uuid
+      minLength: 36
+      maxLength: 36
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      description: ファイルを識別するハイフン付き 36 文字の UUID。サーバーは小文字に正規化して返す。
+    FilePermissions:
+      type: object
+      required: [canDelete]
+      properties:
+        canDelete:
+          type: boolean
+          description: 閲覧者がこのファイルをアップロードした本人なら true。
+    FileMeta:
+      type: object
+      required: [id, name, mime, size, uploader, createdAt, permissions]
+      examples:
+        - id: '56bc4c03-1650-4c1a-8db3-879cf11c14be'
+          name: screenshot.png
+          mime: image/png
+          size: 12345
+          uploader: { traqId: alice, displayName: Alice }
+          createdAt: '2026-12-19T03:00:00.000000Z'
+          permissions: { canDelete: true }
+      properties:
+        id:
+          $ref: '#/components/schemas/FileId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: ファイル名。制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列。
+        mime:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: '判定された MIME タイプ（例: image/png、application/octet-stream）。'
+        size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 31457280
+          description: ファイルサイズ（バイト単位）。1 バイト以上 30 MiB 以下。
+        uploader:
+          $ref: '#/components/schemas/MemberProfile'
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        permissions:
+          $ref: '#/components/schemas/FilePermissions'
     ApiError:
       type: object
       required: [message]
