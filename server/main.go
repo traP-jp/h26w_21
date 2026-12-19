@@ -73,13 +73,15 @@ func main() {
 // デプロイ前のビルドの JS を古いタブが読みに来たとき、HTML を返して原因をわかりにくくしないため。
 func assetsMiddleware(dir string) echo.MiddlewareFunc {
 
-	// パスが /api/ 以下または /assets/ 以下のどちらでもない場合は SPA ルーティング
+	// パスが /api・/api/ 以下または /assets/ 以下のどちらでもない場合は SPA ルーティング
 	spa := middleware.StaticWithConfig(middleware.StaticConfig{
 		Root:  dir,
 		HTML5: true,
 		Skipper: func(c echo.Context) bool {
-			return strings.HasPrefix(c.Request().URL.Path, "/api/") ||
-				strings.HasPrefix(c.Request().URL.Path, "/assets/")
+			p := c.Request().URL.Path
+			return p == "/api" ||
+				strings.HasPrefix(p, "/api/") ||
+				strings.HasPrefix(p, "/assets/")
 		},
 	})
 
