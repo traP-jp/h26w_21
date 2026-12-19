@@ -12,7 +12,7 @@ CREATE TABLE qa_questions (
   author_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   title VARCHAR(120) NOT NULL,
   body MEDIUMTEXT NOT NULL,
-  category ENUM('algorithm', 'CTF', 'Game', 'graphics', 'Kaggle', 'sound', 'SysAd', 'traP', 'univ', 'others') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  category ENUM('creation', 'programming', 'study', 'life', 'relationship', 'other') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   status ENUM('open', 'closed') NOT NULL DEFAULT 'open',
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,

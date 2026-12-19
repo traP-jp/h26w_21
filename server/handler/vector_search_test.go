@@ -274,12 +274,12 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		e := testRouterWithVectorIndex(db, index)
 
 		// q1: 質問本体が docker-medium (score 0.6)
-		q1 := postQuestion(t, e, alice, `{"title":"コンテナ設定","body":"docker-medium の相談","category":"SysAd"}`)
+		q1 := postQuestion(t, e, alice, `{"title":"コンテナ設定","body":"docker-medium の相談","category":"programming"}`)
 		// q2: 質問本体は無関係だが回答が docker-strong (score 1.0)
-		q2 := postQuestion(t, e, bob, `{"title":"開発環境","body":"music-only の質問","category":"SysAd"}`)
+		q2 := postQuestion(t, e, bob, `{"title":"開発環境","body":"music-only の質問","category":"programming"}`)
 		ans := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q2.ID), carol, `{"body":"回答に docker-strong があります"}`, http.StatusCreated))
 		// q3: 類似度 0.0（閾値未満で除外される）
-		q3 := postQuestion(t, e, carol, `{"title":"作曲について","body":"music-only の相談","category":"sound"}`)
+		q3 := postQuestion(t, e, carol, `{"title":"作曲について","body":"music-only の相談","category":"creation"}`)
 
 		updated, err := index.SyncOnce(context.Background())
 		if err != nil {
@@ -300,7 +300,7 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		}
 
 		// カテゴリやタグだけ変更しても本文ハッシュは変わらないため Embedding API を呼ばない
-		apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d", q1.ID), alice, `{"category":"traP"}`, http.StatusOK)
+		apiRequest(t, e, http.MethodPatch, fmt.Sprintf("/api/questions/%d", q1.ID), alice, `{"category":"relationship"}`, http.StatusOK)
 		apiRequest(t, e, http.MethodPut, fmt.Sprintf("/api/questions/%d/tags", q1.ID), bob, `{"tags":["Docker"]}`, http.StatusOK)
 		callsBefore = embedder.callCount()
 		updated, err = index.SyncOnce(context.Background())
@@ -391,9 +391,9 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		e := testRouterWithVectorIndex(db, index)
 
 		// q1, q2 は同スコア (0.8)、q3 は高スコア (1.0)
-		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"SysAd","tags":["Go"]}`)
-		q2 := postQuestion(t, e, alice, `{"title":"q2","body":"tie topic","category":"SysAd","tags":["Go"]}`)
-		q3 := postQuestion(t, e, bob, `{"title":"q3","body":"top topic","category":"traP","tags":["Vue"]}`)
+		q1 := postQuestion(t, e, alice, `{"title":"q1","body":"tie topic","category":"programming","tags":["Go"]}`)
+		q2 := postQuestion(t, e, alice, `{"title":"q2","body":"tie topic","category":"programming","tags":["Go"]}`)
+		q3 := postQuestion(t, e, bob, `{"title":"q3","body":"top topic","category":"relationship","tags":["Vue"]}`)
 
 		// q1 に回答 2 件・気になる 1 件を付与し、q2 をクローズする
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q1.ID), bob, `{"body":"tie answer 1"}`, http.StatusCreated)
@@ -430,7 +430,7 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		}
 
 		// フィルタ併用（category, author, tag, status, unanswered）
-		filtered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&category=SysAd&author="+alice+"&tag=Go")
+		filtered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&category=programming&author="+alice+"&tag=Go")
 		if !slices.Equal(filtered.ids, []int32{q2.ID, q1.ID}) || filtered.total != 2 {
 			t.Fatalf("filtered = %+v", filtered)
 		}
@@ -495,8 +495,8 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		})
 
 		// q1 は 400 で非リトライ失敗するが、後続の q2 は止まらずベクトル化される
-		postQuestion(t, e, alice, `{"title":"q1","body":"poison-400 text","category":"SysAd"}`)
-		q2 := postQuestion(t, e, bob, `{"title":"q2","body":"healthy text","category":"SysAd"}`)
+		postQuestion(t, e, alice, `{"title":"q1","body":"poison-400 text","category":"programming"}`)
+		q2 := postQuestion(t, e, bob, `{"title":"q2","body":"healthy text","category":"programming"}`)
 
 		deadline := time.Now().Add(3 * time.Second)
 		for time.Now().Before(deadline) {
@@ -520,7 +520,7 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		e := testRouterWithVectorIndex(db, index)
 
 		// 書き込みは Embedding API が落ちていても成功する
-		q := postQuestion(t, e, alice, `{"title":"障害時の投稿","body":"正常に保存される","category":"SysAd"}`)
+		q := postQuestion(t, e, alice, `{"title":"障害時の投稿","body":"正常に保存される","category":"programming"}`)
 		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", q.ID), bob, `{"body":"回答も保存される"}`, http.StatusCreated)
 
 		// ベクトル検索は 503 を返す
