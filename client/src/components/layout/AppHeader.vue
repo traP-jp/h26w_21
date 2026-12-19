@@ -8,7 +8,8 @@
           variant="text"
           size="36"
           rounded="sm"
-          aria-label="メニューを開く"
+          :aria-label="drawerOpen ? 'メニューを閉じる' : 'メニューを開く'"
+          :aria-expanded="drawerOpen"
           class="menu-toggle"
           @click="emit('toggle-drawer')"
         >
@@ -40,7 +41,7 @@ import UserMenu from "@/components/user/UserMenu.vue";
 
 import AppLogo from "./AppLogo.vue";
 
-defineProps<{ showDrawerToggle?: boolean }>();
+defineProps<{ showDrawerToggle?: boolean; drawerOpen?: boolean }>();
 const emit = defineEmits<{ "toggle-drawer": [] }>();
 
 const { width } = useDisplay();

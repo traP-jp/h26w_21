@@ -1,5 +1,9 @@
 <template>
-  <AppHeader :show-drawer-toggle="isDrawerMode" @toggle-drawer="drawerOpen = !drawerOpen">
+  <AppHeader
+    :show-drawer-toggle="isDrawerMode"
+    :drawer-open="drawerOpen"
+    @toggle-drawer="drawerOpen = !drawerOpen"
+  >
     <template #search><SearchField /></template>
   </AppHeader>
 
@@ -10,20 +14,6 @@
     width="280"
     aria-label="サイドメニュー"
   >
-    <div class="drawer-header">
-      <AppLogo />
-      <v-btn
-        icon
-        variant="text"
-        size="28"
-        rounded="sm"
-        aria-label="メニューを閉じる"
-        class="drawer-close"
-        @click="drawerOpen = false"
-      >
-        <v-icon :icon="mdiClose" size="18" />
-      </v-btn>
-    </div>
     <HomeSidebar :category="category" :tag="tag" :author="author" @navigate="drawerOpen = false" />
   </v-navigation-drawer>
 
@@ -50,7 +40,6 @@ let sidebarScrollTop = 0;
 </script>
 
 <script setup lang="ts">
-import { mdiClose } from "@mdi/js";
 import { computed, nextTick, ref, watch, type ObjectDirective } from "vue";
 import { useRoute } from "vue-router";
 import { useDisplay } from "vuetify";
@@ -59,7 +48,6 @@ import SearchField from "@/components/search/SearchField.vue";
 import type { Category } from "@/types/question";
 
 import AppHeader from "./AppHeader.vue";
-import AppLogo from "./AppLogo.vue";
 import HomeSidebar from "./HomeSidebar.vue";
 
 defineProps<{
@@ -91,18 +79,6 @@ watch([isDrawerMode, () => route.fullPath], () => {
 </script>
 
 <style scoped>
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 12px 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drawer-close {
-  color: var(--text-muted);
-}
-
 .layout {
   display: grid;
   align-items: start;
