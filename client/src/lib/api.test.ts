@@ -35,7 +35,8 @@ test("カテゴリとタグを組み合わせて完全一致で絞り込み、�
   const page = await api.getQuestions({ category, tag: ["C++"] }, signal);
   expect(page.total).toBe(1);
   expect(page.items[0].category).toEqual(category);
-  expect(page.items[0]).not.toHaveProperty("body");
+  expect(page.items[0]).toHaveProperty("body");
+  expect(page.items[0]).toHaveProperty("stamps");
   expect(page.unansweredCount).toBe(1);
   expect((await api.getQuestions({ tag: ["C"] }, signal)).items).toEqual([]);
 });
@@ -325,7 +326,7 @@ test("質問スタンプを連続付与しても部員の順序を保ち、取�
   expect(removed.stamps[0]).toEqual(before);
 });
 
-test("質問スタンプを詳細のみに反映し、連続付与と一括取り消しを処理する", async () => {
+test("質問スタンプを詳細と一覧に反映し、連続付与と一括取り消しを処理する", async () => {
   const stamps = await api.getStamps();
   const id = stamps.find((s) => s.name === "heart")!.id;
   const before = await api.getQuestionDetail(42, signal);
@@ -341,7 +342,7 @@ test("質問スタンプを詳細のみに反映し、連続付与と一括取�
   expect(after.answers).toEqual(before.answers);
   expect(after.lastActivityAt).toEqual(before.lastActivityAt);
   const page = await api.getQuestions({}, signal);
-  expect(page.items.find((q) => q.id === 42)).not.toHaveProperty("stamps");
+  expect(page.items.find((q) => q.id === 42)?.stamps).toEqual(after.stamps);
   expect(after.stamps).toMatchObject([
     { stampId: id, count: 2, members: [{ count: 2 }], stamped: true },
   ]);

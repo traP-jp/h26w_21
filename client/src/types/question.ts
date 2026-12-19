@@ -4,8 +4,8 @@ type Schemas = components["schemas"];
 export type Category = Schemas["Category"];
 export type StampReaction = Schemas["StampReaction"];
 // 現行の Go API では省略されるプレビュー用の情報。
-export type QuestionExtras = { bodyPreview?: string; interestPreview?: MemberProfile[] };
-export type QuestionSummary = Schemas["QuestionListItem"] & QuestionExtras;
+export type QuestionExtras = { interestPreview?: MemberProfile[] };
+export type QuestionSummary = Schemas["Question"] & QuestionExtras;
 export type QuestionDetail = Schemas["QuestionDetail"] & QuestionExtras;
 export type AnswerDetail = Schemas["AnswerDetail"];
 export type QuestionChanges = Schemas["UpdateQuestionRequest"];

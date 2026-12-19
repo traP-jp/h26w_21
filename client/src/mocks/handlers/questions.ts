@@ -58,12 +58,7 @@ function parseSuggestionQuery(params: URLSearchParams, requireQuery = false) {
   };
 }
 
-function toQuestionSummary({
-  body: _body,
-  answers: _answers,
-  stamps: _stamps,
-  ...summary
-}: MockQuestionRecord): QuestionSummary {
+function toQuestionSummary({ answers: _answers, ...summary }: MockQuestionRecord): QuestionSummary {
   return summary;
 }
 
