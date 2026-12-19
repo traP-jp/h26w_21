@@ -230,7 +230,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		return h.listQuestionsByVector(c, ctx, me, strings.TrimSpace(rawVectorQuery), filter, filterArgs, sort, orderBy, page, pageSize)
 	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
@@ -251,24 +251,42 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 			ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, queryArgs...); err != nil {
 			return err
 		}
-		questionIDs := make([]int32, 0, len(rows))
-		for _, row := range rows {
-			questionIDs = append(questionIDs, row.ID)
-		}
-		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			row.Tags = tagsByQuestion[row.ID]
-			result.Items = append(result.Items, row.listItem())
-		}
+		result.Items = items
 		return nil
 	})
 	if err != nil {
 		return err
 	}
 	return c.JSON(http.StatusOK, result)
+}
+
+func buildQuestions(ctx context.Context, tx *sqlx.Tx, viewerID string, rows []questionRow) ([]Question, error) {
+	if len(rows) == 0 {
+		return []Question{}, nil
+	}
+	questionIDs := make([]int32, 0, len(rows))
+	for _, row := range rows {
+		questionIDs = append(questionIDs, row.ID)
+	}
+	tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+	if err != nil {
+		return nil, err
+	}
+	stampsByQuestion, err := loadQuestionStamps(ctx, tx, questionIDs, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Question, 0, len(rows))
+	for _, row := range rows {
+		row.Tags = tagsByQuestion[row.ID]
+		row.Stamps = stampsByQuestion[row.ID]
+		items = append(items, row.question())
+	}
+	return items, nil
 }
 
 type vectorCandidateRow struct {
@@ -302,7 +320,7 @@ func (h *Handler) listQuestionsByVector(
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "Vector search is currently unavailable").SetInternal(err)
 	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.UnansweredCount, `
 			SELECT COUNT(*) FROM qa_questions q
@@ -391,18 +409,11 @@ func (h *Handler) listQuestionsByVector(
 			}
 		}
 
-		questionIDs := make([]int32, 0, len(rows))
-		for _, row := range rows {
-			questionIDs = append(questionIDs, row.ID)
-		}
-		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		items, err := buildQuestions(ctx, tx, me.traqID, rows)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			row.Tags = tagsByQuestion[row.ID]
-			result.Items = append(result.Items, row.listItem())
-		}
+		result.Items = items
 		return nil
 	})
 	if err != nil {

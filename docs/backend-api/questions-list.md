@@ -25,7 +25,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| `items` | `QuestionListItem` の配列。[`Question`](./response-types.md#question) から `body` と `stamps` を除いた 12 項目（`id`、`title`、`status`、`category`、`tags`、`answerCount`、`author`、`createdAt`、`updatedAt`、`lastActivityAt`、`interested`、`interestCount`）を含む。`stamps` は一覧には含めず、`Question` を返す各エンドポイント（投稿・詳細・編集・タグ置換・クローズ）に含める。 |
+| `items` | [`Question`](./response-types.md#question) の配列 |
 | `page` | 現在のページ番号 |
 | `pageSize` | 1 ページの件数 |
 | `total` | 検索条件に一致した質問の総数。ページ分割前に集計する。 |
@@ -37,6 +37,7 @@
     {
       "id": 42,
       "title": "Vue の型定義について",
+      "body": "型を共有する方法を教えてください。",
       "status": "open",
       "category": "programming",
       "tags": ["Vue", "TypeScript"],
@@ -46,7 +47,8 @@
       "updatedAt": "2026-12-15T01:00:00.000000Z",
       "lastActivityAt": "2026-12-15T01:10:00.000000Z",
       "interested": false,
-      "interestCount": 3
+      "interestCount": 3,
+      "stamps": []
     }
   ],
   "page": 1,

@@ -145,7 +145,9 @@ func TestQuestionSearchAndSortWithMySQL(t *testing.T) {
 		combinedPage := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, "/api/questions?fullText=vue&author=alice&category=programming&tag=TypeScript&status=open&unanswered=false&sort=updated", alice, "", http.StatusOK))
 		if len(combinedPage.Items) != 1 || combinedPage.Total != 1 || combinedPage.UnansweredCount != 1 ||
 			combinedPage.Items[0].ID != q1.ID ||
+			combinedPage.Items[0].Body != q1.Body ||
 			!slices.Equal(combinedPage.Items[0].Tags, []string{"Vue", "TypeScript"}) ||
+			combinedPage.Items[0].Stamps == nil || len(combinedPage.Items[0].Stamps) != 0 ||
 			combinedPage.Items[0].AnswerCount != 2 {
 			t.Fatalf("combined = %+v", combinedPage)
 		}

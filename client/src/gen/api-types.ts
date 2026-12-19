@@ -599,9 +599,10 @@ export interface components {
     WriteAnswerRequest: {
       body: components["schemas"]["PostBody"];
     };
-    QuestionListItem: {
+    Question: {
       id: components["schemas"]["PostId"];
       title: components["schemas"]["QuestionTitle"];
+      body: components["schemas"]["PostBody"];
       status: components["schemas"]["QuestionStatus"];
       category: components["schemas"]["Category"];
       tags: components["schemas"]["Tags"];
@@ -621,9 +622,6 @@ export interface components {
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
-    };
-    Question: components["schemas"]["QuestionListItem"] & {
-      body: components["schemas"]["PostBody"];
       /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
@@ -648,7 +646,7 @@ export interface components {
       canClose: boolean;
     };
     QuestionPage: {
-      items: components["schemas"]["QuestionListItem"][];
+      items: components["schemas"]["Question"][];
       page: components["schemas"]["PageNumber"];
       pageSize: components["schemas"]["PageSize"];
       /**
