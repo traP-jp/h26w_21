@@ -10,7 +10,7 @@
 
 ## レスポンス
 
-成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。本操作の成功後は `interested` が `false` になります。
+成功時は `200 OK` で操作後の [`QuestionReactions`](./response-types.md#questionreactions) を返します。本操作の成功後は `interested` が `false`、`unreadCount` が `0` になります。
 
 ## 補足
 

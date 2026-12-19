@@ -28,6 +28,28 @@ export interface paths {
     patch: operations["updateMe"];
     trace?: never;
   };
+  "/api/me/interests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * 自分が「気になる」を付けている質問の一覧を取得する
+     * @description 閲覧者自身が「気になる」を付けている質問をページ単位で返す。
+     *     未読回答がある質問（unreadCount > 0）を先頭にし、同じグループ内は lastActivityAt 降順、createdAt 降順、id 降順で並べてからページを分ける。
+     *     該当する質問がない場合や最終ページを超えた場合も 200 で空の items とページ情報・集計値を返す。
+     */
+    get: operations["listMyInterests"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/tags": {
     parameters: {
       query?: never;
@@ -178,6 +200,7 @@ export interface paths {
      * @description クローズ後に投稿された回答も含め、作成日時と回答 ID の昇順で全件返す。回答がない質問の answers は空の配列になる。
      *     質問の編集と各回答へのハートは質問の permissions.isAuthor、回答の編集はその回答の permissions.isAuthor で判定する。
      *     クローズ後も本人の判定は変わらず、質問の permissions.canClose は false になる。
+     *     この操作だけでは既読状態は更新されない。既読にするには POST /api/questions/{questionId}/read を呼び出す。
      */
     get: operations["getQuestion"];
     put?: never;
@@ -254,14 +277,41 @@ export interface paths {
     put?: never;
     /**
      * 質問に「気になる」を付ける
-     * @description 閲覧者自身の「気になる」を付ける。既に付けている場合も現在の状態を返す。質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
+     * @description 閲覧者自身の「気になる」を付ける。新たに付けた時点までに存在する回答は既読扱いとなり、unreadCount は 0 から始まる。
+     *     既に付けている状態で再送しても、付けた日時と既読状態（unreadCount）を維持したまま現在の状態を返す。
+     *     質問者自身も、質問の開閉を問わず操作できる。スタンプには影響しない。
      */
     post: operations["addQuestionInterest"];
     /**
      * 質問の「気になる」を外す
-     * @description 閲覧者自身の「気になる」を外す。付けていない場合も現在の状態を返す。スタンプには影響しない。
+     * @description 閲覧者自身の「気になる」を外す。取り消し後は interested が false、unreadCount が 0 になる。
+     *     付けていない場合も現在の状態を返す。スタンプには影響しない。
      */
     delete: operations["removeQuestionInterest"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/questions/{questionId}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 質問の未読回答を既読にする
+     * @description 閲覧者自身が「気になる」を付けている質問について、呼び出し時点までに存在するすべての回答を既読にし、unreadCount を 0 にする。
+     *     「気になる」を付けていない質問に対して呼び出した場合も、状態を変更せずに 200 で現在の QuestionReactions を返す。
+     *     質問の updatedAt と lastActivityAt は変わらない。
+     */
+    post: operations["markQuestionRead"];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -314,6 +364,7 @@ export interface paths {
      * 質問に回答を投稿する
      * @description 質問の開閉を問わず、質問者を含む全部員が回答できる。同じ部員からの投稿を含め、成功したリクエストごとに新しい回答を作成する。
      *     質問の answerCount を 1 増やし、lastActivityAt を更新する。status と質問の updatedAt は変わらない。
+     *     回答者以外の「気になる」を付けている部員では、この質問の unreadCount が 1 増える。
      *     質問者は回答の通知を受け取る。
      */
     post: operations["createAnswer"];
@@ -513,6 +564,8 @@ export interface components {
       lastActivityAt: components["schemas"]["UtcTimestamp"];
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      interestedMembers: components["schemas"]["InterestedMembers"];
+      unreadCount: components["schemas"]["UnreadCount"];
     };
     Question: components["schemas"]["QuestionListItem"] & {
       body: components["schemas"]["PostBody"];
@@ -554,6 +607,21 @@ export interface components {
        */
       unansweredCount: number;
     };
+    InterestedQuestionPage: {
+      items: components["schemas"]["Question"][];
+      page: components["schemas"]["PageNumber"];
+      pageSize: components["schemas"]["PageSize"];
+      /**
+       * Format: int32
+       * @description 閲覧者自身が「気になる」を付けている質問の総件数。ページ分割前に集計する。
+       */
+      total: number;
+      /**
+       * Format: int32
+       * @description 閲覧者自身が「気になる」を付けているすべての質問における unreadCount の合計。ページをまたいで集計する。
+       */
+      totalUnreadCount: number;
+    };
     /** @description 閲覧者自身がこの質問に「気になる」を付けているかどうか。 */
     Interested: boolean;
     /**
@@ -562,9 +630,32 @@ export interface components {
      */
     InterestCount: number;
     /**
+     * @description この質問に「気になる」を付けている部員の一覧。同じ部員は重複せず、要素数は interestCount と一致する。
+     *     各部員が「気になる」を付けた日時の昇順、同時刻なら traqId の Unicode コードポイント昇順で並べる。
+     *     取り消した後に付け直すと、その時点を新しい日時として末尾に並ぶ。該当なしなら空配列。
+     */
+    InterestedMembers: components["schemas"]["MemberProfile"][];
+    /**
+     * Format: int32
+     * @description 閲覧者自身の未読回答数。「気になる」を付けた時点以降に他者が新しく投稿した未読の回答件数を返す。
+     *     自分自身が投稿した回答や既存回答の編集は含めない。「気になる」を付けていない質問では常に 0 を返す。
+     */
+    UnreadCount: number;
+    /**
      * @example {
      *       "interested": true,
-     *       "interestCount": 3,
+     *       "interestCount": 2,
+     *       "interestedMembers": [
+     *         {
+     *           "traqId": "alice",
+     *           "displayName": "Alice"
+     *         },
+     *         {
+     *           "traqId": "bob",
+     *           "displayName": "Bob"
+     *         }
+     *       ],
+     *       "unreadCount": 0,
      *       "stamps": [
      *         {
      *           "stampId": "56bc4c03-1650-4c1a-8db3-879cf11c14be",
@@ -593,6 +684,8 @@ export interface components {
     QuestionReactions: {
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
+      interestedMembers: components["schemas"]["InterestedMembers"];
+      unreadCount: components["schemas"]["UnreadCount"];
       /** @description 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。 */
       stamps: components["schemas"]["StampReaction"][];
     };
@@ -850,6 +943,35 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       413: components["responses"]["PayloadTooLarge"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  listMyInterests: {
+    parameters: {
+      query?: {
+        /** @description 1 以上の整数。空文字、不正な値、複数指定は 400 になる。 */
+        page?: components["schemas"]["PageNumber"];
+        /** @description 1 以上 100 以下の整数。空文字、不正な値、複数指定は 400 になる。 */
+        pageSize?: components["schemas"]["PageSize"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 自分が「気になる」を付けている質問一覧とページ情報・未読総数 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InterestedQuestionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
       500: components["responses"]["InternalServerError"];
     };
   };
@@ -1124,7 +1246,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description 作成した質問。初期状態は open で、回答数と「気になる」の人数は 0、stamps は空配列。 */
+      /** @description 作成した質問。初期状態は open で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。 */
       201: {
         headers: {
           [name: string]: unknown;
@@ -1149,8 +1271,15 @@ export interface operations {
            *       "createdAt": "2026-12-15T01:00:00.000000Z",
            *       "updatedAt": "2026-12-15T01:00:00.000000Z",
            *       "lastActivityAt": "2026-12-15T01:00:00.000000Z",
-           *       "interested": false,
-           *       "interestCount": 0,
+           *       "interested": true,
+           *       "interestCount": 1,
+           *       "interestedMembers": [
+           *         {
+           *           "traqId": "alice",
+           *           "displayName": "Alice"
+           *         }
+           *       ],
+           *       "unreadCount": 0,
            *       "stamps": []
            *     }
            */
@@ -1286,6 +1415,25 @@ export interface operations {
     };
   };
   removeQuestionInterest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        questionId: components["parameters"]["QuestionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["UpdatedQuestionReactions"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
+  markQuestionRead: {
     parameters: {
       query?: never;
       header?: never;

@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 
 	"github.com/jmoiron/sqlx"
@@ -34,12 +35,15 @@ func (h *Handler) setQuestionInterest(c echo.Context, interested bool) error {
 			return notFoundIfNoRows(err, "Question not found")
 		}
 
-		query := `DELETE FROM qa_question_interests WHERE question_id = ? AND traq_id = ?`
 		if interested {
-			query = `INSERT INTO qa_question_interests (question_id, traq_id) VALUES (?, ?)
-				ON DUPLICATE KEY UPDATE traq_id = traq_id`
+			_, err = tx.ExecContext(ctx, `
+				INSERT INTO qa_question_interests (question_id, traq_id, created_at, last_read_answer_id)
+				VALUES (?, ?, UTC_TIMESTAMP(6), COALESCE((SELECT MAX(id) FROM qa_answers WHERE question_id = ?), 0))
+				ON DUPLICATE KEY UPDATE traq_id = traq_id`, id, me.traqID, id)
+		} else {
+			_, err = tx.ExecContext(ctx, `DELETE FROM qa_question_interests WHERE question_id = ? AND traq_id = ?`, id, me.traqID)
 		}
-		if _, err := tx.ExecContext(ctx, query, id, me.traqID); err != nil {
+		if err != nil {
 			return err
 		}
 		reactions, err = readQuestionReactions(ctx, tx, id, me.traqID)
@@ -49,6 +53,119 @@ func (h *Handler) setQuestionInterest(c echo.Context, interested bool) error {
 		return err
 	}
 	return c.JSON(http.StatusOK, reactions)
+}
+
+// MarkQuestionRead は POST /api/questions/:questionId/read。
+// 閲覧者が「気になる」を付けている質問について、現時点までの回答を既読にする。
+func (h *Handler) MarkQuestionRead(c echo.Context) error {
+	id, err := pathID(c, "questionId")
+	if err != nil {
+		return err
+	}
+	ctx := c.Request().Context()
+	me := currentMember(c)
+	var reactions QuestionReactions
+	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
+		var existingID int32
+		if err := tx.GetContext(ctx, &existingID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, id); err != nil {
+			return notFoundIfNoRows(err, "Question not found")
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE qa_question_interests
+			SET last_read_answer_id = COALESCE((SELECT MAX(id) FROM qa_answers WHERE question_id = ?), 0)
+			WHERE question_id = ? AND traq_id = ?`, id, id, me.traqID); err != nil {
+			return err
+		}
+		reactions, err = readQuestionReactions(ctx, tx, id, me.traqID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, reactions)
+}
+
+// ListMyInterests は GET /api/me/interests。閲覧者自身が「気になる」を付けている質問の一覧を返す。
+func (h *Handler) ListMyInterests(c echo.Context) error {
+	params, err := parseQueryParams(c)
+	if err != nil {
+		return err
+	}
+	page, err := queryInt(params, "page", 1, 1, math.MaxInt32)
+	if err != nil {
+		return err
+	}
+	pageSize, err := queryInt(params, "pageSize", defaultPageSize, 1, maxPageSize)
+	if err != nil {
+		return err
+	}
+
+	ctx := c.Request().Context()
+	me := currentMember(c)
+	result := InterestedQuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
+	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
+		var summary struct {
+			Total            int32 `db:"total"`
+			TotalUnreadCount int32 `db:"total_unread_count"`
+		}
+		if err := tx.GetContext(ctx, &summary, `
+			SELECT COUNT(*) AS total,
+			       COALESCE(SUM(`+unreadAnswerCountSubquery+`), 0) AS total_unread_count
+			FROM qa_question_interests my_i
+			WHERE my_i.traq_id = ?`, me.traqID); err != nil {
+			return err
+		}
+		result.Total = summary.Total
+		result.TotalUnreadCount = summary.TotalUnreadCount
+		offset := (int64(page) - 1) * int64(pageSize)
+		if offset >= int64(result.Total) {
+			return nil
+		}
+
+		var rows []questionRow
+		if err := tx.SelectContext(ctx, &rows, `
+			SELECT q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
+			       q.title, q.body, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
+			       (SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
+			       (SELECT COUNT(*) FROM qa_question_interests ci WHERE ci.question_id = q.id) AS interest_count,
+			       1 AS interested,
+			       `+unreadAnswerCountSubquery+` AS unread_count
+			FROM qa_question_interests my_i
+			JOIN qa_questions q ON q.id = my_i.question_id
+			LEFT JOIN qa_profiles p ON p.traq_id = q.author_id
+			WHERE my_i.traq_id = ?
+			ORDER BY `+hasUnreadAnswerExpr+` DESC, q.last_activity_at DESC, q.created_at DESC, q.id DESC
+			LIMIT ? OFFSET ?`, me.traqID, pageSize, offset); err != nil {
+			return err
+		}
+		questionIDs := make([]int32, 0, len(rows))
+		for _, row := range rows {
+			questionIDs = append(questionIDs, row.ID)
+		}
+		tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
+		interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
+		stampsByQuestion, err := loadQuestionStamps(ctx, tx, questionIDs, me.traqID)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			row.Tags = tagsByQuestion[row.ID]
+			row.InterestedMembers = interestedByQuestion[row.ID]
+			row.Stamps = stampsByQuestion[row.ID]
+			result.Items = append(result.Items, row.question())
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, result)
 }
 
 // AddQuestionStamp は POST /api/questions/:questionId/stamps/:stampId。質問にスタンプを付ける。
@@ -188,16 +305,57 @@ func buildStampReactions(rows []stampMemberRow, capacity int, viewerID string) m
 	return result
 }
 
-func readQuestionReactions(ctx context.Context, tx *sqlx.Tx, questionID int32, viewerID string) (QuestionReactions, error) {
-	var interest struct {
-		Count      int32 `db:"interest_count"`
-		Interested bool  `db:"interested"`
+type interestedMemberRow struct {
+	QuestionID  int32  `db:"question_id"`
+	TraqID      string `db:"traq_id"`
+	DisplayName string `db:"display_name"`
+}
+
+func loadQuestionInterestedMembers(ctx context.Context, tx *sqlx.Tx, questionIDs []int32) (map[int32][]MemberProfile, error) {
+	if len(questionIDs) == 0 {
+		return make(map[int32][]MemberProfile), nil
 	}
-	if err := tx.GetContext(ctx, &interest, `
-		SELECT COUNT(*) AS interest_count,
-		       COALESCE(MAX(CASE WHEN traq_id = ? THEN 1 ELSE 0 END), 0) AS interested
-		FROM qa_question_interests
-		WHERE question_id = ?`, viewerID, questionID); err != nil {
+	query, args, err := sqlx.In(`
+		SELECT i.question_id, i.traq_id, COALESCE(p.display_name, i.traq_id) AS display_name
+		FROM qa_question_interests i
+		LEFT JOIN qa_profiles p ON p.traq_id = i.traq_id
+		WHERE i.question_id IN (?)
+		ORDER BY i.question_id ASC, i.created_at ASC, i.traq_id ASC`, questionIDs)
+	if err != nil {
+		return nil, err
+	}
+	var rows []interestedMemberRow
+	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
+		return nil, err
+	}
+	result := make(map[int32][]MemberProfile, len(questionIDs))
+	for _, row := range rows {
+		result[row.QuestionID] = append(result[row.QuestionID], MemberProfile{
+			TraqID:      row.TraqID,
+			DisplayName: row.DisplayName,
+		})
+	}
+	return result, nil
+}
+
+func readQuestionReactions(ctx context.Context, tx *sqlx.Tx, questionID int32, viewerID string) (QuestionReactions, error) {
+	interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, []int32{questionID})
+	if err != nil {
+		return QuestionReactions{}, err
+	}
+	interestedMembers := interestedByQuestion[questionID]
+	if interestedMembers == nil {
+		interestedMembers = []MemberProfile{}
+	}
+	var viewerInterest struct {
+		Interested  bool  `db:"interested"`
+		UnreadCount int32 `db:"unread_count"`
+	}
+	if err := tx.GetContext(ctx, &viewerInterest, `
+		SELECT COUNT(*) > 0 AS interested,
+		       COALESCE(MAX(`+unreadAnswerCountSubquery+`), 0) AS unread_count
+		FROM qa_question_interests my_i
+		WHERE my_i.question_id = ? AND my_i.traq_id = ?`, questionID, viewerID); err != nil {
 		return QuestionReactions{}, err
 	}
 	stampsByQuestion, err := loadQuestionStamps(ctx, tx, []int32{questionID}, viewerID)
@@ -209,8 +367,10 @@ func readQuestionReactions(ctx context.Context, tx *sqlx.Tx, questionID int32, v
 		stamps = []StampReaction{}
 	}
 	return QuestionReactions{
-		Interested:    interest.Interested,
-		InterestCount: interest.Count,
-		Stamps:        stamps,
+		Interested:        viewerInterest.Interested,
+		InterestCount:     int32(len(interestedMembers)),
+		InterestedMembers: interestedMembers,
+		UnreadCount:       viewerInterest.UnreadCount,
+		Stamps:            stamps,
 	}, nil
 }

@@ -49,7 +49,11 @@ CREATE TABLE qa_answers (
 CREATE TABLE qa_question_interests (
   question_id INT NOT NULL,
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  last_read_answer_id INT NOT NULL DEFAULT 0,
   PRIMARY KEY (question_id, traq_id),
+  INDEX qa_question_interests_question_created (question_id, created_at, traq_id),
+  INDEX qa_question_interests_traq_question (traq_id, question_id),
   FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 

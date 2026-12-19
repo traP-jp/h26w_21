@@ -30,6 +30,12 @@ func TestQuestionReactionsValidation(t *testing.T) {
 			apiRequest(t, e, method, "/api/questions/1/stamps/"+badStamp, alice, "", http.StatusBadRequest)
 		}
 	}
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/read", "", "", http.StatusUnauthorized)
+	apiRequest(t, e, http.MethodPost, "/api/questions/0/read", alice, "", http.StatusBadRequest)
+	apiRequest(t, e, http.MethodGet, "/api/me/interests", "", "", http.StatusUnauthorized)
+	for _, query := range []string{"page=", "page=0", "page=-1", "page=abc", "page=1&page=2", "pageSize=", "pageSize=0", "pageSize=101", "pageSize=abc", "pageSize=1&pageSize=2"} {
+		apiRequest(t, e, http.MethodGet, "/api/me/interests?"+query, alice, "", http.StatusBadRequest)
+	}
 }
 
 func TestQuestionInterestsWithMySQL(t *testing.T) {
@@ -45,6 +51,8 @@ func TestQuestionInterestsWithMySQL(t *testing.T) {
 
 		// スタンプを付けておき、interest の操作でスタンプが変わらないこととレスポンスに含まれることを確認
 		apiRequest(t, e, http.MethodPost, path+"/stamps/"+stampALower, carol, "", http.StatusOK)
+		// 質問作成時に alice へ自動付与された「気になる」を外してから並行付与を検証する
+		assertInterest(t, e, http.MethodDelete, question.ID, alice, 0)
 
 		counts := make(chan int32, 2)
 		t.Run("concurrent adds", func(t *testing.T) {

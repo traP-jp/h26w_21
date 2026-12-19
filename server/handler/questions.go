@@ -232,8 +232,13 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		if err != nil {
 			return err
 		}
+		interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			row.Tags = tagsByQuestion[row.ID]
+			row.InterestedMembers = interestedByQuestion[row.ID]
 			result.Items = append(result.Items, row.listItem())
 		}
 		return nil
@@ -372,8 +377,13 @@ func (h *Handler) listQuestionsByVector(
 		if err != nil {
 			return err
 		}
+		interestedByQuestion, err := loadQuestionInterestedMembers(ctx, tx, questionIDs)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			row.Tags = tagsByQuestion[row.ID]
+			row.InterestedMembers = interestedByQuestion[row.ID]
 			result.Items = append(result.Items, row.listItem())
 		}
 		return nil
@@ -437,6 +447,11 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 			return err
 		}
 		if err := insertQuestionTags(ctx, tx, int32(id), tags); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO qa_question_interests (question_id, traq_id, created_at, last_read_answer_id)
+			VALUES (?, ?, ?, 0)`, int32(id), me.traqID, now); err != nil {
 			return err
 		}
 		created, err = readQuestion(ctx, tx, int32(id), me.traqID)
