@@ -81,6 +81,10 @@ func NewR2FileStorage(cfg R2FileStorageConfig) (*R2FileStorage, error) {
 	}
 	if cfg.HTTPClient != nil {
 		opts.HTTPClient = cfg.HTTPClient
+	} else {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.ResponseHeaderTimeout = 30 * time.Second
+		opts.HTTPClient = &http.Client{Transport: transport}
 	}
 	return &R2FileStorage{
 		client: s3.New(opts),
@@ -597,7 +601,7 @@ func (h *Handler) DeleteFile(c echo.Context) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM qa_files WHERE id = ?`, fileID); err != nil {
 			return err
 		}
-		deleteCtx, cancel := context.WithTimeout(ctx, fileStorageDeleteTimeout)
+		deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fileStorageDeleteTimeout)
 		defer cancel()
 		if err := h.fileStorage.Delete(deleteCtx, fileID); err != nil {
 			log.Printf("files: failed to delete file %s: %v", fileID, err)
