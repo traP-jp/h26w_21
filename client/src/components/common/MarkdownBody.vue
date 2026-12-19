@@ -49,6 +49,6 @@ function toggleSpoiler(event: MouseEvent) {
 
 .markdown-body :deep(pre code) {
   background: transparent;
-  padding: 10px 14px;
+  padding: 10px 16px;
 }
 </style>

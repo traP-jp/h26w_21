@@ -62,7 +62,7 @@ const category = computed(() => categoryInfo(props.question.category));
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   border-radius: var(--radius-sm);
   background-color: #e7f7ef;
   color: #156848;

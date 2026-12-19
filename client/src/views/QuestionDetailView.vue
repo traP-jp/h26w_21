@@ -192,7 +192,7 @@ h2 {
 .empty {
   border-radius: 8px;
   background-color: var(--surface);
-  padding: 22px 28px;
+  padding: 24px 28px;
 }
 
 .empty {

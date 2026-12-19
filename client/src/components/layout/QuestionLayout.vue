@@ -19,14 +19,15 @@
 
   <v-main tag="div">
     <div class="layout" :class="{ detail, compact: isDrawerMode }">
-      <HomeSidebar
-        v-if="!isDrawerMode"
-        v-sidebar-scroll
-        class="desktop-sidebar"
-        :category="category"
-        :tag="tag"
-        :author="author"
-      />
+      <div v-if="!isDrawerMode" class="sidebar-column">
+        <HomeSidebar
+          v-sidebar-scroll
+          class="desktop-sidebar"
+          :category="category"
+          :tag="tag"
+          :author="author"
+        />
+      </div>
       <main class="main">
         <slot />
       </main>
@@ -80,14 +81,17 @@ watch([isDrawerMode, () => route.fullPath], () => {
 
 <style scoped>
 .layout {
+  --layout-padding-top: 40px;
+  --sidebar-width: 240px;
+
   display: grid;
   align-items: start;
-  grid-template-columns: clamp(180px, 16.33vw, 240px) minmax(0, 1fr);
-  gap: clamp(20px, 4.22vw, 62px);
+  grid-template-columns: var(--sidebar-width) minmax(0, 880px);
+  justify-content: center;
+  column-gap: 64px;
   width: calc(100% - 32px);
-  max-width: 1182px;
   margin: 0 auto;
-  padding-top: 41px;
+  padding-top: var(--layout-padding-top);
 }
 
 .main {
@@ -104,10 +108,15 @@ watch([isDrawerMode, () => route.fullPath], () => {
 }
 
 @media (min-width: 960px) {
-  .desktop-sidebar {
-    position: sticky;
-    top: calc(var(--v-layout-top) + 21px);
-    max-height: calc(100dvh - var(--v-layout-top) - 21px);
+  /* ヘッダーと同じく画面に固定し、ページのバウンスでも本文だけが動くようにする。
+     横位置は left を指定せず、.sidebar-column の位置をそのまま使う。
+     サイドバー自身の上の余白は消して、中身を本文の上端にそろえる。 */
+  .layout .desktop-sidebar {
+    position: fixed;
+    top: calc(var(--v-layout-top) + var(--layout-padding-top));
+    width: var(--sidebar-width);
+    max-height: calc(100dvh - var(--v-layout-top) - var(--layout-padding-top));
+    padding-top: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }

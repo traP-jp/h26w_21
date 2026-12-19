@@ -35,14 +35,14 @@
         </FormField>
 
         <div class="actions">
-          <v-btn variant="text" height="38" :disabled="saving" @click="open = false">
+          <v-btn variant="text" height="40" :disabled="saving" @click="open = false">
             キャンセル
           </v-btn>
           <v-btn
             type="submit"
             color="primary"
             variant="flat"
-            height="38"
+            height="40"
             :loading="saving"
             :disabled="!canSubmit"
           >
@@ -101,8 +101,8 @@ async function submit() {
 
 <style scoped>
 .dialog-card {
-  gap: 18px;
-  padding: 22px 24px;
+  gap: 16px;
+  padding: 24px;
   border-color: var(--border);
 }
 
@@ -127,7 +127,7 @@ async function submit() {
 .dialog-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .helper-text {

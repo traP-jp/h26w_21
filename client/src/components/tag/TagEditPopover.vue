@@ -117,7 +117,7 @@ async function submit() {
 <style scoped>
 .tag-edit-card {
   width: min(424px, calc(100vw - 24px));
-  padding: 18px 19px;
+  padding: 20px;
   border-color: var(--border);
 }
 

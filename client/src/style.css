@@ -1,4 +1,6 @@
 html {
+  /* バウンスでアプリの外側が見えたときも、アプリと同じ背景色にする。 */
+  background-color: rgb(var(--v-theme-background));
   scrollbar-gutter: stable;
 }
 

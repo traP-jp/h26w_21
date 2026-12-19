@@ -154,13 +154,13 @@ function copyMarkdown() {
   height: 28px;
   padding-inline: 4px;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-hover);
+  background-color: var(--surface);
   box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
 }
 
 .bar-divider {
   width: 1px;
-  height: 14px;
+  height: 16px;
   margin-inline: 2px;
   background-color: var(--primary-border);
 }
@@ -169,7 +169,7 @@ function copyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  width: 24px;
   height: 24px;
   border: 0;
   border-radius: 3px;

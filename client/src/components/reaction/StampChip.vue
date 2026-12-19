@@ -36,7 +36,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: 28px;
   padding-inline: 8px;
   border: 0;
   border-radius: 9999px;

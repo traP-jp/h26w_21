@@ -50,20 +50,19 @@ const { width } = useDisplay();
 <style scoped>
 .header-inner {
   display: grid;
-  grid-template-columns: 1fr minmax(250px, 480px) 1fr;
+  grid-template-columns: 1fr minmax(0, 480px) 1fr;
   align-items: center;
   gap: 16px;
   width: 100%;
-  max-width: 1470px;
+  max-width: 1440px;
   margin-inline: auto;
-  padding: 0 54px;
+  padding: 0 40px;
 }
 
 .brand-group {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 
 .menu-toggle {

@@ -259,7 +259,7 @@ function applyFilters() {
   max-height: calc(100dvh - 96px);
   overflow-y: auto;
   width: min(480px, calc(100vw - 24px));
-  padding: 18px 20px;
+  padding: 20px;
   border-color: var(--border);
 }
 
@@ -267,7 +267,7 @@ function applyFilters() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .panel-title {
@@ -284,7 +284,7 @@ function applyFilters() {
 .panel-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .panel-field {

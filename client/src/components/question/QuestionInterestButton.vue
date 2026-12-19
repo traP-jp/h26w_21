@@ -65,14 +65,9 @@ const emit = defineEmits<{ toggle: [] }>();
 /* 一覧のカード向け：星と件数だけを並べる。 */
 .interest-button.compact {
   padding: 2px;
-  border-radius: 9999px;
   font-size: 12px;
   line-height: 16px;
   transition: background-color 0.15s ease;
-}
-
-.interest-button.compact:hover:not(:disabled) {
-  background-color: var(--subtle);
 }
 
 /* 詳細ページ向け：星を丸い枠で囲み、件数を横に添える。 */
@@ -91,10 +86,6 @@ const emit = defineEmits<{ toggle: [] }>();
 
 .interest-button:not(.compact).is-active .icon-ring {
   border-color: rgb(var(--v-theme-star));
-}
-
-.interest-button:not(.compact):hover:not(:disabled) .icon-ring {
-  background-color: var(--subtle);
 }
 
 .interest-button:disabled {

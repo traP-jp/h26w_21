@@ -176,16 +176,13 @@ function handleCopyMarkdown() {
   flex-direction: column;
   gap: 12px;
   padding: var(--pad-y) var(--pad-x);
+  transition: background-color 0.12s ease;
 }
 
 .post.is-question {
   --pad-y: 24px;
   border-radius: 8px;
   background-color: var(--surface);
-}
-
-.post.is-answer {
-  transition: background-color 0.12s ease;
 }
 
 .post.is-answer:not(:last-child) {
@@ -211,7 +208,7 @@ function handleCopyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  width: 28px;
   height: 28px;
   padding: 0;
   border: 0;
@@ -226,8 +223,8 @@ function handleCopyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
   background-color: var(--border);
   font-size: 11px;
@@ -243,8 +240,8 @@ function handleCopyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
   background-color: var(--surface);
 }
@@ -278,8 +275,8 @@ function handleCopyMarkdown() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 9999px;
   background: transparent;
@@ -312,7 +309,7 @@ function handleCopyMarkdown() {
   pointer-events: auto;
 }
 
-.post.is-answer:is(:hover, .is-menu-open) {
+.post:is(:hover, .is-menu-open) {
   background-color: var(--surface-hover);
 }
 
