@@ -4,18 +4,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/labstack/echo/v4"
 )
 
-var stampIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 func parseStampID(c echo.Context) (string, error) {
 	raw := c.Param("stampId")
-	if !stampIDPattern.MatchString(raw) {
+	if !uuidPattern.MatchString(raw) {
 		return "", badRequest("stampId must be a hyphenated 36-character UUID")
 	}
 	return strings.ToLower(raw), nil

@@ -433,6 +433,10 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		if !slices.Equal(filtered.ids, []int32{q2.ID, q1.ID}) || filtered.total != 2 {
 			t.Fatalf("filtered = %+v", filtered)
 		}
+		multiTagFiltered := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&tag=Go&tag=Docker")
+		if !slices.Equal(multiTagFiltered.ids, []int32{q1.ID}) || multiTagFiltered.total != 1 {
+			t.Fatalf("multiTagFiltered = %+v", multiTagFiltered)
+		}
 		closedOnly := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&status=closed")
 		if !slices.Equal(closedOnly.ids, []int32{q2.ID}) {
 			t.Fatalf("status=closed = %+v, want [%d]", closedOnly, q2.ID)
@@ -458,6 +462,17 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 		byInterest := listQuestionIDs(t, e, "/api/questions?vectorQuery=top&sort=interest")
 		if !slices.Equal(byInterest.ids, []int32{q1.ID, q3.ID, q2.ID}) {
 			t.Fatalf("sort=interest = %+v, want [%d %d %d]", byInterest, q1.ID, q3.ID, q2.ID)
+		}
+
+		// vectorQuery でも body と stamps が返る（relevance / 非 relevance 両経路）
+		apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/stamps/%s", q3.ID, stampALower), alice, "", http.StatusOK)
+		for _, path := range []string{"/api/questions?vectorQuery=top&sort=relevance", "/api/questions?vectorQuery=top&sort=newest"} {
+			page := decodeResponse[handler.QuestionPage](t, apiRequest(t, e, http.MethodGet, path, alice, "", http.StatusOK))
+			if len(page.Items) != 3 || page.Items[0].ID != q3.ID || page.Items[0].Body != q3.Body ||
+				len(page.Items[0].Stamps) != 1 || page.Items[0].Stamps[0].StampID != stampALower || !page.Items[0].Stamps[0].Stamped ||
+				page.Items[1].Stamps == nil || len(page.Items[1].Stamps) != 0 {
+				t.Fatalf("%s items = %+v", path, page.Items)
+			}
 		}
 	})
 

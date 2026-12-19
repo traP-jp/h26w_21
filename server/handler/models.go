@@ -19,6 +19,12 @@ type MemberProfile struct {
 	TraqID      string `json:"traqId"`
 }
 
+type MemberProfileDetail struct {
+	DisplayName string `json:"displayName"`
+	TraqID      string `json:"traqId"`
+	Bio         string `json:"bio"`
+}
+
 type QuestionListItem struct {
 	ID             int32         `json:"id"`
 	Title          string        `json:"title"`
@@ -35,9 +41,20 @@ type QuestionListItem struct {
 }
 
 type Question struct {
-	QuestionListItem
-	Body   string          `json:"body"`
-	Stamps []StampReaction `json:"stamps"`
+	ID             int32           `json:"id"`
+	Title          string          `json:"title"`
+	Body           string          `json:"body"`
+	Status         string          `json:"status"`
+	Category       string          `json:"category"`
+	Tags           []string        `json:"tags"`
+	AnswerCount    int32           `json:"answerCount"`
+	Author         MemberProfile   `json:"author"`
+	CreatedAt      string          `json:"createdAt"`
+	UpdatedAt      string          `json:"updatedAt"`
+	LastActivityAt string          `json:"lastActivityAt"`
+	Interested     bool            `json:"interested"`
+	InterestCount  int32           `json:"interestCount"`
+	Stamps         []StampReaction `json:"stamps"`
 }
 
 type QuestionDetail struct {
@@ -57,11 +74,11 @@ type QuestionPermissions struct {
 }
 
 type QuestionPage struct {
-	Items           []QuestionListItem `json:"items"`
-	Page            int32              `json:"page"`
-	PageSize        int32              `json:"pageSize"`
-	Total           int32              `json:"total"`
-	UnansweredCount int32              `json:"unansweredCount"`
+	Items           []Question `json:"items"`
+	Page            int32      `json:"page"`
+	PageSize        int32      `json:"pageSize"`
+	Total           int32      `json:"total"`
+	UnansweredCount int32      `json:"unansweredCount"`
 }
 
 type QuestionReactions struct {
@@ -106,6 +123,20 @@ type AnswerPermissions struct {
 	IsAuthor bool `json:"isAuthor"`
 }
 
+type FileMeta struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	MIME        string          `json:"mime"`
+	Size        int64           `json:"size"`
+	Uploader    MemberProfile   `json:"uploader"`
+	CreatedAt   string          `json:"createdAt"`
+	Permissions FilePermissions `json:"permissions"`
+}
+
+type FilePermissions struct {
+	CanDelete bool `json:"canDelete"`
+}
+
 const (
 	statusOpen   = "open"
 	statusClosed = "closed"
@@ -138,14 +169,19 @@ type questionRow struct {
 	Stamps         []StampReaction `db:"-"`
 }
 
-func (q questionRow) listItem() QuestionListItem {
+func (q questionRow) question() Question {
 	tags := q.Tags
 	if tags == nil {
 		tags = []string{}
 	}
-	return QuestionListItem{
+	stamps := q.Stamps
+	if stamps == nil {
+		stamps = []StampReaction{}
+	}
+	return Question{
 		ID:             q.ID,
 		Title:          q.Title,
+		Body:           q.Body,
 		Status:         q.Status,
 		Category:       q.Category,
 		Tags:           tags,
@@ -156,15 +192,8 @@ func (q questionRow) listItem() QuestionListItem {
 		LastActivityAt: formatTimestamp(q.LastActivityAt),
 		Interested:     q.Interested,
 		InterestCount:  q.InterestCount,
+		Stamps:         stamps,
 	}
-}
-
-func (q questionRow) question() Question {
-	stamps := q.Stamps
-	if stamps == nil {
-		stamps = []StampReaction{}
-	}
-	return Question{QuestionListItem: q.listItem(), Body: q.Body, Stamps: stamps}
 }
 
 type answerRow struct {
@@ -191,7 +220,7 @@ func (a answerRow) answer() Answer {
 }
 
 const questionColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-		q.title, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
+		q.title, q.body, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
 		(SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
 		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
 		EXISTS (SELECT 1 FROM qa_question_interests i WHERE i.question_id = q.id AND i.traq_id = ?) AS interested`
@@ -212,7 +241,7 @@ func dbNow(ctx context.Context, tx *sqlx.Tx) (time.Time, error) {
 
 func readQuestion(ctx context.Context, tx *sqlx.Tx, id int32, viewerID string) (questionRow, error) {
 	var row questionRow
-	err := tx.GetContext(ctx, &row, `SELECT `+questionColumns+`, q.body`+questionsWithProfile+` WHERE q.id = ?`, viewerID, id)
+	err := tx.GetContext(ctx, &row, `SELECT `+questionColumns+questionsWithProfile+` WHERE q.id = ?`, viewerID, id)
 	if err != nil {
 		return row, notFoundIfNoRows(err, "Question not found")
 	}

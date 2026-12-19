@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -47,6 +48,29 @@ func querySingleParam(params url.Values, name string) (string, bool, error) {
 		return "", false, badRequest(name + " must be specified once and not be empty")
 	}
 	return values[0], true, nil
+}
+
+func queryTagFilters(params url.Values) ([]string, error) {
+	values, ok := params["tag"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) > maxQuestionTags {
+		return nil, badRequest("tag must be specified at most " + strconv.Itoa(maxQuestionTags) + " times")
+	}
+	tags := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, tag := range values {
+		if err := validateTag(tag); err != nil {
+			return nil, err
+		}
+		if _, dup := seen[tag]; dup {
+			continue
+		}
+		seen[tag] = struct{}{}
+		tags = append(tags, tag)
+	}
+	return tags, nil
 }
 
 // ListQuestions は GET /api/questions。全文検索・各種フィルタ・ソート順で質問一覧を返す。
@@ -143,14 +167,17 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		}
 	}
 
-	if tag, ok, err := querySingleParam(params, "tag"); err != nil {
+	tags, err := queryTagFilters(params)
+	if err != nil {
 		return err
-	} else if ok {
-		if err := validateTag(tag); err != nil {
-			return err
+	}
+	if len(tags) > 0 {
+		placeholders := strings.Repeat("?, ", len(tags)-1) + "?"
+		conditions = append(conditions, `q.id IN (SELECT t.question_id FROM qa_question_tags t WHERE t.tag IN (`+placeholders+`) GROUP BY t.question_id HAVING COUNT(*) = ?)`)
+		for _, tag := range tags {
+			filterArgs = append(filterArgs, tag)
 		}
-		conditions = append(conditions, `EXISTS (SELECT 1 FROM qa_question_tags t WHERE t.question_id = q.id AND t.tag = ?)`)
-		filterArgs = append(filterArgs, tag)
+		filterArgs = append(filterArgs, len(tags))
 	}
 
 	if status, ok, err := querySingleParam(params, "status"); err != nil {
@@ -190,7 +217,7 @@ func (h *Handler) ListQuestions(c echo.Context) error {
 		return h.listQuestionsByFullText(c, ctx, me, fullTextTerms, filter, filterArgs, sort, page, pageSize)
 	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &result.Total, `SELECT COUNT(*) FROM qa_questions q`+filter, filterArgs...); err != nil {
 			return err
@@ -558,6 +585,31 @@ func (h *Handler) listQuestionsByFullText(
 	return c.JSON(http.StatusOK, result)
 }
 
+func buildQuestions(ctx context.Context, tx *sqlx.Tx, viewerID string, rows []questionRow) ([]Question, error) {
+	if len(rows) == 0 {
+		return []Question{}, nil
+	}
+	questionIDs := make([]int32, 0, len(rows))
+	for _, row := range rows {
+		questionIDs = append(questionIDs, row.ID)
+	}
+	tagsByQuestion, err := loadQuestionTags(ctx, tx, questionIDs)
+	if err != nil {
+		return nil, err
+	}
+	stampsByQuestion, err := loadQuestionStamps(ctx, tx, questionIDs, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Question, 0, len(rows))
+	for _, row := range rows {
+		row.Tags = tagsByQuestion[row.ID]
+		row.Stamps = stampsByQuestion[row.ID]
+		items = append(items, row.question())
+	}
+	return items, nil
+}
+
 type vectorCandidateRow struct {
 	ID        int32     `db:"id"`
 	CreatedAt time.Time `db:"created_at"`
@@ -589,7 +641,7 @@ func (h *Handler) listQuestionsByVector(
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "Vector search is currently unavailable").SetInternal(err)
 	}
 
-	result := QuestionPage{Items: []QuestionListItem{}, Page: page, PageSize: pageSize}
+	result := QuestionPage{Items: []Question{}, Page: page, PageSize: pageSize}
 	err = h.inTransaction(ctx, readSnapshot, func(tx *sqlx.Tx) error {
 		unansweredCount, err := countUnansweredQuestions(ctx, tx)
 		if err != nil {

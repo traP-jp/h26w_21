@@ -4,7 +4,8 @@
 
 CREATE TABLE qa_profiles (
   traq_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
-  display_name VARCHAR(32) NOT NULL
+  display_name VARCHAR(32) NOT NULL,
+  bio VARCHAR(1000) NOT NULL DEFAULT ''
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE qa_questions (
@@ -116,4 +117,14 @@ CREATE TABLE qa_answer_embeddings (
   INDEX qa_answer_embeddings_question (question_id),
   FOREIGN KEY (answer_id) REFERENCES qa_answers (id) ON DELETE RESTRICT,
   FOREIGN KEY (question_id) REFERENCES qa_questions (id) ON DELETE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE qa_files (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  uploader_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  mime VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  size BIGINT UNSIGNED NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  INDEX qa_files_uploader_created (uploader_id, created_at, id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
