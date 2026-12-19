@@ -55,6 +55,8 @@ export const vuetify = createVuetify({
           "on-answer-count": "#606060",
           "answer-count-zero": "#ff5c43",
           "on-answer-count-zero": "#ffffff",
+          resolved: "#707070",
+          "on-resolved": "#ffffff",
           "surface-hover": "#fff4f4",
         },
         variables: {

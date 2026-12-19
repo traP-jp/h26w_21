@@ -10,7 +10,8 @@
         <v-icon :icon="category.icon" size="16" aria-hidden="true" />
         {{ category.label }}
       </span>
-      <span class="answer-count" :class="{ 'is-zero': question.answerCount === 0 }">
+      <span v-if="question.status === 'closed'" class="resolved-badge">解決済</span>
+      <span v-else class="answer-count" :class="{ 'is-zero': question.answerCount === 0 }">
         <v-icon :icon="mdiForum" size="16" aria-hidden="true" />
         <span class="d-sr-only">回答数</span>
         {{ question.answerCount }}
@@ -169,8 +170,13 @@ function navigateToDetail(event: MouseEvent) {
   box-shadow: 0 2px 12px rgba(16, 24, 40, 0.06);
 }
 
-/* クローズ済みは中身を薄くして区別する。 */
-.card.is-closed > * {
+/* クローズ済みは背景と解決済みバッジを残したまま、中身と左線を薄くして区別する。 */
+.card.is-closed {
+  border-left-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.card.is-closed > :not(.card-header),
+.card.is-closed .category {
   opacity: 0.5;
 }
 
@@ -204,6 +210,17 @@ function navigateToDetail(event: MouseEvent) {
   font-variant-numeric: tabular-nums;
   line-height: 16px;
   color: var(--on-answer-count);
+}
+
+.resolved-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: var(--resolved);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--on-resolved);
 }
 
 .answer-count.is-zero {

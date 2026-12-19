@@ -30,6 +30,8 @@ html {
   --on-answer-count: rgb(var(--v-theme-on-answer-count));
   --answer-count-zero: rgb(var(--v-theme-answer-count-zero));
   --on-answer-count-zero: rgb(var(--v-theme-on-answer-count-zero));
+  --resolved: rgb(var(--v-theme-resolved));
+  --on-resolved: rgb(var(--v-theme-on-resolved));
 }
 
 .v-card,
