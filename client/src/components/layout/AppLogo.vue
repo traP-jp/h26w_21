@@ -1,5 +1,5 @@
 <template>
-  <img :src="logoUrl" alt="traP知恵袋" width="102" height="36" class="app-logo" />
+  <img :src="logoUrl" alt="traP知恵袋" width="101" height="36" class="app-logo" />
 </template>
 
 <script setup lang="ts">
