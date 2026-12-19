@@ -154,7 +154,7 @@ function copyMarkdown() {
   height: 28px;
   padding-inline: 4px;
   border-radius: var(--radius-sm);
-  background-color: var(--surface-hover);
+  background-color: var(--surface);
   box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
 }
 

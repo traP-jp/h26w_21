@@ -176,16 +176,13 @@ function handleCopyMarkdown() {
   flex-direction: column;
   gap: 12px;
   padding: var(--pad-y) var(--pad-x);
+  transition: background-color 0.12s ease;
 }
 
 .post.is-question {
   --pad-y: 24px;
   border-radius: 8px;
   background-color: var(--surface);
-}
-
-.post.is-answer {
-  transition: background-color 0.12s ease;
 }
 
 .post.is-answer:not(:last-child) {
@@ -312,7 +309,7 @@ function handleCopyMarkdown() {
   pointer-events: auto;
 }
 
-.post.is-answer:is(:hover, .is-menu-open) {
+.post:is(:hover, .is-menu-open) {
   background-color: var(--surface-hover);
 }
 
