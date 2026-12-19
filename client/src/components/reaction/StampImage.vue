@@ -2,7 +2,7 @@
   <img
     v-if="broken !== id"
     :key="id"
-    :src="apiBase + '/api/stamps/' + encodeURIComponent(id) + '/image'"
+    :src="stampImageUrl(id)"
     :width="size"
     :height="size"
     alt=""
@@ -15,7 +15,7 @@
 import { mdiImageOffOutline } from "@mdi/js";
 import { ref } from "vue";
 
-import { apiBase } from "@/lib/api";
+import { stampImageUrl } from "@/lib/stamps";
 
 defineProps<{ id: string; size: number }>();
 const broken = ref("");

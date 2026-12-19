@@ -1,7 +1,7 @@
 <template>
   <div class="search-wrapper">
-    <form role="search" class="search-form" @submit.prevent="submitFullText">
-      <div class="search-box input-frame" :class="{ 'is-error': !!fullTextError }">
+    <form role="search" class="search-form" @submit.prevent="submitSearch">
+      <div class="search-box input-frame" :class="{ 'is-error': !!searchError }">
         <v-icon :icon="mdiMagnify" size="18" :color="focused ? 'primary' : 'muted'" />
 
         <input
@@ -10,8 +10,8 @@
           class="search-input"
           placeholder="質問を検索"
           aria-label="質問を検索"
-          :aria-invalid="!!fullTextError"
-          :aria-describedby="fullTextError ? errorId : undefined"
+          :aria-invalid="!!searchError"
+          :aria-describedby="searchError ? errorId : undefined"
           @focus="focused = true"
           @blur="
             focused = false;
@@ -29,7 +29,7 @@
           rounded="sm"
           aria-label="検索語をクリア"
           class="clear-btn"
-          @click="clearFullText"
+          @click="clearSearch"
         >
           <v-icon :icon="mdiClose" size="16" />
         </v-btn>
@@ -80,8 +80,8 @@
       </div>
     </form>
 
-    <p v-if="fullTextError" :id="errorId" role="alert" class="search-error">
-      {{ fullTextError }}
+    <p v-if="searchError" :id="errorId" role="alert" class="search-error">
+      {{ searchError }}
     </p>
   </div>
 </template>
@@ -89,11 +89,11 @@
 <script setup lang="ts">
 import { mdiClose, mdiMagnify, mdiTune } from "@mdi/js";
 import { computed, ref, useId, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { type LocationQueryRaw, useRoute, useRouter } from "vue-router";
 
 import { hasPostText, postTextLength } from "@/lib/post";
 import { QUESTION_TABS, MAX_SEARCH_LENGTH, type QuestionTab } from "@/lib/question";
-import { parseQuestionSearchQuery } from "@/lib/questionRoutes";
+import { parseQuestionSearchQuery, updateQuestionSearch } from "@/lib/questionRoutes";
 import type { Category } from "@/types/question";
 
 import SearchFilterPanel from "./SearchFilterPanel.vue";
@@ -103,15 +103,14 @@ const router = useRouter();
 
 const errorId = useId();
 
-const appliedQuery = computed(() =>
-  route.name === "home" ? parseQuestionSearchQuery(route.query) : {},
-);
+const homeQuery = computed(() => (route.name === "home" ? route.query : {}));
+const appliedQuery = computed(() => parseQuestionSearchQuery(homeQuery.value));
 const appliedTab = computed(() =>
   route.name === "home"
     ? (QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all")
     : "all",
 );
-const appliedFullText = computed(() => appliedQuery.value.fullText ?? "");
+const appliedText = computed(() => appliedQuery.value.query ?? "");
 const appliedCategory = computed(() => appliedQuery.value.category);
 const appliedTag = computed(() => appliedQuery.value.tag ?? "");
 const appliedAuthor = computed(() => appliedQuery.value.author ?? "");
@@ -124,30 +123,29 @@ const activeFilterCount = computed(
     (appliedAuthor.value ? 1 : 0),
 );
 
-const input = ref(appliedFullText.value);
+const input = ref(appliedText.value);
 const focused = ref(false);
 const composing = ref(false);
 const filterMenuOpen = ref(false);
 
-const normalizedFullText = computed(() => {
+const normalizedSearchText = computed(() => {
   const trimmed = input.value.trim();
   return hasPostText(trimmed) ? trimmed : "";
 });
-const fullTextError = computed(() => {
-  const value = normalizedFullText.value;
+const searchError = computed(() => {
+  const value = normalizedSearchText.value;
   if (!value) return "";
   return postTextLength(value) > MAX_SEARCH_LENGTH
     ? `${MAX_SEARCH_LENGTH}文字以内で入力してください。`
     : "";
 });
 
-watch(appliedFullText, (value) => {
-  input.value = value;
+watch(appliedText, (text) => {
+  input.value = text;
 });
 
-function navigateHome(nextQuery: Record<string, string | undefined>) {
-  const baseQuery = route.name === "home" ? { ...route.query } : {};
-  const location = { name: "home", query: { ...baseQuery, ...nextQuery } };
+function navigateHome(query: LocationQueryRaw) {
+  const location = { name: "home", query };
   if (route.name !== "home") {
     void router.push(location);
   } else {
@@ -155,18 +153,16 @@ function navigateHome(nextQuery: Record<string, string | undefined>) {
   }
 }
 
-function submitFullText() {
-  if (composing.value || fullTextError.value) return;
-  const value = normalizedFullText.value;
-  if (route.name === "home" && value === appliedFullText.value) return;
-  navigateHome({ fullText: value || undefined });
+function submitSearch() {
+  if (composing.value || searchError.value) return;
+  const value = normalizedSearchText.value;
+  if (route.name === "home" && value === appliedText.value) return;
+  navigateHome(updateQuestionSearch(homeQuery.value, { query: value }));
 }
 
-function clearFullText() {
+function clearSearch() {
   input.value = "";
-  if (route.name === "home" && appliedFullText.value) {
-    navigateHome({ fullText: undefined });
-  }
+  if (appliedText.value) navigateHome(updateQuestionSearch(homeQuery.value, { query: "" }));
 }
 
 function applyFilters(filters: {
@@ -176,7 +172,7 @@ function applyFilters(filters: {
   author?: string;
 }) {
   filterMenuOpen.value = false;
-  navigateHome(filters);
+  navigateHome({ ...homeQuery.value, ...filters });
 }
 </script>
 
