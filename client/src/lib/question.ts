@@ -1,6 +1,6 @@
 import { mdiAccount, mdiFlag, mdiMapMarker, mdiPalette, mdiSchool, mdiWrench } from "@mdi/js";
 
-import type { Category, QuestionSort, QuestionSummary } from "@/types/question";
+import type { Category, QuestionSort } from "@/types/question";
 
 import { postTextLength } from "./post";
 
@@ -12,11 +12,6 @@ export function bodyPreview(body: string) {
 export const DEFAULT_QUESTION_PAGE_SIZE = 20;
 export const MAX_TAG_LENGTH = 32;
 export const MAX_TAG_COUNT = 50;
-
-export const QUESTION_STATUS_LABELS = {
-  open: "受付中",
-  closed: "クローズ済み",
-} satisfies Record<QuestionSummary["status"], string>;
 
 export const QUESTION_SORTS = [
   { value: "updated", label: "最終更新順" },

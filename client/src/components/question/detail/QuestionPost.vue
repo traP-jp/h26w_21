@@ -178,9 +178,8 @@ function handleCopyMarkdown() {
 }
 
 .post.is-question {
-  padding: 26px 28px 24px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-md);
+  padding: 24px 28px;
+  border-radius: 8px;
   background-color: var(--surface);
 }
 

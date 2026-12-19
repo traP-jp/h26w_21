@@ -46,8 +46,6 @@ export const vuetify = createVuetify({
           "primary-soft": "#ffeded",
           "on-primary-soft": "#d63c3c",
           "primary-border": "#ffc2c2",
-          "unanswered-bg": "#fef3c7",
-          "unanswered-text": "#b45309",
           heart: "#e11d48",
           tag: "#006dc1",
           star: "#ffa100",
