@@ -50,6 +50,7 @@ export const vuetify = createVuetify({
           "unanswered-text": "#b45309",
           heart: "#e11d48",
           tag: "#006dc1",
+          star: "#ffa100",
           "answer-count": "#ededed",
           "on-answer-count": "#606060",
           "answer-count-zero": "#ff5c43",

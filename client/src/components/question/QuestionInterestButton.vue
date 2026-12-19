@@ -11,8 +11,8 @@
   >
     <v-icon
       :icon="question.interested ? mdiStar : mdiStarOutline"
-      :size="compact ? 14 : 15"
-      :color="question.interested ? 'primary' : 'muted'"
+      :size="compact ? 20 : 15"
+      :color="question.interested ? 'star' : 'muted'"
     />
     <span v-if="!compact" class="label">気になる</span>
     <span class="count">{{ question.interestCount }}</span>
@@ -62,6 +62,21 @@ const emit = defineEmits<{ toggle: [] }>();
 .interest-button.is-active {
   background-color: var(--primary-soft);
   color: var(--primary);
+}
+
+.interest-button.compact {
+  min-width: 0;
+  padding-inline: 2px;
+  background-color: transparent;
+}
+
+.interest-button.compact:hover:not(:disabled) {
+  background-color: var(--subtle);
+}
+
+.interest-button.compact.is-active {
+  background-color: transparent;
+  color: var(--text-secondary);
 }
 
 .interest-button:not(.compact) {
