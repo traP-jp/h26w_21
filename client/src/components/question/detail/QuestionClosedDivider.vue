@@ -62,7 +62,10 @@ const label = computed(() => `${formatted.value} に質問が閉じられまし�
   font-size: 13px;
 }
 
+/* 投稿者の行の日時と同じ書体にそろえる。 */
 .closed-divider-label time {
+  font-family: var(--font-byline);
+  font-weight: 500;
   opacity: 0.8;
 }
 </style>
