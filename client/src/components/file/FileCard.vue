@@ -69,7 +69,7 @@ const icon = computed(() => {
 
 .file-icon {
   flex-shrink: 0;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .file-card.is-missing .file-icon {

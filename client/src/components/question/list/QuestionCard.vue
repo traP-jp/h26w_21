@@ -246,7 +246,7 @@ function navigateToDetail(event: MouseEvent) {
 }
 
 .card:hover .card-title-link {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .body-preview {

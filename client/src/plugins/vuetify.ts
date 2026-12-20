@@ -35,6 +35,7 @@ export const vuetify = createVuetify({
           "on-background": "#181b20",
           "on-surface": "#181b20",
           primary: "#ff5656",
+          "primary-text": "#ff0000",
           "on-primary": "#ffffff",
           secondary: "#4b525c",
           subtle: "#f1f3f5",

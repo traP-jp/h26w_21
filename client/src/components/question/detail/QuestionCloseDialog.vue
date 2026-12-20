@@ -198,7 +198,7 @@ function confirm() {
 
 .template:hover:not(:disabled) {
   border-color: var(--primary-border);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .dialog-desc {

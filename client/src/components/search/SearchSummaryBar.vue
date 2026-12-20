@@ -176,7 +176,7 @@ const chips = computed(() => {
 
 .chip-value {
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   overflow-wrap: anywhere;
 }
 
@@ -188,7 +188,7 @@ const chips = computed(() => {
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
 }
 

@@ -95,7 +95,7 @@ const overflowCount = computed(() =>
 
 .more-tags-trigger:hover {
   background-color: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .tag-popover {
@@ -127,7 +127,7 @@ const overflowCount = computed(() =>
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: none;
 }
 

@@ -98,7 +98,7 @@ onMounted(() => {
 .user-avatar {
   font-size: 14px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   user-select: none;
 }
 

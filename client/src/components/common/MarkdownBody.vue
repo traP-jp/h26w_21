@@ -33,7 +33,7 @@ function toggleSpoiler(event: MouseEvent) {
 }
 
 .markdown-body :deep(a[href]) {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .markdown-body :deep(p) {

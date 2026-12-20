@@ -269,7 +269,7 @@ function applyFilters({
 
 .filter-btn.is-active {
   background-color: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
   box-shadow: inset 0 0 0 1px var(--primary-border);
 }
 

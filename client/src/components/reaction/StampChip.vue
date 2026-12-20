@@ -51,7 +51,7 @@ onMounted(() => {
 }
 .stamp-chip.is-mine {
   background-color: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .stamp-chip:hover:not(:disabled) {
   background-color: var(--border);

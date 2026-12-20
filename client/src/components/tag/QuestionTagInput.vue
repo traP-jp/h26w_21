@@ -273,13 +273,13 @@ function onKeydown(event: KeyboardEvent) {
 }
 .tag-option.is-current {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .is-current :deep(.v-list-item-title) {
   font-weight: 700;
 }
 .tag-option.is-create {
-  color: var(--primary);
+  color: var(--primary-text);
   border-top: 1px solid var(--border);
   margin-top: 4px;
 }
@@ -334,6 +334,6 @@ kbd {
 }
 
 .has-new-tags :deep(.v-messages__message) {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 </style>

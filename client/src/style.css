@@ -21,6 +21,7 @@ html {
   --text-secondary: rgb(var(--v-theme-secondary));
   --text-muted: rgb(var(--v-theme-muted));
   --primary: rgb(var(--v-theme-primary));
+  --primary-text: rgb(var(--v-theme-primary-text));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
   --heart: rgb(var(--v-theme-heart));

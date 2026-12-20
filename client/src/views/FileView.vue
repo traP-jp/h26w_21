@@ -103,7 +103,7 @@ watch(
 }
 
 .file-icon {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .file-icon.is-muted {

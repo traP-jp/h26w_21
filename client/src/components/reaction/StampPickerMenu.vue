@@ -281,10 +281,10 @@ function onEnter(event: KeyboardEvent) {
   color: var(--text-muted);
 }
 .categories button:hover {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .categories button[aria-pressed="true"] {
-  color: var(--primary);
+  color: var(--primary-text);
   box-shadow: inset 0 -2px var(--primary);
 }
 </style>
