@@ -8,6 +8,7 @@ info:
     ローカルでは開発用プロキシがモック部員の traQ ID を渡す。
     質問と回答の編集履歴は保持しない。作成日時と最終更新日時を返す。
     タイトル・本文・カテゴリ・タグ（順序を含む）・開閉状態が実際に変わったときにその投稿の updatedAt を更新する。
+    手動・自動クローズで open から closed に変わったときは closedAt に updatedAt と同じ日時を設定する。
     カテゴリ・タグの変更と手動・自動クローズでは lastActivityAt を更新しない。
     編集が重なった項目は後から保存した値を採用する。タグは配列全体を 1 項目として扱う。
     クローズ後も回答の投稿、質問・回答・タグの編集、リアクションができる。いずれの操作でも質問は再開しない。
@@ -573,7 +574,7 @@ paths:
               tags: [Vue, TypeScript]
       responses:
         '201':
-          description: 作成した質問。初期状態は open で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。
+          description: 作成した質問。初期状態は open（closedAt は null）で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。
           content:
             application/json:
               schema:
@@ -709,7 +710,7 @@ paths:
         - $ref: '#/components/parameters/QuestionId'
       responses:
         '200':
-          description: 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。
+          description: 操作後の質問本体と質問者の権限。status は closed、closedAt は非 null のクローズ日時、permissions.isAuthor は true、permissions.canClose は false。
           content:
             application/json:
               schema:

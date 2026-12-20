@@ -1563,7 +1563,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description 作成した質問。初期状態は open で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。 */
+      /** @description 作成した質問。初期状態は open（closedAt は null）で、質問者自身に自動で「気になる」が付く（interested は true、interestCount は 1、interestedMembers は質問者のみ、unreadCount は 0）。回答数は 0、stamps は空配列。 */
       201: {
         headers: {
           [name: string]: unknown;
@@ -1697,7 +1697,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description 操作後の質問本体と質問者の権限。status は closed、permissions.isAuthor は true、permissions.canClose は false。 */
+      /** @description 操作後の質問本体と質問者の権限。status は closed、closedAt は非 null のクローズ日時、permissions.isAuthor は true、permissions.canClose は false。 */
       200: {
         headers: {
           [name: string]: unknown;
