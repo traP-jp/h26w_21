@@ -205,11 +205,13 @@ export const questionDetailHandlers = [
       record.updatedAt = now;
       record.closedAt = now;
     }
-    const closedAt = record.closedAt ?? record.updatedAt;
+    if (record.closedAt === null) {
+      throw new Error("closed question must have closedAt");
+    }
     return HttpResponse.json<Schemas["ClosedQuestion"]>({
       ...questionData(record),
       status: "closed",
-      closedAt,
+      closedAt: record.closedAt,
       permissions: { isAuthor: true, canClose: false },
     });
   }),

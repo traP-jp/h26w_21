@@ -72,14 +72,9 @@ function mockQuestion(
     | "stamps"
     | "interestedMembers"
     | "unreadCount"
-  > & {
-    closedAt?: string | null;
-    stamps?: StampReaction[];
-    interestedMembers?: components["schemas"]["MemberProfile"][];
-  },
+  > & { stamps?: StampReaction[]; interestedMembers?: components["schemas"]["MemberProfile"][] },
   timestamp = createdAt,
 ): MockQuestionRecord {
-  const closedAt = data.status === "closed" ? (data.closedAt ?? timestamp) : null;
   return {
     stamps: [],
     interestedMembers: [],
@@ -91,7 +86,7 @@ function mockQuestion(
         Date.parse(answer.updatedAt) > Date.parse(latest) ? answer.updatedAt : latest,
       timestamp,
     ),
-    closedAt,
+    closedAt: data.status === "closed" ? timestamp : null,
     get answerCount() {
       return this.answers.length;
     },

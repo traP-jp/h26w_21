@@ -117,23 +117,32 @@ test("気になる一覧は未読のある質問を先に並べ、未読の合�
 
 test("質問の変更は指定項目のみ。クローズ後に権限を再取得できる", async () => {
   const original = await api.getQuestionDetail(42, signal);
+  expect(original.closedAt).toBeNull();
+  const initiallyClosed = await api.getQuestionDetail(3, signal);
+  expect(initiallyClosed.status).toBe("closed");
+  expect(initiallyClosed.closedAt).toBeTypeOf("string");
   const edited = await api.updateQuestion(42, { category: "creation" });
   expect(edited.category).toBe("creation");
   expect(edited.body).toBe(original.body);
   expect(edited.tags).toEqual(original.tags);
   expect(edited.lastActivityAt).toBe(original.lastActivityAt);
+  expect(edited.closedAt).toBeNull();
   const retitled = await api.updateQuestion(42, { title: "更新タイトル" });
   expect(retitled.updatedAt).toBe(retitled.lastActivityAt);
   expect(original.permissions.canClose).toBe(true);
   const closed = await api.closeQuestion(42);
   expect(closed.status).toBe("closed");
+  expect(closed.closedAt).toBe(closed.updatedAt);
   expect(await api.closeQuestion(42)).toEqual(closed);
   const detail = await api.getQuestionDetail(42, signal);
   expect(detail.permissions.canClose).toBe(false);
+  expect(detail.closedAt).toBe(closed.closedAt);
   expect(closed.permissions).toEqual({ isAuthor: true, canClose: false });
   const answer = await api.createAnswer(42, "test");
   expect(answer.body).toBe("test");
-  expect((await api.getQuestionDetail(42, signal)).status).toBe("closed");
+  const afterAnswer = await api.getQuestionDetail(42, signal);
+  expect(afterAnswer.status).toBe("closed");
+  expect(afterAnswer.closedAt).toBe(closed.closedAt);
 });
 
 test("回答を投稿・編集すると詳細と未回答件数に反映される", async () => {
