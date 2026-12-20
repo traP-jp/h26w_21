@@ -32,19 +32,27 @@
         <h2 id="answers-heading">回答 ({{ question.answers.length }})</h2>
 
         <div v-if="question.answers.length" class="answers-thread">
-          <QuestionPost
-            v-for="answer in question.answers"
-            :key="answer.id"
-            :post="answer"
-            :disabled="writesDisabled"
-            :question-author="question.author"
-            :is-question-author="question.permissions.isAuthor"
-            :on-copy-link="copyPostLink"
-            :on-copy-markdown="copyPostMarkdown"
-            @saved="onSaved"
-            @toggle-heart="toggleHeart(answer.id)"
-            @add-stamp="updateStamp(answer.id, $event, 'add')"
-            @toggle-stamp="updateStamp(answer.id, $event, 'toggle')"
+          <template v-for="(answer, index) in question.answers" :key="answer.id">
+            <QuestionClosedDivider
+              v-if="index === closedDividerIndex && question.closedAt"
+              :closed-at="question.closedAt"
+            />
+            <QuestionPost
+              :post="answer"
+              :disabled="writesDisabled"
+              :question-author="question.author"
+              :is-question-author="question.permissions.isAuthor"
+              :on-copy-link="copyPostLink"
+              :on-copy-markdown="copyPostMarkdown"
+              @saved="onSaved"
+              @toggle-heart="toggleHeart(answer.id)"
+              @add-stamp="updateStamp(answer.id, $event, 'add')"
+              @toggle-stamp="updateStamp(answer.id, $event, 'toggle')"
+            />
+          </template>
+          <QuestionClosedDivider
+            v-if="closedDividerIndex === question.answers.length && question.closedAt"
+            :closed-at="question.closedAt"
           />
         </div>
 
@@ -83,11 +91,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import QuestionLayout from "@/components/layout/QuestionLayout.vue";
 import PostEditor from "@/components/post/PostEditor.vue";
+import QuestionClosedDivider from "@/components/question/detail/QuestionClosedDivider.vue";
 import QuestionCloseDialog from "@/components/question/detail/QuestionCloseDialog.vue";
 import QuestionPost from "@/components/question/detail/QuestionPost.vue";
 import { useQuestionDetail } from "@/composables/useQuestionDetail";
@@ -126,6 +135,15 @@ const {
   saveTags,
 } = useQuestionDetail(() => Number(route.params.id));
 useScrollRestoration(isLoading);
+
+// 閉じた時点より前に投稿された回答の数。区切り線をこの位置（その数の回答の後ろ）に入れる。
+// 手動で閉じるときのお礼は閉じる直前に投稿されるため、お礼の回答の直後に区切り線が入る。
+const closedDividerIndex = computed(() => {
+  const current = question.value;
+  if (!current?.closedAt) return undefined;
+  const closedAt = Date.parse(current.closedAt);
+  return current.answers.filter((answer) => Date.parse(answer.createdAt) <= closedAt).length;
+});
 
 async function confirmClose(thanks: string) {
   const ok = await close(thanks);
@@ -186,6 +204,11 @@ h2 {
 .answers-thread {
   border-radius: 8px;
   background-color: var(--surface);
+}
+
+/* 区切り線と重ならないよう、直前の回答の下線を消す。 */
+.answers-thread :deep(.post:has(+ .closed-divider)) {
+  border-bottom: none;
 }
 
 .answer-form,
