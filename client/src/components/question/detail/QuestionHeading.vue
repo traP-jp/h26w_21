@@ -23,11 +23,13 @@
       </template>
     </div>
 
-    <QuestionInterestButton
-      :question="question"
-      :disabled="disabled"
-      @toggle="emit('toggle-interest')"
-    />
+    <div class="interest-slot">
+      <QuestionInterestButton
+        :question="question"
+        :disabled="disabled"
+        @toggle="emit('toggle-interest')"
+      />
+    </div>
   </div>
 
   <h1>
@@ -89,6 +91,15 @@ const category = computed(() => categoryInfo(props.question.category));
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* ボタンは文字より背が高いため、高さ 0 の枠の中央に置いて行の高さを文字に合わせる（上下にはみ出す）。 */
+.interest-slot {
+  display: flex;
+  align-items: center;
+  height: 0;
+  /* 行の中央そのままだと上に寄って見えるため、少しだけ下げる。 */
+  transform: translateY(8px);
 }
 
 .heading-meta {
