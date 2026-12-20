@@ -48,8 +48,9 @@ html {
   letter-spacing: normal;
 }
 
-/* 赤背景（color="primary" の flat）のボタンは文字を太くして目立たせる */
-.v-btn.bg-primary {
+/* 赤・緑背景（color="primary" / "success" の flat）のボタンは文字を太くして目立たせる */
+.v-btn.bg-primary,
+.v-btn.bg-success {
   font-weight: 700;
 }
 

@@ -68,7 +68,7 @@
         <v-btn
           type="submit"
           :form="formId"
-          color="primary"
+          color="success"
           variant="flat"
           height="40"
           :loading="closing"
