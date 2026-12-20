@@ -315,9 +315,20 @@ CREATE TABLE qa_question_interests (
 		}
 		t.Logf("qa_questions closed_at migration DDLs:\n%s", out)
 
+		// マイグレーション直後は open 行・既存 closed 行のどちらも closed_at が NULL であることを確認する。
+		var openClosedAt, closedClosedAt sql.NullTime
+		if err := db.Get(&openClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&closedClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 2`); err != nil {
+			t.Fatal(err)
+		}
+		if openClosedAt.Valid || closedClosedAt.Valid {
+			t.Fatalf("closed_at right after migration = (open:%+v, closed:%+v), want both NULL", openClosedAt, closedClosedAt)
+		}
+
 		// 既存の closed 行に対してバックフィル SQL を適用し、open 行は NULL のまま保たれることを確認する。
 		mustExec(t, db, `UPDATE qa_questions SET closed_at = updated_at WHERE status = 'closed' AND closed_at IS NULL`)
-		var openClosedAt, closedClosedAt sql.NullTime
 		if err := db.Get(&openClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 1`); err != nil {
 			t.Fatal(err)
 		}

@@ -91,9 +91,10 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 		detail.Answers == nil || len(detail.Answers) != 0 {
 		t.Fatalf("persisted question = %+v", detail)
 	}
-	// 同じ内容の再送では updatedAt / lastActivityAt を維持する。
+	// 同じ内容の再送では updatedAt / lastActivityAt / closedAt を維持する。
 	repeated := decodeResponse[handler.Question](t, apiRequest(t, restarted, http.MethodPatch, path, alice, `{"title":"訂正","body":"  更新\n","category":"programming"}`, http.StatusOK))
-	if repeated.UpdatedAt != detail.UpdatedAt || repeated.LastActivityAt != detail.LastActivityAt {
+	if repeated.UpdatedAt != detail.UpdatedAt || repeated.LastActivityAt != detail.LastActivityAt ||
+		repeated.ClosedAt == nil || *repeated.ClosedAt != *detail.ClosedAt {
 		t.Fatalf("repeated patch changed timestamps: %+v vs %+v", repeated, detail.Question)
 	}
 }
