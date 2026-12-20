@@ -12,7 +12,7 @@
       <RouterLink
         :to="questionCategoryLocation(question.category)"
         class="category"
-        :style="{ color: category.color }"
+        :style="{ color: category.textColor }"
       >
         <v-icon :icon="category.icon" size="18" aria-hidden="true" />
         {{ category.label }}
