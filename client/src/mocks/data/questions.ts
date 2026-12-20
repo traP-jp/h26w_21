@@ -4,6 +4,7 @@ import type { StampReaction } from "@/types/question";
 export const viewer = { displayName: "Ayuto", traqId: "Ayuto1123" };
 const prime = { displayName: "prime", traqId: "prime3372" };
 const aiueo = { displayName: "あいうえお", traqId: "aiueo" };
+const newbie = { displayName: "新入部員", traqId: "traP_newbie" };
 
 export type MockQuestionRecord = components["schemas"]["Question"] & {
   answers: components["schemas"]["Answer"][];
@@ -72,21 +73,28 @@ function mockQuestion(
     | "stamps"
     | "interestedMembers"
     | "unreadCount"
-  > & { stamps?: StampReaction[]; interestedMembers?: components["schemas"]["MemberProfile"][] },
+  > & {
+    stamps?: StampReaction[];
+    interestedMembers?: components["schemas"]["MemberProfile"][];
+    // 閉じた質問のクローズ日時。省略時は投稿日時に閉じたものとする。
+    closedAt?: string;
+  },
   timestamp = createdAt,
 ): MockQuestionRecord {
+  const closedAt = data.status === "closed" ? (data.closedAt ?? timestamp) : null;
   return {
     stamps: [],
     interestedMembers: [],
     ...data,
     createdAt: timestamp,
-    updatedAt: timestamp,
+    // 閉じると updatedAt もクローズ日時になる。
+    updatedAt: closedAt ?? timestamp,
     lastActivityAt: data.answers.reduce(
       (latest, answer) =>
         Date.parse(answer.updatedAt) > Date.parse(latest) ? answer.updatedAt : latest,
       timestamp,
     ),
-    closedAt: data.status === "closed" ? timestamp : null,
+    closedAt,
     get answerCount() {
       return this.answers.length;
     },
@@ -215,8 +223,9 @@ export const mockQuestions = [
     status: "closed",
     category: "relationship",
     tags: ["traQ"],
-    author: { displayName: "新入部員", traqId: "traP_newbie" },
+    author: newbie,
     body: "Enter キーで改行するように変更できますか？",
+    // 回答一覧に閉じた位置の区切り線が出るよう、閉じる前後の両方に回答を置く。
     answers: [
       mockAnswer(
         3,
@@ -224,7 +233,26 @@ export const mockQuestions = [
         viewer,
         "2026-12-12T10:03:00Z",
       ),
+      mockAnswer(
+        3,
+        "変更すると、Enter で改行・Ctrl + Enter で送信になります。",
+        aiueo,
+        "2026-12-12T10:10:00Z",
+      ),
+      mockAnswer(
+        3,
+        "ありがとうございます！設定から変更できました。",
+        newbie,
+        "2026-12-12T10:20:00Z",
+      ),
+      mockAnswer(
+        3,
+        "閉じたあとにすみません、スマホアプリでは別に設定が必要なので気をつけてください。",
+        prime,
+        "2026-12-12T10:40:00Z",
+      ),
     ],
+    closedAt: "2026-12-12T10:21:00Z",
     interestedMembers: [viewer],
     interestCount: 24,
     interested: true,
@@ -249,6 +277,9 @@ export const mockQuestions = [
     interested: false,
   }),
 ];
+
+// 質問 3 は「気になる」を付けたまま、回答をすべて読んだ状態にしておく。
+markAnswersRead(mockQuestions.find((question) => question.id === 3)!);
 
 export function addMockQuestion(data: components["schemas"]["CreateQuestionRequest"]) {
   const record = mockQuestion(
