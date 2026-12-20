@@ -4,7 +4,7 @@
       <v-tabs
         :model-value="tab"
         aria-label="ステータス切り替え"
-        color="primary"
+        color="primary-text"
         height="44"
         :gap="4"
         class="tabs"

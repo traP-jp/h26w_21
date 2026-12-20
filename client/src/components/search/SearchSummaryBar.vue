@@ -8,7 +8,7 @@
 
       <div class="chip-list">
         <span v-for="chip in chips" :key="chip.id" class="filter-chip">
-          <v-icon v-if="chip.icon" :icon="chip.icon" size="13" color="primary" />
+          <v-icon v-if="chip.icon" :icon="chip.icon" size="13" color="primary-text" />
           <span v-if="chip.label" class="chip-key">{{ chip.label }}</span>
           <span class="chip-value">{{ chip.value }}</span>
           <button
