@@ -3,6 +3,7 @@ package schema
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -287,6 +288,60 @@ CREATE TABLE qa_question_interests (
 			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
 		}
 		t.Logf("category enum migration DDLs:\n%s", out)
+
+		if second := mustApply(t, dsn, desired); second != "" {
+			t.Fatalf("second apply after migration changed the schema:\n%s", second)
+		}
+	})
+
+	t.Run("qa_questions に closed_at を足すと既存行は NULL になり、2 回目は何もしない", func(t *testing.T) {
+		testutil.ResetTables(t, db)
+		beforeClosedAt := strings.Replace(desired, "  closed_at DATETIME(6) NULL,\n", "", 1)
+		if beforeClosedAt == desired {
+			t.Fatal("failed to build pre-migration schema from desired schema.sql")
+		}
+		mustApply(t, dsn, beforeClosedAt)
+		mustExec(t, db, `INSERT INTO qa_questions (id, author_id, title, body, category, status, created_at, updated_at, last_activity_at)
+			VALUES
+			(1, 'mock-alice', 'Open Question', 'Body', 'programming', 'open', '2026-12-15 01:00:00.000000', '2026-12-15 01:00:00.000000', '2026-12-15 01:00:00.000000'),
+			(2, 'mock-alice', 'Closed Question', 'Body', 'programming', 'closed', '2026-12-15 01:00:00.000000', '2026-12-15 02:00:00.000000', '2026-12-15 01:10:00.000000')`)
+
+		out := mustApply(t, dsn, desired)
+		if out == "" {
+			t.Fatal("expected schema migration output, got empty")
+		}
+		if strings.Contains(out, "Skipped:") {
+			t.Fatalf("unexpected skipped DDL in migration:\n%s", out)
+		}
+		t.Logf("qa_questions closed_at migration DDLs:\n%s", out)
+
+		// マイグレーション直後は open 行・既存 closed 行のどちらも closed_at が NULL であることを確認する。
+		var openClosedAt, closedClosedAt sql.NullTime
+		if err := db.Get(&openClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Get(&closedClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 2`); err != nil {
+			t.Fatal(err)
+		}
+		if openClosedAt.Valid || closedClosedAt.Valid {
+			t.Fatalf("closed_at right after migration = (open:%+v, closed:%+v), want both NULL", openClosedAt, closedClosedAt)
+		}
+
+		// 既存の closed 行に対してバックフィル SQL を適用し、open 行は NULL のまま保たれることを確認する。
+		mustExec(t, db, `UPDATE qa_questions SET closed_at = updated_at WHERE status = 'closed' AND closed_at IS NULL`)
+		if err := db.Get(&openClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if openClosedAt.Valid {
+			t.Fatalf("open question closed_at = %v, want NULL", openClosedAt.Time)
+		}
+		if err := db.Get(&closedClosedAt, `SELECT closed_at FROM qa_questions WHERE id = 2`); err != nil {
+			t.Fatal(err)
+		}
+		wantClosedAt := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)
+		if !closedClosedAt.Valid || !closedClosedAt.Time.Equal(wantClosedAt) {
+			t.Fatalf("closed question closed_at = %+v, want %v", closedClosedAt, wantClosedAt)
+		}
 
 		if second := mustApply(t, dsn, desired); second != "" {
 			t.Fatalf("second apply after migration changed the schema:\n%s", second)

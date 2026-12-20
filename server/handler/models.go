@@ -37,6 +37,7 @@ type Question struct {
 	CreatedAt         string          `json:"createdAt"`
 	UpdatedAt         string          `json:"updatedAt"`
 	LastActivityAt    string          `json:"lastActivityAt"`
+	ClosedAt          *string         `json:"closedAt"`
 	Interested        bool            `json:"interested"`
 	InterestCount     int32           `json:"interestCount"`
 	InterestedMembers []MemberProfile `json:"interestedMembers"`
@@ -159,6 +160,7 @@ type questionRow struct {
 	CreatedAt         time.Time       `db:"created_at"`
 	UpdatedAt         time.Time       `db:"updated_at"`
 	LastActivityAt    time.Time       `db:"last_activity_at"`
+	ClosedAt          sql.NullTime    `db:"closed_at"`
 	AnswerCount       int32           `db:"answer_count"`
 	Interested        bool            `db:"interested"`
 	InterestCount     int32           `db:"interest_count"`
@@ -181,6 +183,11 @@ func (q questionRow) question() Question {
 	if stamps == nil {
 		stamps = []StampReaction{}
 	}
+	var closedAt *string
+	if q.ClosedAt.Valid {
+		ts := formatTimestamp(q.ClosedAt.Time)
+		closedAt = &ts
+	}
 	return Question{
 		ID:                q.ID,
 		Title:             q.Title,
@@ -193,6 +200,7 @@ func (q questionRow) question() Question {
 		CreatedAt:         formatTimestamp(q.CreatedAt),
 		UpdatedAt:         formatTimestamp(q.UpdatedAt),
 		LastActivityAt:    formatTimestamp(q.LastActivityAt),
+		ClosedAt:          closedAt,
 		Interested:        q.Interested,
 		InterestCount:     q.InterestCount,
 		InterestedMembers: interestedMembers,
@@ -233,10 +241,12 @@ const unreadAnswerCountSubquery = `(SELECT COUNT(*) FROM qa_answers a WHERE ` + 
 // hasUnreadAnswerExpr は qa_question_interests（エイリアス my_i）に未読回答が 1 件以上あるかを判定する式。
 const hasUnreadAnswerExpr = `EXISTS (SELECT 1 FROM qa_answers a WHERE ` + unreadAnswerCondition + `)`
 
-const questionColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-		q.title, q.body, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
+const questionBaseColumns = `q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
+		q.title, q.body, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at, q.closed_at,
 		(SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
-		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count,
+		(SELECT COUNT(*) FROM qa_question_interests i WHERE i.question_id = q.id) AS interest_count`
+
+const questionColumns = questionBaseColumns + `,
 		(my_i.question_id IS NOT NULL) AS interested,
 		CASE WHEN my_i.question_id IS NULL THEN 0 ELSE ` + unreadAnswerCountSubquery + ` END AS unread_count`
 

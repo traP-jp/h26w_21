@@ -67,6 +67,7 @@ function mockQuestion(
     | "createdAt"
     | "updatedAt"
     | "lastActivityAt"
+    | "closedAt"
     | "answerCount"
     | "stamps"
     | "interestedMembers"
@@ -85,6 +86,7 @@ function mockQuestion(
         Date.parse(answer.updatedAt) > Date.parse(latest) ? answer.updatedAt : latest,
       timestamp,
     ),
+    closedAt: data.status === "closed" ? timestamp : null,
     get answerCount() {
       return this.answers.length;
     },

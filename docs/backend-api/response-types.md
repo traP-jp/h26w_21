@@ -53,6 +53,7 @@
 | `createdAt` | 作成日時 |
 | `updatedAt` | 最終更新日時 |
 | `lastActivityAt` | 最終活動日時 |
+| `closedAt` | クローズ日時。未クローズ（`status` が `open`）の間は `null` |
 | `interested` | 閲覧者自身が「気になる」を付けているか |
 | `interestCount` | 「気になる」を付けている部員の人数 |
 | `interestedMembers` | 「気になる」を付けている部員の一覧（[`MemberProfile`](#memberprofile) の配列）。該当なしなら `[]` |
@@ -72,6 +73,7 @@
   "createdAt": "2026-12-15T01:00:00.000000Z",
   "updatedAt": "2026-12-15T01:00:00.000000Z",
   "lastActivityAt": "2026-12-15T01:00:00.000000Z",
+  "closedAt": null,
   "interested": true,
   "interestCount": 1,
   "interestedMembers": [
@@ -82,7 +84,7 @@
 }
 ```
 
-`updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`interestedMembers`・`unreadCount`・`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
+`updatedAt`、`lastActivityAt`、`closedAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則)、`interestedMembers`・`unreadCount`・`stamps` の集計と並び順の規則は [`QuestionReactions`](#questionreactions) を参照してください。
 
 ## `QuestionReactions`
 

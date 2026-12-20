@@ -124,10 +124,7 @@ func (h *Handler) ListMyInterests(c echo.Context) error {
 
 		var rows []questionRow
 		if err := tx.SelectContext(ctx, &rows, `
-			SELECT q.id, q.author_id, COALESCE(p.display_name, q.author_id) AS display_name,
-			       q.title, q.body, q.category, q.status, q.created_at, q.updated_at, q.last_activity_at,
-			       (SELECT COUNT(*) FROM qa_answers a WHERE a.question_id = q.id) AS answer_count,
-			       (SELECT COUNT(*) FROM qa_question_interests ci WHERE ci.question_id = q.id) AS interest_count,
+			SELECT `+questionBaseColumns+`,
 			       1 AS interested,
 			       `+unreadAnswerCountSubquery+` AS unread_count
 			FROM qa_question_interests my_i

@@ -950,9 +950,13 @@ func (h *Handler) CloseQuestion(c echo.Context) error {
 			return echo.NewHTTPError(http.StatusForbidden, "You cannot close this question")
 		}
 		if current.Status == statusOpen {
+			now, err := dbNow(ctx, tx)
+			if err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, `
-				UPDATE qa_questions SET status = ?, updated_at = UTC_TIMESTAMP(6)
-				WHERE id = ?`, statusClosed, id); err != nil {
+				UPDATE qa_questions SET status = ?, updated_at = ?, closed_at = ?
+				WHERE id = ?`, statusClosed, now, now, id); err != nil {
 				return err
 			}
 		}

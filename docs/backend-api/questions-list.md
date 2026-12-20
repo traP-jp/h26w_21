@@ -46,6 +46,7 @@
       "createdAt": "2026-12-15T01:00:00.000000Z",
       "updatedAt": "2026-12-15T01:00:00.000000Z",
       "lastActivityAt": "2026-12-15T01:10:00.000000Z",
+      "closedAt": null,
       "interested": false,
       "interestCount": 1,
       "interestedMembers": [
@@ -108,4 +109,4 @@
 
 - 絞り込み後、指定したキーの降順に並べてからページを分けます。`newest` は `createdAt`、`updated` は `lastActivityAt`、`interest` は `interestCount`、`answers` は `answerCount`、`relevance` は `fullText` の関連度またはベクトル検索の類似度を使います。
 - 同順位の場合は作成日時が新しい質問を優先し、作成日時も同じなら質問 ID が大きい順に返します。
-- `updatedAt` と `lastActivityAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則) を参照してください。
+- `updatedAt`、`lastActivityAt`、`closedAt` の更新規則は [質問の日時更新規則](../backend-api.md#質問の日時更新規則) を参照してください。
