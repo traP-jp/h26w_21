@@ -76,3 +76,32 @@ func TestAnswersWithMySQL(t *testing.T) {
 		t.Fatalf("persisted answers = %+v", detail)
 	}
 }
+
+func TestAnswerWhitespaceBodyWithMySQL(t *testing.T) {
+	db, _ := startTestDatabase(t)
+	e := testRouter(db)
+
+	question := postQuestion(t, e, alice, `{"title":"質問","body":"本文","category":"programming"}`)
+	answersPath := fmt.Sprintf("/api/questions/%d/answers", question.ID)
+
+	apiRequest(t, e, http.MethodPost, answersPath, bob, `{"body":""}`, http.StatusBadRequest)
+
+	const initialBody = " \u3000\n"
+	created := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, bob, `{"body":" \u3000\n"}`, http.StatusCreated))
+	if created.Body != initialBody {
+		t.Fatalf("created answer body = %q, want %q", created.Body, initialBody)
+	}
+
+	answerPath := fmt.Sprintf("/api/answers/%d", created.ID)
+	apiRequest(t, e, http.MethodPatch, answerPath, bob, `{"body":""}`, http.StatusBadRequest)
+
+	updated := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPatch, answerPath, bob, `{"body":"\t "}`, http.StatusOK))
+	if updated.Body != "\t " || updated.UpdatedAt <= created.UpdatedAt {
+		t.Fatalf("updated answer = %+v, created = %+v", updated, created)
+	}
+
+	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, fmt.Sprintf("/api/questions/%d", question.ID), alice, "", http.StatusOK))
+	if len(detail.Answers) != 1 || detail.Answers[0].Body != "\t " {
+		t.Fatalf("persisted answers = %+v", detail.Answers)
+	}
+}

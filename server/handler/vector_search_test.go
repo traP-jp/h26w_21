@@ -545,4 +545,89 @@ func TestVectorSearchWithMySQL(t *testing.T) {
 			t.Fatalf("fullText during embedder outage = %+v", got)
 		}
 	})
+
+	t.Run("whitespace-only answers are skipped and existing embeddings are deleted on edit", func(t *testing.T) {
+		db, _ := startTestDatabase(t)
+		embedder := &stubEmbedder{
+			fn: func(text string) ([]float32, error) {
+				if strings.TrimSpace(text) == "" {
+					t.Errorf("EmbedText must not be called with empty text")
+					return nil, errors.New("unexpected empty text")
+				}
+				if strings.Contains(text, "go-answer") {
+					return []float32{0, 1}, nil
+				}
+				return []float32{1, 0}, nil
+			},
+		}
+		index := handler.NewVectorIndex(db, embedder, handler.VectorIndexConfig{
+			MinScore:        0.5,
+			RequestInterval: -1,
+		})
+		e := testRouterWithVectorIndex(db, index)
+
+		// 本文が空白のみの質問はタイトルでベクトル化される
+		q := postQuestion(t, e, alice, `{"title":"タイトルのみ","body":"   ","category":"programming"}`)
+		answersPath := fmt.Sprintf("/api/questions/%d/answers", q.ID)
+		wsAnswer := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, bob, `{"body":" \t\n"}`, http.StatusCreated))
+		normalAnswer := decodeResponse[handler.Answer](t, apiRequest(t, e, http.MethodPost, answersPath, bob, `{"body":"go-answer"}`, http.StatusCreated))
+
+		if _, err := index.SyncOnce(context.Background()); err != nil {
+			t.Fatalf("SyncOnce initial: %v", err)
+		}
+		if embedder.callCount() != 2 {
+			t.Fatalf("embedder calls = %d, want 2 (question + normal answer only)", embedder.callCount())
+		}
+		var count int
+		if err := db.Get(&count, `SELECT COUNT(*) FROM qa_answer_embeddings WHERE answer_id = ?`, wsAnswer.ID); err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("whitespace answer embedding rows = %d, want 0", count)
+		}
+
+		got := listQuestionIDs(t, e, "/api/questions?vectorQuery=go-answer")
+		if !slices.Equal(got.ids, []int32{q.ID}) {
+			t.Fatalf("vectorQuery=go-answer before edit = %+v, want [%d]", got, q.ID)
+		}
+
+		// 通常回答を空白のみに編集すると DB・キャッシュ双方の埋め込みが削除される
+		answerPath := fmt.Sprintf("/api/answers/%d", normalAnswer.ID)
+		apiRequest(t, e, http.MethodPatch, answerPath, bob, `{"body":" \u3000"}`, http.StatusOK)
+		callsBeforeBlankEdit := embedder.callCount()
+		if _, err := index.SyncOnce(context.Background()); err != nil {
+			t.Fatalf("SyncOnce after blank edit: %v", err)
+		}
+		if embedder.callCount() != callsBeforeBlankEdit {
+			t.Fatalf("embedder calls increased on blank edit: got %d, want %d", embedder.callCount(), callsBeforeBlankEdit)
+		}
+		if err := db.Get(&count, `SELECT COUNT(*) FROM qa_answer_embeddings WHERE answer_id = ?`, normalAnswer.ID); err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("deleted answer embedding rows = %d, want 0", count)
+		}
+
+		got = listQuestionIDs(t, e, "/api/questions?vectorQuery=go-answer")
+		if len(got.ids) != 0 {
+			t.Fatalf("vectorQuery=go-answer after blank edit = %+v, want empty", got)
+		}
+
+		// 再度 SyncOnce しても Embedder は呼ばれず、通常テキストに戻せば再びヒットする
+		if _, err := index.SyncOnce(context.Background()); err != nil {
+			t.Fatalf("SyncOnce repeat: %v", err)
+		}
+		if embedder.callCount() != callsBeforeBlankEdit {
+			t.Fatalf("embedder calls increased on repeated sync: got %d, want %d", embedder.callCount(), callsBeforeBlankEdit)
+		}
+
+		apiRequest(t, e, http.MethodPatch, answerPath, bob, `{"body":"go-answer again"}`, http.StatusOK)
+		if _, err := index.SyncOnce(context.Background()); err != nil {
+			t.Fatalf("SyncOnce after restore: %v", err)
+		}
+		got = listQuestionIDs(t, e, "/api/questions?vectorQuery=go-answer")
+		if !slices.Equal(got.ids, []int32{q.ID}) {
+			t.Fatalf("vectorQuery=go-answer after restore = %+v, want [%d]", got, q.ID)
+		}
+	})
 }

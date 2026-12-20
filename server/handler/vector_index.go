@@ -410,6 +410,13 @@ func (v *VectorIndex) SyncOnce(ctx context.Context) (int, error) {
 		if v.skippedAnswerHashes[a.ID] == hash {
 			continue
 		}
+		if text == "" {
+			if err := v.deleteAnswerEmbedding(ctx, a.ID); err != nil {
+				return updated, fmt.Errorf("delete empty answer embedding %d: %w", a.ID, err)
+			}
+			v.skippedAnswerHashes[a.ID] = hash
+			continue
+		}
 		if a.ExistingHash == hash {
 			if _, err := v.db.ExecContext(ctx, `
 				UPDATE qa_answer_embeddings SET source_updated_at = ? WHERE answer_id = ?`,
@@ -667,6 +674,24 @@ func (v *VectorIndex) putAnswerVector(id, questionID int32, hash string, vec []f
 	}
 	v.questionAnswers[questionID][id] = struct{}{}
 	v.mu.Unlock()
+}
+
+func (v *VectorIndex) deleteAnswerEmbedding(ctx context.Context, id int32) error {
+	if _, err := v.db.ExecContext(ctx, `DELETE FROM qa_answer_embeddings WHERE answer_id = ?`, id); err != nil {
+		return err
+	}
+	v.mu.Lock()
+	if prev, ok := v.answerVectors[id]; ok {
+		delete(v.answerVectors, id)
+		if answers := v.questionAnswers[prev.questionID]; answers != nil {
+			delete(answers, id)
+			if len(answers) == 0 {
+				delete(v.questionAnswers, prev.questionID)
+			}
+		}
+	}
+	v.mu.Unlock()
+	return nil
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {

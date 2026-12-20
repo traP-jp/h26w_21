@@ -19,7 +19,7 @@ func bindAnswerBody(c echo.Context) (string, error) {
 	if req.Body == nil {
 		return "", badRequest("body is required")
 	}
-	if err := checkText("body", *req.Body, maxBodyLength); err != nil {
+	if err := checkBody(*req.Body); err != nil {
 		return "", err
 	}
 	return *req.Body, nil

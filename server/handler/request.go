@@ -115,6 +115,21 @@ func checkText(name, value string, maxLength int) error {
 	return nil
 }
 
+// checkBody は、本文が有効な UTF-8 かつ 1 文字以上 maxBodyLength 文字以下か確認する。
+// 空白文字のみで構成された文字列も許可する。文字数は Unicode のコードポイントで数える。
+func checkBody(value string) error {
+	if !utf8.ValidString(value) {
+		return badRequest("body must be valid UTF-8")
+	}
+	if value == "" {
+		return badRequest("body must not be empty")
+	}
+	if utf8.RuneCountInString(value) > maxBodyLength {
+		return badRequest("body must be at most " + strconv.Itoa(maxBodyLength) + " characters")
+	}
+	return nil
+}
+
 // checkBio は、文字列が有効な UTF-8 かつ maxBioLength 文字以下か確認する。
 // 空文字列や空白のみの文字列も許可する。文字数は Unicode のコードポイントで数える。
 func checkBio(value string) error {

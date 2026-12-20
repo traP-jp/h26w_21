@@ -589,7 +589,7 @@ export interface components {
     /** @description 部員の自己紹介。Markdown の文字列として扱い、改行と空白をそのまま保持する。未設定時やクリア時は空文字列。 */
     Bio: string;
     QuestionTitle: string;
-    /** @description Markdown の文字列。改行と空白を保持する。 */
+    /** @description Markdown の文字列。1 文字以上あれば空白文字のみも許可し、改行と空白をそのまま保持する。 */
     PostBody: string;
     /** @description traQ の固定アカウント名。先頭の @ は含めない。 */
     TraqId: string;

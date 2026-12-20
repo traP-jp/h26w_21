@@ -96,6 +96,31 @@ func TestQuestionLifecycleWithMySQL(t *testing.T) {
 	}
 }
 
+func TestQuestionWhitespaceBodyWithMySQL(t *testing.T) {
+	db, _ := startTestDatabase(t)
+	e := testRouter(db)
+
+	const initialBody = " \t\n\u3000"
+	created := postQuestion(t, e, alice, `{"title":"空白本文の質問","body":" \t\n\u3000","category":"programming"}`)
+	if created.Body != initialBody {
+		t.Fatalf("created body = %q, want %q", created.Body, initialBody)
+	}
+
+	path := fmt.Sprintf("/api/questions/%d", created.ID)
+	apiRequest(t, e, http.MethodPatch, path, alice, `{"body":""}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPatch, path, alice, `{"title":" \u3000"}`, http.StatusBadRequest)
+
+	updated := decodeResponse[handler.Question](t, apiRequest(t, e, http.MethodPatch, path, alice, `{"body":"   "}`, http.StatusOK))
+	if updated.Body != "   " || updated.UpdatedAt <= created.UpdatedAt || updated.LastActivityAt <= created.LastActivityAt {
+		t.Fatalf("updated question = %+v, created = %+v", updated, created)
+	}
+
+	detail := decodeResponse[handler.QuestionDetail](t, apiRequest(t, e, http.MethodGet, path, alice, "", http.StatusOK))
+	if detail.Body != "   " {
+		t.Fatalf("persisted body = %q, want %q", detail.Body, "   ")
+	}
+}
+
 func TestQuestionCloseWithMySQL(t *testing.T) {
 	t.Run("author can close and repeated close keeps timestamps", func(t *testing.T) {
 		db, _ := startTestDatabase(t)

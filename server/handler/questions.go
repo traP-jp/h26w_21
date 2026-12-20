@@ -734,7 +734,7 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 	if err := checkText("title", *req.Title, maxTitleLength); err != nil {
 		return err
 	}
-	if err := checkText("body", *req.Body, maxBodyLength); err != nil {
+	if err := checkBody(*req.Body); err != nil {
 		return err
 	}
 	tags := []string{}
@@ -868,7 +868,7 @@ func (h *Handler) UpdateQuestion(c echo.Context) error {
 		}
 	}
 	if req.Body != nil {
-		if err := checkText("body", *req.Body, maxBodyLength); err != nil {
+		if err := checkBody(*req.Body); err != nil {
 			return err
 		}
 	}

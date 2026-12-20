@@ -22,6 +22,8 @@ func TestQuestionRequestValidation(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{"title":"\u3000","body":"text","category":"programming"}`, `{"title":"質問","category":"programming"}`,
+		`{"title":"質問","body":"","category":"programming"}`,
+		`{"title":"質問","body":"` + strings.Repeat("あ", 20001) + `","category":"programming"}`,
 		`{"title":"質問","body":"text","category":"programming","extra":1}`,
 		`{"TITLE":"質問","body":"text","category":"programming"}`,
 		`{"title":"` + strings.Repeat("あ", 121) + `","body":"text","category":"programming"}`,
@@ -29,7 +31,7 @@ func TestQuestionRequestValidation(t *testing.T) {
 		apiRequest(t, e, http.MethodPost, "/api/questions", alice, body, http.StatusBadRequest)
 	}
 	for _, body := range []string{
-		``, `{}`, `null`, `[]`, `{"body":null}`, `{"title":"訂正","body":null}`, `{"status":"closed"}`, `{"title":123}`, `{"Title":"a"}`, `{"title":"a","TITLE":"b"}`, `{"title":"a"} {}`,
+		``, `{}`, `null`, `[]`, `{"body":null}`, `{"body":""}`, `{"title":"\u3000"}`, `{"title":"訂正","body":null}`, `{"status":"closed"}`, `{"title":123}`, `{"Title":"a"}`, `{"title":"a","TITLE":"b"}`, `{"title":"a"} {}`,
 	} {
 		apiRequest(t, e, http.MethodPatch, "/api/questions/1", alice, body, http.StatusBadRequest)
 	}
@@ -49,8 +51,10 @@ func TestQuestionCloseRequests(t *testing.T) {
 func TestAnswerRequestValidation(t *testing.T) {
 	t.Parallel()
 	e := testRouter(nil)
-	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"body":" "}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"body":""}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"body":"`+strings.Repeat("あ", 20001)+`"}`, http.StatusBadRequest)
 	apiRequest(t, e, http.MethodPost, "/api/questions/1/answers", alice, `{"BODY":"回答"}`, http.StatusBadRequest)
+	apiRequest(t, e, http.MethodPatch, "/api/answers/1", alice, `{"body":""}`, http.StatusBadRequest)
 	apiRequest(t, e, http.MethodPatch, "/api/answers/0", alice, `{"body":"回答"}`, http.StatusBadRequest)
 }
 
