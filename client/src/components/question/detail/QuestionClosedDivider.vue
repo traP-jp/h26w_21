@@ -51,11 +51,16 @@ const label = computed(() => `${formatted.value} に質問が閉じられまし�
 .closed-divider-label {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* 書体の違う文言と日時は、箱の中央ではなくベースラインでそろえる。 */
+  align-items: baseline;
   justify-content: center;
   gap: 4px 8px;
   font-size: 12px;
   line-height: 16px;
+}
+
+.closed-divider-label .v-icon {
+  align-self: center;
 }
 
 .closed-divider-label strong {
