@@ -39,9 +39,12 @@ func (h *Handler) CreateAnswer(c echo.Context) error {
 	ctx := c.Request().Context()
 	me := currentMember(c)
 	var created answerRow
+	var question struct {
+		AuthorID string `db:"author_id"`
+		Title    string `db:"title"`
+	}
 	err = h.inTransaction(ctx, nil, func(tx *sqlx.Tx) error {
-		var existingQuestionID int32
-		if err := tx.GetContext(ctx, &existingQuestionID, `SELECT id FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
+		if err := tx.GetContext(ctx, &question, `SELECT author_id, title FROM qa_questions WHERE id = ? FOR UPDATE`, questionID); err != nil {
 			return notFoundIfNoRows(err, "Question not found")
 		}
 		now, err := dbNow(ctx, tx)
@@ -69,6 +72,7 @@ func (h *Handler) CreateAnswer(c echo.Context) error {
 		return err
 	}
 	h.notifyVectorIndex()
+	h.notifyAnswerCreated(me.traqID, question.AuthorID, questionID, question.Title, body)
 	return c.JSON(http.StatusCreated, created.answer())
 }
 

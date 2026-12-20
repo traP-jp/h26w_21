@@ -51,7 +51,10 @@ DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動�
 | `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
 | `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
 | `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER=traq` のときに必須となる traQ BOT のアクセストークン |
-| `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
+| `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL。スタンプ連携と Webhook 通知で使う。 |
+| `TRAQ_WEBHOOK_ID` | なし | 質問・回答の投稿を通知する traQ Webhook の ID。未設定なら通知しない。 |
+| `TRAQ_WEBHOOK_SECRET` | なし | traQ Webhook のシークレット。指定すると本文の署名（`X-TRAQ-Signature`）を付けて送る。 |
+| `APP_BASE_URL` | なし | `TRAQ_WEBHOOK_ID` を指定したときに必須となる、通知に載せる質問へのリンクの起点（例: `https://example.trap.show`） |
 | `FILE_STORAGE_PROVIDER` | `r2` | ファイル保存先のプロバイダ。`r2` は Cloudflare R2 を使い、`local` はローカルディレクトリに保存する。`disabled` はファイル機能を無効化する。 |
 | `FILE_STORAGE_LOCAL_DIR` | `uploads` | `FILE_STORAGE_PROVIDER=local` のときのファイル保存先ディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ（`mise run server` では `server/`）基準で解決される。 |
 | `R2_ACCOUNT_ID` | なし | Cloudflare R2 のアカウント ID。`R2_ENDPOINT` 省略時に `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` を組み立てる。両方指定した場合は `R2_ENDPOINT` を優先する。 |
@@ -84,6 +87,7 @@ curl -H 'X-Forwarded-User: mock-alice' \
   - `embedding.go`: 埋め込み API クライアント、`FakeEmbedder`、および float16 変換
   - `vector_index.go`: ベクトルのインメモリ保持、類似度検索、およびバックグラウンド同期ワーカー
   - `stamps.go`: traQ スタンプ一覧のキャッシュ・補完・存在確認およびスタンプ画像の中継配信
+  - `webhook.go`: 質問・回答の投稿を traQ Webhook に通知する処理
   - `files.go`: Cloudflare R2・ローカルファイルストレージのアダプターおよびファイルのアップロード・メタデータ取得・中継配信・削除
   - `profile.go` / `questions.go` / `tags.go` / `question_reactions.go` / `answers.go` / `answer_reactions.go`: 各エンドポイントのハンドラー
 - `schema`: DB スキーマ（`schema.sql`）と、それを起動時に反映する処理

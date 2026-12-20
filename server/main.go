@@ -44,6 +44,9 @@ func main() {
 	e.Use(middleware.Recover())
 
 	h := handler.NewWithVectorIndex(db, vectorIndex).WithStampStore(stampStore).WithFileStorage(fileStorage)
+	if notifier, appBaseURL := buildNotifier(); notifier != nil {
+		h = h.WithNotifier(notifier, appBaseURL)
+	}
 	// 画面のファイルも含め、すべてのリクエストでログイン済みの部員を要求する。
 	e.Use(h.RequireMember)
 	h.RegisterRoutes(e)
@@ -248,6 +251,32 @@ func buildFileStorage() handler.FileStorage {
 		log.Fatalf("invalid FILE_STORAGE_PROVIDER %q: must be r2, local, or disabled", provider)
 		return nil
 	}
+}
+
+// buildNotifier は、質問と回答の投稿を知らせる traQ の Webhook を設定する。
+// TRAQ_WEBHOOK_ID が未設定なら通知しない。
+func buildNotifier() (handler.Notifier, string) {
+	webhookID := strings.TrimSpace(os.Getenv("TRAQ_WEBHOOK_ID"))
+	if webhookID == "" {
+		log.Printf("traQ webhook notification disabled (TRAQ_WEBHOOK_ID is not set)")
+		return nil, ""
+	}
+	appBaseURL := strings.TrimSpace(os.Getenv("APP_BASE_URL"))
+	parsedApp, err := url.Parse(appBaseURL)
+	if err != nil || (parsedApp.Scheme != "http" && parsedApp.Scheme != "https") || parsedApp.Host == "" || parsedApp.RawQuery != "" || parsedApp.Fragment != "" {
+		log.Fatalf("invalid APP_BASE_URL %q: an http or https URL without query or fragment is required when TRAQ_WEBHOOK_ID is set", appBaseURL)
+	}
+	baseURL := strings.TrimSpace(os.Getenv("TRAQ_API_BASE_URL"))
+	if baseURL == "" {
+		baseURL = handler.DefaultTraQAPIBaseURL
+	}
+	parsed, err := url.Parse(baseURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		log.Fatalf("invalid TRAQ_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
+	}
+	secret := os.Getenv("TRAQ_WEBHOOK_SECRET")
+	log.Printf("traQ webhook notification enabled (%s, signed=%t)", parsed.Redacted(), strings.TrimSpace(secret) != "")
+	return handler.NewTraQWebhookNotifier(baseURL, webhookID, secret, nil), appBaseURL
 }
 
 func getenv(key, fallback string) string {

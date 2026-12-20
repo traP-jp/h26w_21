@@ -12,6 +12,8 @@ type Handler struct {
 	vectorIndex *VectorIndex
 	stampStore  *StampStore
 	fileStorage FileStorage
+	notifier    Notifier
+	appBaseURL  string
 }
 
 func New(db *sqlx.DB) *Handler {
