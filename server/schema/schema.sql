@@ -18,6 +18,7 @@ CREATE TABLE qa_questions (
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
   last_activity_at DATETIME(6) NOT NULL,
+  closed_at DATETIME(6) NULL,
   INDEX qa_questions_created (created_at, id),
   INDEX qa_questions_last_activity (last_activity_at, created_at, id),
   INDEX qa_questions_category_created (category, created_at, id),
