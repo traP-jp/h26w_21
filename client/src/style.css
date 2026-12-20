@@ -48,6 +48,11 @@ html {
   letter-spacing: normal;
 }
 
+/* 赤背景（color="primary" の flat）のボタンは文字を太くして目立たせる */
+.v-btn.bg-primary {
+  font-weight: 700;
+}
+
 /* VField 自身が font-size: 16px を持つため、入力欄の基準サイズをここで統一する */
 .v-field {
   font-size: 13px;
