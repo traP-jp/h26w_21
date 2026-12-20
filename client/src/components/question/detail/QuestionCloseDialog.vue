@@ -18,40 +18,20 @@
       </div>
 
       <form :id="formId" class="dialog-form" @submit.prevent="confirm">
-        <FormField v-slot="{ id }" label="お礼のコメント" required :counter="counter">
+        <FormField v-slot="{ id }" label="お礼のコメント" :counter="counter">
           <v-textarea
             :id="id"
             v-model="thanks"
+            color="success"
             :disabled="closing"
             :error-messages="thanksError"
-            placeholder="回答してくれた人へのお礼や、どう解決したか（しなかったか）を書きましょう"
+            placeholder="回答者への感謝や閉じる理由を記述"
             rows="4"
             auto-grow
             max-rows="10"
             hide-details="auto"
             autofocus
           />
-          <div class="templates">
-            <button
-              v-for="text in TEMPLATES"
-              :key="text"
-              type="button"
-              class="template"
-              :disabled="closing"
-              @click="insertTemplate(text)"
-            >
-              <template v-for="(part, i) in splitStamps(text)" :key="i">
-                <img
-                  v-if="'stamp' in part"
-                  class="template-stamp"
-                  :src="stampImageUrl(part.stamp.id)"
-                  :alt="`:${part.stamp.name}:`"
-                  :title="`:${part.stamp.name}:`"
-                />
-                <template v-else>{{ part.text }}</template>
-              </template>
-            </button>
-          </div>
         </FormField>
       </form>
 
@@ -83,18 +63,10 @@
 
 <script setup lang="ts">
 import { mdiClose } from "@mdi/js";
-import { computed, ref, useId, watch } from "vue";
+import { computed, ref, useId } from "vue";
 
 import FormField from "@/components/common/FormField.vue";
 import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
-import { loadCatalog, splitStamps, stampImageUrl } from "@/lib/stamps";
-
-// よく使う書き出し。押すとコメント欄の先頭に入る。
-// スタンプは本番の traQ にあるもの。一覧に無い環境（モックなど）では、ボタンでも本文でも文字のまま表示される。
-const TEMPLATES = [
-  "解決しました！ありがとうございました :thanks-nya:",
-  "自己解決しました :itsumo-sumanai-nya:",
-];
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{
@@ -121,19 +93,6 @@ const thanksError = computed(() => {
 const canConfirm = computed(
   () => !props.closing && hasPostText(thanks.value) && length.value <= MAX_BODY_LENGTH,
 );
-
-watch(
-  open,
-  (value) => {
-    if (value) void loadCatalog().catch(() => undefined);
-  },
-  { immediate: true },
-);
-
-function insertTemplate(text: string) {
-  touched.value = true;
-  thanks.value = thanks.value.trim() ? `${text}\n${thanks.value}` : text;
-}
 
 function confirm() {
   touched.value = true;
@@ -169,36 +128,6 @@ function confirm() {
 .dialog-form {
   display: flex;
   flex-direction: column;
-}
-
-.templates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.template {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9999px;
-  background: var(--surface);
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.template-stamp {
-  width: 18px;
-  height: 18px;
-  margin-left: 2px;
-  vertical-align: top;
-}
-
-.template:hover:not(:disabled) {
-  border-color: var(--primary-border);
-  color: var(--primary-text);
 }
 
 .dialog-desc {
