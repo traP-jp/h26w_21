@@ -8,7 +8,7 @@ Go + Echo + MySQL のバックエンドです。[OpenAPI 定義](../openapi/open
 mise run server
 ```
 
-`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時に DB を `schema/schema.sql` の形に合わせます。
+`server` タスクは MySQL を起動し、API を `127.0.0.1:8080` で公開します。サーバーは起動時に DB を `schema/schema.sql` の形に合わせます。フロントエンドの開発用プロキシを含めたローカル開発での利用方法は [ローカル開発での利用](../docs/local-dev.md) を参照してください。
 
 API を直接確認する場合は、`X-Forwarded-User` に traQ ID の形式の任意の ID を指定します。
 
@@ -44,21 +44,21 @@ DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動�
 | `NS_MARIADB_USER` | `app` | MySQL のユーザー名 |
 | `NS_MARIADB_PASSWORD` | `app` | MySQL のパスワード |
 | `NS_MARIADB_DATABASE` | `app` | MySQL のデータベース名 |
-| `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ |
-| `EMBEDDING_PROVIDER` | `http` | ベクトル検索の埋め込みプロバイダ。`http` または省略時は外部のテキスト埋め込み API を使い、`fake` はローカル用の簡易ベクトル生成で動作する。`disabled` はベクトル検索を無効化する。 |
-| `EMBEDDING_API_BASE_URL` | なし | `EMBEDDING_PROVIDER` が `http` または省略時に必須となる、外部のテキスト埋め込み API のベース URL |
+| `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ（`mise run server` では `server/`）基準で解決される。本番用のコンテナイメージ（Dockerfile）では `/app/assets` が設定されており、ビルド済みのフロントエンドをそのまま配信する。 |
+| `EMBEDDING_PROVIDER` | `http` | ベクトル検索の埋め込みプロバイダ。`http` は外部のテキスト埋め込み API を使い、`fake` はローカル用の簡易ベクトル生成で動作する。`disabled` はベクトル検索を無効化する。 |
+| `EMBEDDING_API_BASE_URL` | なし | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL |
 | `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー |
 | `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
-| `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` または省略時は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
-| `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER` が `traq` または省略時に必須となる traQ BOT のアクセストークン |
+| `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
+| `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER=traq` のときに必須となる traQ BOT のアクセストークン |
 | `TRAQ_API_BASE_URL` | `https://q.trap.jp/api/v3` | traQ API のベース URL |
-| `FILE_STORAGE_PROVIDER` | `r2` | ファイル保存先のプロバイダ。`r2` または省略時は Cloudflare R2 を使い、`local` はローカルディレクトリに保存する。`disabled` はファイル機能を無効化する。 |
+| `FILE_STORAGE_PROVIDER` | `r2` | ファイル保存先のプロバイダ。`r2` は Cloudflare R2 を使い、`local` はローカルディレクトリに保存する。`disabled` はファイル機能を無効化する。 |
 | `FILE_STORAGE_LOCAL_DIR` | `uploads` | `FILE_STORAGE_PROVIDER=local` のときのファイル保存先ディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ（`mise run server` では `server/`）基準で解決される。 |
 | `R2_ACCOUNT_ID` | なし | Cloudflare R2 のアカウント ID。`R2_ENDPOINT` 省略時に `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` を組み立てる。両方指定した場合は `R2_ENDPOINT` を優先する。 |
-| `R2_ENDPOINT` | なし | Cloudflare R2（S3 互換 API）のエンドポイント URL |
-| `R2_BUCKET` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるバケット名 |
-| `R2_ACCESS_KEY_ID` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるアクセスキー ID |
-| `R2_SECRET_ACCESS_KEY` | なし | `FILE_STORAGE_PROVIDER` が `r2` または省略時に必須となるシークレットアクセスキー |
+| `R2_ENDPOINT` | `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` | Cloudflare R2（S3 互換 API）のエンドポイント URL |
+| `R2_BUCKET` | なし | `FILE_STORAGE_PROVIDER=r2` のときに必須となるバケット名 |
+| `R2_ACCESS_KEY_ID` | なし | `FILE_STORAGE_PROVIDER=r2` のときに必須となるアクセスキー ID |
+| `R2_SECRET_ACCESS_KEY` | なし | `FILE_STORAGE_PROVIDER=r2` のときに必須となるシークレットアクセスキー |
 
 既定では `EMBEDDING_API_BASE_URL`、`TRAQ_BOT_ACCESS_TOKEN`、および Cloudflare R2 の認証情報が必須です。外部 API の設定を用意せずにローカルで起動する場合は、各プロバイダにローカル用（`fake` / `local`）または `disabled` を指定します。
 
