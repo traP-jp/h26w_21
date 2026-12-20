@@ -27,10 +27,7 @@ const (
 	maxRequestBytes = 1 << 20
 )
 
-var (
-	likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-)
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func badRequest(message string) error {
 	return echo.NewHTTPError(http.StatusBadRequest, message)
@@ -160,9 +157,4 @@ func queryInt(params url.Values, name string, fallback, min, max int32) (int32, 
 		return 0, badRequest(name + " must be an integer from " + strconv.Itoa(int(min)) + " to " + strconv.Itoa(int(max)))
 	}
 	return int32(value), nil
-}
-
-// escapeLike は SQL の LIKE 句で '!' をエスケープ文字として使うために、'!', '%', '_' をエスケープする。
-func escapeLike(s string) string {
-	return likeEscaper.Replace(s)
 }

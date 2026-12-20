@@ -114,17 +114,27 @@ func (h *Handler) ListTags(c echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
-	items := []string{}
 	var rows []string
 	if hasQuery {
-		pattern := "%" + escapeLike(queryText) + "%"
-		err = h.db.SelectContext(ctx, &rows, `
+		if err := h.db.SelectContext(ctx, &rows, `
 			SELECT DISTINCT tag
 			FROM qa_question_tags
-			WHERE tag COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-			ORDER BY tag ASC
-			LIMIT ?`, pattern, limit)
-	} else if hasLimit {
+			ORDER BY tag ASC`); err != nil {
+			return err
+		}
+		needle := normalizeFullText(queryText)
+		items := []string{}
+		for _, tag := range rows {
+			if strings.Contains(normalizeFullText(tag), needle) {
+				items = append(items, tag)
+				if int32(len(items)) >= limit {
+					break
+				}
+			}
+		}
+		return c.JSON(http.StatusOK, TagList{Items: items})
+	}
+	if hasLimit {
 		err = h.db.SelectContext(ctx, &rows, `
 			SELECT DISTINCT tag
 			FROM qa_question_tags
@@ -139,8 +149,10 @@ func (h *Handler) ListTags(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	items = append(items, rows...)
-	return c.JSON(http.StatusOK, TagList{Items: items})
+	if rows == nil {
+		rows = []string{}
+	}
+	return c.JSON(http.StatusOK, TagList{Items: rows})
 }
 
 // ListAuthors は GET /api/authors。質問を投稿した部員から入力補完候補を返す。
@@ -159,7 +171,6 @@ func (h *Handler) ListAuthors(c echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
-	pattern := "%" + escapeLike(queryText) + "%"
 	var rows []struct {
 		TraqID      string `db:"traq_id"`
 		DisplayName string `db:"display_name"`
@@ -168,16 +179,19 @@ func (h *Handler) ListAuthors(c echo.Context) error {
 		SELECT authors.traq_id, COALESCE(p.display_name, authors.traq_id) AS display_name
 		FROM (SELECT DISTINCT author_id AS traq_id FROM qa_questions) authors
 		LEFT JOIN qa_profiles p ON p.traq_id = authors.traq_id
-		WHERE CONVERT(authors.traq_id USING utf8mb4) COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-		   OR p.display_name COLLATE utf8mb4_0900_as_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_0900_as_ci ESCAPE '!'
-		ORDER BY authors.traq_id ASC
-		LIMIT ?`, pattern, pattern, limit)
+		ORDER BY authors.traq_id ASC`)
 	if err != nil {
 		return err
 	}
-	items := make([]MemberProfile, 0, len(rows))
+	needle := normalizeFullText(queryText)
+	items := []MemberProfile{}
 	for _, row := range rows {
-		items = append(items, MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName})
+		if strings.Contains(normalizeFullText(row.TraqID), needle) || strings.Contains(normalizeFullText(row.DisplayName), needle) {
+			items = append(items, MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName})
+			if int32(len(items)) >= limit {
+				break
+			}
+		}
 	}
 	return c.JSON(http.StatusOK, AuthorList{Items: items})
 }
