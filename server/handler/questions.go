@@ -779,7 +779,9 @@ func (h *Handler) CreateQuestion(c echo.Context) error {
 		return err
 	}
 	h.notifyVectorIndex()
-	return c.JSON(http.StatusCreated, created.question())
+	res := created.question()
+	h.notifyQuestionCreated(res)
+	return c.JSON(http.StatusCreated, res)
 }
 
 // GetQuestion は GET /api/questions/:questionId。回答は古い順に全件返す。
