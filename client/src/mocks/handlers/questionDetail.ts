@@ -200,12 +200,16 @@ export const questionDetailHandlers = [
     if (record instanceof Response) return record;
     if (record.author.traqId !== viewer.traqId) return forbidden();
     if (record.status === "open") {
+      const now = new Date().toISOString();
       record.status = "closed";
-      record.updatedAt = new Date().toISOString();
+      record.updatedAt = now;
+      record.closedAt = now;
     }
+    const closedAt = record.closedAt ?? record.updatedAt;
     return HttpResponse.json<Schemas["ClosedQuestion"]>({
       ...questionData(record),
       status: "closed",
+      closedAt,
       permissions: { isAuthor: true, canClose: false },
     });
   }),
