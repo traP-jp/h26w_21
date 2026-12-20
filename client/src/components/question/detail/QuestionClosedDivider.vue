@@ -25,7 +25,8 @@ const label = computed(() => `${formatted.value} に質問が閉じられまし�
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 28px;
+  /* 回答どうしの区切り線と同じく、線はカードの左右の端まで伸ばす。 */
+  padding: 12px 0;
   /* 見出しの上の「この質問は閉じられています」と同じく、success の緑から作る。 */
   color: color-mix(in srgb, var(--success) 80%, black);
 }
@@ -63,11 +64,5 @@ const label = computed(() => `${formatted.value} に質問が閉じられまし�
 
 .closed-divider-label time {
   opacity: 0.8;
-}
-
-@media (max-width: 599.98px) {
-  .closed-divider {
-    padding-inline: 16px;
-  }
 }
 </style>
