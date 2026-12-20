@@ -469,4 +469,47 @@ func TestFilesStorageFailureHandling(t *testing.T) {
 		// ロールバックされているためメタデータが引き続き取得できる。
 		apiRequest(t, e, http.MethodGet, "/api/files/"+uploaded.ID+"/meta", alice, "", http.StatusOK)
 	})
+
+	t.Run("Delete detaches request cancellation from storage Delete", func(t *testing.T) {
+		target := uploadFileHelper(t, e, alice, "detach.txt", "text/plain", []byte("detach"))
+		reqCtx, cancelReq := context.WithCancel(context.Background())
+		defer cancelReq()
+
+		var deleteCtxErr error
+		detachStub := &contextCheckDeleteStorage{
+			inner: local,
+			onDelete: func(ctx context.Context) {
+				cancelReq()
+				deleteCtxErr = ctx.Err()
+			},
+		}
+		detachRouter := testRouterWithFiles(t, db, detachStub)
+		req := httptest.NewRequest(http.MethodDelete, "/api/files/"+target.ID, nil).WithContext(reqCtx)
+		req.Header.Set(handler.HeaderForwardedUser, alice)
+		res := httptest.NewRecorder()
+		detachRouter.ServeHTTP(res, req)
+		if deleteCtxErr != nil {
+			t.Fatalf("storage Delete ctx was canceled by request cancellation: %v", deleteCtxErr)
+		}
+	})
+}
+
+type contextCheckDeleteStorage struct {
+	inner    handler.FileStorage
+	onDelete func(ctx context.Context)
+}
+
+func (s *contextCheckDeleteStorage) Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) error {
+	return s.inner.Put(ctx, key, body, size, contentType)
+}
+
+func (s *contextCheckDeleteStorage) Open(ctx context.Context, key string) (io.ReadCloser, error) {
+	return s.inner.Open(ctx, key)
+}
+
+func (s *contextCheckDeleteStorage) Delete(ctx context.Context, key string) error {
+	if s.onDelete != nil {
+		s.onDelete(ctx)
+	}
+	return s.inner.Delete(ctx, key)
 }
