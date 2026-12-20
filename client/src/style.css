@@ -55,6 +55,13 @@ html {
   font-weight: 700;
 }
 
+/* 薄赤背景・赤文字のボタン。color="primary-soft" だと文字色が on-primary-soft に固定されるため、クラスで指定する。 */
+.v-btn.soft-primary-btn {
+  background-color: var(--primary-soft);
+  font-weight: 700;
+  color: var(--primary-text);
+}
+
 /* VField 自身が font-size: 16px を持つため、入力欄の基準サイズをここで統一する */
 .v-field {
   font-size: 13px;

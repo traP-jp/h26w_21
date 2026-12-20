@@ -2,7 +2,7 @@
   <v-alert v-if="errorMessage" type="error" variant="tonal">
     <div class="error-row">
       <span>{{ errorMessage }}</span>
-      <v-btn size="small" variant="outlined" color="error" @click="emit('retry')"> 再試行 </v-btn>
+      <v-btn height="36" variant="outlined" color="error" @click="emit('retry')"> 再試行 </v-btn>
     </div>
   </v-alert>
 
@@ -47,12 +47,11 @@
     <v-btn
       v-if="hasFilters"
       variant="flat"
-      color="primary-soft"
-      size="small"
-      class="clear-btn"
+      height="36"
+      class="soft-primary-btn"
       @click="emit('clear-filters')"
     >
-      条件をすべてクリア
+      条件をクリア
     </v-btn>
   </div>
 </template>
@@ -219,9 +218,5 @@ const emit = defineEmits<{
   font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
-}
-
-.clear-btn {
-  font-weight: 700;
 }
 </style>

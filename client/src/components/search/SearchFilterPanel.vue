@@ -99,8 +99,8 @@
       <v-divider />
 
       <div class="panel-footer">
-        <v-btn variant="text" size="small" class="reset-btn" @click="resetDraftFilters">
-          条件をリセット
+        <v-btn variant="flat" height="36" class="soft-primary-btn" @click="resetDraftFilters">
+          条件をクリア
         </v-btn>
         <div class="footer-actions">
           <v-btn variant="text" height="36" @click="emit('close')">キャンセル</v-btn>
@@ -283,10 +283,6 @@ function applyFilters() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.reset-btn {
-  color: var(--text-secondary);
 }
 
 .footer-actions {

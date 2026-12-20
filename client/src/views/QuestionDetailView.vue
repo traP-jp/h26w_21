@@ -3,7 +3,7 @@
     <v-alert v-if="errorMessage" type="error" variant="tonal" class="load-error">
       <div class="error-row">
         <span>{{ errorMessage }}</span>
-        <v-btn variant="outlined" size="small" color="error" @click="reload">
+        <v-btn variant="outlined" height="36" color="error" @click="reload">
           {{ question ? "再読み込み" : "再試行" }}
         </v-btn>
       </div>
