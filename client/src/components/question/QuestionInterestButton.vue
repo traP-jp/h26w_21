@@ -81,7 +81,7 @@ const emit = defineEmits<{ toggle: [] }>();
 .interest-button:not(.compact) .icon-ring {
   width: 36px;
   height: 36px;
-  border: 2px solid var(--border-card);
+  border: 1px solid var(--border-card);
 }
 
 .interest-button:not(.compact).is-active .icon-ring {
