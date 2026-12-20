@@ -40,7 +40,7 @@
             :active="isCategoryActive(item.slug)"
             :aria-current="isCategoryActive(item.slug) ? 'true' : undefined"
             :prepend-gap="8"
-            :style="{ '--item-color': item.color }"
+            :style="{ '--item-color': item.color, '--item-text-color': item.textColor }"
             class="side-item"
             @click="emit('navigate')"
           >
@@ -162,6 +162,7 @@ function isCategoryActive(value: Category) {
 
 .side-item {
   --item-color: var(--primary);
+  --item-text-color: var(--primary-text);
   min-height: 40px;
   padding-inline: 12px;
   border-radius: var(--radius-sm);
@@ -179,7 +180,7 @@ function isCategoryActive(value: Category) {
 
 .side-item.v-list-item--active {
   background-color: color-mix(in srgb, var(--item-color) 10%, transparent);
-  color: var(--item-color);
+  color: var(--item-text-color);
 }
 
 .side-item.v-list-item--active :deep(.v-list-item__overlay) {

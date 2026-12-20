@@ -84,7 +84,7 @@ const label = computed(() => {
 
 .chip-icon {
   flex-shrink: 0;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .attachment-chip.is-missing .chip-icon {

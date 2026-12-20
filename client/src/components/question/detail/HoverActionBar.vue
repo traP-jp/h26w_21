@@ -174,13 +174,13 @@ function copyMarkdown() {
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
   position: relative;
 }
 .action-btn:is(:hover, :focus-visible):not(:disabled) {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 @media (hover: hover) {
   .hover-bar:not(:has([aria-expanded="true"]))

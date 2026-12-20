@@ -1,7 +1,7 @@
-import "vuetify/styles";
 import { createVuetify } from "vuetify";
 import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
 import { ja } from "vuetify/locale";
+import "vuetify/styles";
 
 const fieldDefaults = {
   variant: "outlined",
@@ -11,6 +11,9 @@ const fieldDefaults = {
   baseColor: "border",
   color: "primary",
 } as const;
+
+/** 質問を閉じる操作と、解決済みの表示で共有する緑。 */
+const resolvedGreen = "#009456";
 
 export const vuetify = createVuetify({
   locale: {
@@ -35,8 +38,11 @@ export const vuetify = createVuetify({
           "on-background": "#181b20",
           "on-surface": "#181b20",
           primary: "#ff5656",
+          "primary-text": "#ff0000",
           "on-primary": "#ffffff",
           secondary: "#4b525c",
+          success: resolvedGreen,
+          "on-success": "#ffffff",
           subtle: "#f1f3f5",
           "on-subtle": "#4b525c",
           border: "#e1e4e8",
@@ -53,7 +59,7 @@ export const vuetify = createVuetify({
           "on-answer-count": "#606060",
           "answer-count-zero": "#ff5c43",
           "on-answer-count-zero": "#ffffff",
-          resolved: "#707070",
+          resolved: resolvedGreen,
           "on-resolved": "#ffffff",
           "surface-hover": "#fff4f4",
         },

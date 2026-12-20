@@ -188,7 +188,7 @@ function onTabUpdate(value: unknown) {
 /* メニューはツールバーの外に描画されるため、専用クラスで対象を絞る。 */
 :global(.question-select-menu .v-list-item--active) {
   background-color: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 :global(.question-select-menu .v-list-item--active > .v-list-item__overlay) {

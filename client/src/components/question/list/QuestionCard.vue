@@ -5,7 +5,7 @@
     @click="navigateToDetail"
   >
     <div class="card-header">
-      <span class="category" :style="{ color: category.color }">
+      <span class="category" :style="{ color: category.textColor }">
         <v-icon :icon="category.icon" size="16" aria-hidden="true" />
         {{ category.label }}
       </span>
@@ -246,7 +246,7 @@ function navigateToDetail(event: MouseEvent) {
 }
 
 .card:hover .card-title-link {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .body-preview {

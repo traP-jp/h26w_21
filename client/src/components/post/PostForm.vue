@@ -35,12 +35,11 @@
       <v-btn
         v-if="isReply && canClose"
         variant="flat"
-        color="subtle"
+        color="success"
         height="40"
         :prepend-icon="mdiCheckCircleOutline"
         :loading="closing"
         :disabled="saving || closing"
-        class="close-question-btn"
         @click="emit('close')"
       >
         質問を閉じる
@@ -128,10 +127,6 @@ const bodyCounter = computed(
   justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
-}
-
-.close-question-btn {
-  color: var(--text);
 }
 
 @media (max-width: 359.98px) {

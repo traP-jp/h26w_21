@@ -21,8 +21,10 @@ html {
   --text-secondary: rgb(var(--v-theme-secondary));
   --text-muted: rgb(var(--v-theme-muted));
   --primary: rgb(var(--v-theme-primary));
+  --primary-text: rgb(var(--v-theme-primary-text));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
+  --success: rgb(var(--v-theme-success));
   --heart: rgb(var(--v-theme-heart));
   --surface-hover: rgb(var(--v-theme-surface-hover));
   --tag: rgb(var(--v-theme-tag));
@@ -45,6 +47,19 @@ html {
 
 .v-btn {
   letter-spacing: normal;
+}
+
+/* 赤・緑背景（color="primary" / "success" の flat）のボタンは文字を太くして目立たせる */
+.v-btn.bg-primary,
+.v-btn.bg-success {
+  font-weight: 700;
+}
+
+/* 薄赤背景・赤文字のボタン。color="primary-soft" だと文字色が on-primary-soft に固定されるため、クラスで指定する。 */
+.v-btn.soft-primary-btn {
+  background-color: var(--primary-soft);
+  font-weight: 700;
+  color: var(--primary-text);
 }
 
 /* VField 自身が font-size: 16px を持つため、入力欄の基準サイズをここで統一する */

@@ -93,13 +93,57 @@ export function questionTagsError(tags: readonly string[]) {
 }
 
 export const CATEGORIES = [
-  { slug: "creation", icon: mdiPalette, label: "創作・アイデア", color: "#fe9a00" },
-  { slug: "programming", icon: mdiWrench, label: "プログラミング", color: "#00bc7d" },
-  { slug: "study", icon: mdiSchool, label: "学業・研究", color: "#615fff" },
-  { slug: "life", icon: mdiMapMarker, label: "趣味・生活", color: "#f6339a" },
-  { slug: "relationship", icon: mdiAccount, label: "交流・traP", color: "#00a6f4" },
-  { slug: "other", icon: mdiFlag, label: "その他", color: "#737373" },
-] satisfies readonly { slug: Category; icon: string; label: string; color: string }[];
+  {
+    slug: "creation",
+    icon: mdiPalette,
+    label: "創作・アイデア",
+    color: "#fe9a00",
+    textColor: "#ff7b00",
+  },
+  {
+    slug: "programming",
+    icon: mdiWrench,
+    label: "プログラミング",
+    color: "#00bc7d",
+    textColor: "#00897e",
+  },
+  {
+    slug: "study",
+    icon: mdiSchool,
+    label: "学業・研究",
+    color: "#615fff",
+    textColor: "#615fff",
+  },
+  {
+    slug: "life",
+    icon: mdiMapMarker,
+    label: "趣味・生活",
+    color: "#f6339a",
+    textColor: "#f6339a",
+  },
+  {
+    slug: "relationship",
+    icon: mdiAccount,
+    label: "交流・traP",
+    color: "#00a6f4",
+    textColor: "#0087c5",
+  },
+  {
+    slug: "other",
+    icon: mdiFlag,
+    label: "その他",
+    color: "#737373",
+    textColor: "#737373",
+  },
+] satisfies readonly {
+  slug: Category;
+  icon: string;
+  label: string;
+  /** 淡い背景などに混ぜて使う、鮮やかな色 */
+  color: string;
+  /** 文字色として白背景で読めるよう、彩度を保ったまま暗くした色 */
+  textColor: string;
+}[];
 
 export type CategoryInfo = (typeof CATEGORIES)[number];
 
@@ -149,6 +193,6 @@ export const QUESTION_TABS = [
   { value: "all", label: "すべて" },
   { value: "unanswered", label: "未回答" },
   { value: "open", label: "受付中" },
-  { value: "closed", label: "クローズ済み" },
+  { value: "closed", label: "解決済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];

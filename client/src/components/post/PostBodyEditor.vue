@@ -339,7 +339,7 @@ watch(body, (value) => {
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   font-size: 13px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   pointer-events: none;
 }
 
@@ -360,7 +360,7 @@ watch(body, (value) => {
 }
 
 .editor-tab[aria-pressed="true"] {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 textarea,

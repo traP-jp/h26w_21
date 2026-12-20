@@ -23,7 +23,13 @@
       </div>
     </div>
 
-    <v-btn variant="text" size="small" class="clear-all-btn" @click="emit('clear-all')">
+    <v-btn
+      variant="text"
+      height="36"
+      color="primary-text"
+      class="clear-all-btn"
+      @click="emit('clear-all')"
+    >
       条件をすべてクリア
     </v-btn>
   </div>
@@ -176,7 +182,7 @@ const chips = computed(() => {
 
 .chip-value {
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
   overflow-wrap: anywhere;
 }
 
@@ -188,7 +194,7 @@ const chips = computed(() => {
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
 }
 
@@ -196,8 +202,8 @@ const chips = computed(() => {
   background-color: rgba(var(--v-theme-primary), 0.12);
 }
 
+/* 薄赤の上に乗るため、既定のホバーの濃さ (4%) では見えにくい。 */
 .clear-all-btn {
-  padding-inline: 8px;
-  color: var(--text-secondary);
+  --v-hover-opacity: 0.08;
 }
 </style>

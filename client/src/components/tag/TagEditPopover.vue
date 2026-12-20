@@ -40,14 +40,14 @@
 
         <div class="popover-footer">
           <span class="hint">最大{{ MAX_TAG_COUNT }}件</span>
-          <v-btn variant="text" size="small" :disabled="saving" @click="open = false">
+          <v-btn variant="text" height="36" :disabled="saving" @click="open = false">
             キャンセル
           </v-btn>
           <v-btn
             type="submit"
             color="primary"
             variant="flat"
-            size="small"
+            height="36"
             :loading="saving"
             :disabled="!canSubmit"
           >
