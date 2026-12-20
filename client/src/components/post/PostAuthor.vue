@@ -5,7 +5,7 @@
     <span class="byline">
       <span>@{{ post.author.traqId }}</span>
       <span aria-hidden="true">・</span>
-      <time :datetime="post.createdAt">{{ postedAt }}</time>
+      <time :datetime="post.updatedAt">{{ updatedAtLabel }}</time>
     </span>
   </div>
 </template>
@@ -18,9 +18,9 @@ import { formatPostDate } from "@/lib/post";
 import type { AnswerDetail, QuestionDetail } from "@/types/question";
 
 const props = defineProps<{ post: QuestionDetail | AnswerDetail }>();
-const postedAt = computed(() => {
+const updatedAtLabel = computed(() => {
   const { post } = props;
-  const timestamp = formatPostDate(post.createdAt);
+  const timestamp = formatPostDate(post.updatedAt);
   if (post.updatedAt === post.createdAt) return timestamp;
   return timestamp + ("title" in post ? "（更新済み）" : "（編集済み）");
 });
