@@ -434,9 +434,6 @@ func (h *Handler) UploadFile(c echo.Context) error {
 		headerCT := part.Header.Get(echo.HeaderContentType)
 		_ = part.Close()
 
-		if fileSize == 0 {
-			return badRequest("file must not be empty")
-		}
 		fileMIME = detectFileMIME(headerCT, fileName, sniff[:sniffLen])
 	}
 

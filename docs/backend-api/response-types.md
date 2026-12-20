@@ -242,7 +242,7 @@
 | `id` | ファイル ID（ハイフン付き 36 文字の小文字 UUID） |
 | `name` | ファイル名（制御文字とパス区切りを除いた 1〜255 文字の UTF-8 文字列） |
 | `mime` | 判定された MIME タイプ |
-| `size` | ファイルサイズ（1 バイト以上 30 MiB 以下のバイト数） |
+| `size` | ファイルサイズ（0 バイト以上 30 MiB 以下のバイト数） |
 | `uploader` | アップロードした部員の [`MemberProfile`](#memberprofile) |
 | `createdAt` | アップロード日時 |
 | `permissions` | 閲覧者の操作権限（[`FilePermissions`](#filepermissions)） |

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,6 +181,72 @@ func TestFilesUploadGetMetaDownloadAndDelete(t *testing.T) {
 	})
 }
 
+func TestFilesEmptyFileUploadGetMetaDownloadAndDelete(t *testing.T) {
+	db, _ := startTestDatabase(t)
+	storage := newLocalTestStorage(t)
+	e := testRouterWithFiles(t, db, storage)
+
+	uploaded := uploadFileHelper(t, e, alice, "empty.txt", "text/plain", nil)
+	if uploaded.Name != "empty.txt" {
+		t.Fatalf("name = %q, want empty.txt", uploaded.Name)
+	}
+	if uploaded.MIME != "text/plain" {
+		t.Fatalf("mime = %q, want text/plain", uploaded.MIME)
+	}
+	if uploaded.Size != 0 {
+		t.Fatalf("size = %d, want 0", uploaded.Size)
+	}
+
+	// 拡張子も Content-Type も手がかりがない空ファイルは application/octet-stream にフォールバックする。
+	fallback := uploadFileHelper(t, e, alice, "EMPTYFILE", "", nil)
+	if fallback.MIME != "application/octet-stream" {
+		t.Fatalf("fallback mime = %q, want application/octet-stream", fallback.MIME)
+	}
+	if fallback.Size != 0 {
+		t.Fatalf("fallback size = %d, want 0", fallback.Size)
+	}
+
+	resMeta := apiRequest(t, e, http.MethodGet, "/api/files/"+uploaded.ID+"/meta", alice, "", http.StatusOK)
+	meta := decodeResponse[handler.FileMeta](t, resMeta)
+	if meta.Size != 0 {
+		t.Fatalf("meta size = %d, want 0", meta.Size)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/files/"+uploaded.ID, nil)
+	req.Header.Set(handler.HeaderForwardedUser, bob)
+	res := httptest.NewRecorder()
+	e.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("GET empty file returned %d, want 200: %s", res.Code, res.Body)
+	}
+	if res.Body.Len() != 0 {
+		t.Fatalf("empty file body len = %d, want 0", res.Body.Len())
+	}
+	if got := res.Header().Get(echo.HeaderContentLength); got != "0" {
+		t.Fatalf("Content-Length = %q, want 0", got)
+	}
+	if got := res.Header().Get(echo.HeaderContentType); got != "text/plain" {
+		t.Fatalf("Content-Type = %q, want text/plain", got)
+	}
+	if got := res.Header().Get(echo.HeaderCacheControl); got != "private, max-age=86400" {
+		t.Fatalf("Cache-Control = %q, want private, max-age=86400", got)
+	}
+	if got := res.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := res.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+		t.Fatalf("Content-Security-Policy = %q", got)
+	}
+	disp := res.Header().Get(echo.HeaderContentDisposition)
+	mediaType, params, err := mime.ParseMediaType(disp)
+	if err != nil || mediaType != "attachment" || params["filename"] != "empty.txt" {
+		t.Fatalf("Content-Disposition = %q (err=%v, params=%v)", disp, err, params)
+	}
+
+	apiRequest(t, e, http.MethodDelete, "/api/files/"+uploaded.ID, alice, "", http.StatusNoContent)
+	apiRequest(t, e, http.MethodGet, "/api/files/"+uploaded.ID, alice, "", http.StatusNotFound)
+}
+
 func TestFilesValidationAndErrors(t *testing.T) {
 	db, _ := startTestDatabase(t)
 	storage := newLocalTestStorage(t)
@@ -197,7 +264,7 @@ func TestFilesValidationAndErrors(t *testing.T) {
 		apiRequest(t, e, http.MethodDelete, "/api/files/56bc4c03-1650-4c1a-8db3-879cf11c14be", "", "", http.StatusUnauthorized)
 	})
 
-	t.Run("400 on invalid multipart, empty file, unknown field, duplicate file, bad filename, bad UUID", func(t *testing.T) {
+	t.Run("400 on invalid multipart, unknown field, duplicate file, bad filename, bad UUID", func(t *testing.T) {
 		// Content-Type が multipart でない
 		apiRequest(t, e, http.MethodPost, "/api/files", alice, `{"file":"x"}`, http.StatusBadRequest)
 
@@ -215,14 +282,6 @@ func TestFilesValidationAndErrors(t *testing.T) {
 		e.ServeHTTP(res, reqUnknown)
 		if res.Code != http.StatusBadRequest {
 			t.Fatalf("unknown field = %d, want 400", res.Code)
-		}
-
-		// 空ファイル（0 バイト）
-		reqEmpty := multipartUploadRequest(t, alice, "file", "empty.txt", "text/plain", nil)
-		res = httptest.NewRecorder()
-		e.ServeHTTP(res, reqEmpty)
-		if res.Code != http.StatusBadRequest {
-			t.Fatalf("empty file = %d, want 400", res.Code)
 		}
 
 		// 複数 file フィールド
@@ -325,9 +384,14 @@ func TestFilesDisabledStorageReturns503(t *testing.T) {
 }
 
 func TestR2FileStorageAdapter(t *testing.T) {
+	type putMeta struct {
+		contentLength    int64
+		transferEncoding []string
+	}
 	var (
-		mu      sync.Mutex
-		objects = make(map[string][]byte)
+		mu       sync.Mutex
+		objects  = make(map[string][]byte)
+		putMetas = make(map[string]putMeta)
 	)
 	mockR2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -340,6 +404,10 @@ func TestR2FileStorageAdapter(t *testing.T) {
 				return
 			}
 			objects[r.URL.Path] = body
+			putMetas[r.URL.Path] = putMeta{
+				contentLength:    r.ContentLength,
+				transferEncoding: append([]string(nil), r.TransferEncoding...),
+			}
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
 			data, ok := objects[r.URL.Path]
@@ -394,6 +462,39 @@ func TestR2FileStorageAdapter(t *testing.T) {
 
 	if _, err := storage.Open(ctx, key); !errors.Is(err, handler.ErrFileObjectNotFound) {
 		t.Fatalf("Open after Delete err = %v, want ErrFileObjectNotFound", err)
+	}
+
+	// UploadFile と同じ 0 バイトの *os.File でも Put / Open / Delete が動作することを確認する。
+	emptyFile, err := os.CreateTemp(t.TempDir(), "empty-*")
+	if err != nil {
+		t.Fatalf("create temp empty file: %v", err)
+	}
+	defer emptyFile.Close()
+
+	emptyKey := "c502c794-b5d3-4816-a5a1-1584a32c2102"
+	if err := storage.Put(ctx, emptyKey, emptyFile, 0, "application/octet-stream"); err != nil {
+		t.Fatalf("Put empty: %v", err)
+	}
+	mu.Lock()
+	emptyPutMeta, ok := putMetas["/chiebukuro-files/"+emptyKey]
+	mu.Unlock()
+	if !ok || emptyPutMeta.contentLength != 0 || len(emptyPutMeta.transferEncoding) != 0 {
+		t.Fatalf("Put empty request meta = %+v (ok=%v), want ContentLength=0 and no TransferEncoding", emptyPutMeta, ok)
+	}
+	emptyRC, err := storage.Open(ctx, emptyKey)
+	if err != nil {
+		t.Fatalf("Open empty: %v", err)
+	}
+	emptyGot, err := io.ReadAll(emptyRC)
+	_ = emptyRC.Close()
+	if err != nil || len(emptyGot) != 0 {
+		t.Fatalf("Open empty content = %q (err=%v), want empty", emptyGot, err)
+	}
+	if err := storage.Delete(ctx, emptyKey); err != nil {
+		t.Fatalf("Delete empty: %v", err)
+	}
+	if _, err := storage.Open(ctx, emptyKey); !errors.Is(err, handler.ErrFileObjectNotFound) {
+		t.Fatalf("Open empty after Delete err = %v, want ErrFileObjectNotFound", err)
 	}
 }
 

@@ -189,7 +189,7 @@ export interface paths {
     /**
      * ファイルをアップロードする
      * @description 質問や回答に添付するファイルをアップロードし、メタデータを返す。
-     *     multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定、空ファイル（0 バイト）は 400 になる。
+     *     multipart/form-data の file フィールドで 1 件のファイルを送る。未知のフィールドや複数指定は 400 になる。空ファイル（0 バイト）も受け付ける。
      *     ファイル種別は制限せず全形式を受け付ける。1 ファイルの上限は 30 MiB で、超過時は 413 になる。
      *     返された id を使って質問・回答の Markdown 本文に {origin}/files/{id} を記載することで、traq-markdown-it の埋め込みファイル抽出と連携できる。
      */
@@ -934,7 +934,7 @@ export interface components {
       mime: string;
       /**
        * Format: int64
-       * @description ファイルサイズ（バイト単位）。1 バイト以上 30 MiB 以下。
+       * @description ファイルサイズ（バイト単位）。0 バイト以上 30 MiB 以下。
        */
       size: number;
       uploader: components["schemas"]["MemberProfile"];
@@ -1337,7 +1337,7 @@ export interface operations {
         "multipart/form-data": {
           /**
            * Format: binary
-           * @description アップロードするファイル（1 バイト以上 30 MiB 以下）
+           * @description アップロードするファイル（0 バイト以上 30 MiB 以下）
            */
           file: string;
         };
