@@ -369,14 +369,14 @@ func (v *VectorIndex) SyncOnce(ctx context.Context) (int, error) {
 		raw := encodeFloat16Vector(vec)
 		if _, err := v.db.ExecContext(ctx, `
 			INSERT INTO qa_question_embeddings (question_id, embedder_id, source_updated_at, content_hash, dimensions, embedding, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6)) AS new_row
+			VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 			ON DUPLICATE KEY UPDATE
-				embedder_id = new_row.embedder_id,
-				source_updated_at = new_row.source_updated_at,
-				content_hash = new_row.content_hash,
-				dimensions = new_row.dimensions,
-				embedding = new_row.embedding,
-				updated_at = new_row.updated_at`,
+				embedder_id = VALUES(embedder_id),
+				source_updated_at = VALUES(source_updated_at),
+				content_hash = VALUES(content_hash),
+				dimensions = VALUES(dimensions),
+				embedding = VALUES(embedding),
+				updated_at = VALUES(updated_at)`,
 			q.ID, v.namespace, q.UpdatedAt, hash, len(vec), raw); err != nil {
 			return updated, fmt.Errorf("save question embedding %d: %w", q.ID, err)
 		}
@@ -442,15 +442,15 @@ func (v *VectorIndex) SyncOnce(ctx context.Context) (int, error) {
 		raw := encodeFloat16Vector(vec)
 		if _, err := v.db.ExecContext(ctx, `
 			INSERT INTO qa_answer_embeddings (answer_id, question_id, embedder_id, source_updated_at, content_hash, dimensions, embedding, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6)) AS new_row
+			VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 			ON DUPLICATE KEY UPDATE
-				question_id = new_row.question_id,
-				embedder_id = new_row.embedder_id,
-				source_updated_at = new_row.source_updated_at,
-				content_hash = new_row.content_hash,
-				dimensions = new_row.dimensions,
-				embedding = new_row.embedding,
-				updated_at = new_row.updated_at`,
+				question_id = VALUES(question_id),
+				embedder_id = VALUES(embedder_id),
+				source_updated_at = VALUES(source_updated_at),
+				content_hash = VALUES(content_hash),
+				dimensions = VALUES(dimensions),
+				embedding = VALUES(embedding),
+				updated_at = VALUES(updated_at)`,
 			a.ID, a.QuestionID, v.namespace, a.UpdatedAt, hash, len(vec), raw); err != nil {
 			return updated, fmt.Errorf("save answer embedding %d: %w", a.ID, err)
 		}

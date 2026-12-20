@@ -31,7 +31,8 @@ func StartMySQL(t *testing.T, ctx context.Context) string {
 // StartMySQLContainer は共有できる MySQL コンテナの DSN と、終了時に呼ぶ停止関数を返す。
 func StartMySQLContainer(ctx context.Context) (string, func() error, error) {
 	req := testcontainers.ContainerRequest{
-		Image:        "mysql:8.4",
+		// 本番（NeoShowcase）と同じ MariaDB で、MySQL にしかない構文を使っていないか確かめる。
+		Image:        "mariadb:11.4",
 		ExposedPorts: []string{"3306/tcp"},
 		Env: map[string]string{
 			"MYSQL_ROOT_PASSWORD": "root",

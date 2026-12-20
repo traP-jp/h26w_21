@@ -82,18 +82,18 @@ func (h *Handler) UpdateMe(c echo.Context) error {
 		switch {
 		case req.DisplayName != nil && req.Bio != nil:
 			_, execErr = tx.ExecContext(ctx, `
-				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, ?) AS new_row
-				ON DUPLICATE KEY UPDATE display_name = new_row.display_name, bio = new_row.bio`,
+				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, ?)
+				ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), bio = VALUES(bio)`,
 				me.traqID, *req.DisplayName, *req.Bio)
 		case req.DisplayName != nil:
 			_, execErr = tx.ExecContext(ctx, `
-				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, '') AS new_row
-				ON DUPLICATE KEY UPDATE display_name = new_row.display_name`,
+				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, '')
+				ON DUPLICATE KEY UPDATE display_name = VALUES(display_name)`,
 				me.traqID, *req.DisplayName)
 		default:
 			_, execErr = tx.ExecContext(ctx, `
-				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, ?) AS new_row
-				ON DUPLICATE KEY UPDATE bio = new_row.bio`,
+				INSERT INTO qa_profiles (traq_id, display_name, bio) VALUES (?, ?, ?)
+				ON DUPLICATE KEY UPDATE bio = VALUES(bio)`,
 				me.traqID, me.traqID, *req.Bio)
 		}
 		if execErr != nil {
