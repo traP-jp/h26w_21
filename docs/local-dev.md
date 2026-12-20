@@ -9,8 +9,8 @@
 | 環境変数 | 内容 |
 | --- | --- |
 | `EMBEDDING_PROVIDER` | 既定は `http`。`fake` を指定すると外部 API を使わずローカル用の簡易ベクトル生成で動作する。`disabled` を指定するとベクトル検索を無効化し、`vectorQuery` を指定した検索で `503` を返す。 |
-| `EMBEDDING_API_BASE_URL` | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL |
-| `EMBEDDING_API_KEY` | 外部のテキスト埋め込み API の認証キー |
+| `EMBEDDING_API_BASE_URL` | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL。API 要件の詳細は [server/README.md](../server/README.md#外部のテキスト埋め込み-api-の要件) を参照。 |
+| `EMBEDDING_API_KEY` | 外部のテキスト埋め込み API の認証キー。設定時は `Authorization: Bearer <EMBEDDING_API_KEY>` ヘッダーで送信する。 |
 | `VECTOR_SEARCH_MIN_SCORE` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定し、省略時は `0.4` になる。 |
 
 スタンプ連携は既定で traQ BOT トークンを要求し、未設定のまま起動するとエラーになります。ローカルでトークンを用意せずに起動する場合は `TRAQ_STAMP_PROVIDER=fake` または `disabled` を指定します。

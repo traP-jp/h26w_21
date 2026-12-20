@@ -46,8 +46,8 @@ DB の接続情報には、NeoShowcase が MariaDB を使うアプリに自動�
 | `NS_MARIADB_DATABASE` | `app` | MySQL のデータベース名 |
 | `ASSETS_DIR` | なし | 指定時に静的ファイルと SPA のフォールバックを配信するディレクトリ。絶対パス・相対パスどちらも指定でき、相対パスはサーバーの実行ディレクトリ（`mise run server` では `server/`）基準で解決される。本番用のコンテナイメージ（Dockerfile）では `/app/assets` が設定されており、ビルド済みのフロントエンドをそのまま配信する。 |
 | `EMBEDDING_PROVIDER` | `http` | ベクトル検索の埋め込みプロバイダ。`http` は外部のテキスト埋め込み API を使い、`fake` はローカル用の簡易ベクトル生成で動作する。`disabled` はベクトル検索を無効化する。 |
-| `EMBEDDING_API_BASE_URL` | なし | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL |
-| `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー |
+| `EMBEDDING_API_BASE_URL` | なし | `EMBEDDING_PROVIDER=http` のときに必須となる、外部のテキスト埋め込み API のベース URL。末尾に `/v1/embeddings/text` が自動で付与される。詳細は[外部のテキスト埋め込み API の要件](#外部のテキスト埋め込み-api-の要件)を参照。 |
+| `EMBEDDING_API_KEY` | なし | 外部のテキスト埋め込み API の認証キー。設定時は `Authorization: Bearer <EMBEDDING_API_KEY>` ヘッダーで送信する。 |
 | `VECTOR_SEARCH_MIN_SCORE` | `0.4` | ベクトル検索で一致とみなす類似度の下限値。`-1` から `1` の数値で指定する。 |
 | `TRAQ_STAMP_PROVIDER` | `traq` | スタンプ連携のプロバイダ。`traq` は traQ API を使い、`fake` は固定ダミースタンプとダミー PNG 画像を返す。`disabled` はスタンプ連携を無効化する。 |
 | `TRAQ_BOT_ACCESS_TOKEN` | なし | `TRAQ_STAMP_PROVIDER=traq` のときに必須となる traQ BOT のアクセストークン |
@@ -72,6 +72,18 @@ TRAQ_STAMP_PROVIDER=fake FILE_STORAGE_PROVIDER=local EMBEDDING_PROVIDER=fake mis
 curl -H 'X-Forwarded-User: mock-alice' \
   'http://127.0.0.1:8080/api/questions?vectorQuery=%E6%9C%80%E5%88%9D%E3%81%AE%E8%B3%AA%E5%95%8F'
 ```
+
+### 外部のテキスト埋め込み API の要件
+
+`EMBEDDING_PROVIDER=http`（既定）を使う場合、サーバーは `EMBEDDING_API_BASE_URL` の末尾に `/v1/embeddings/text` を連結した URL へリクエストを送ります。OpenAI 互換 API ではなく、次の仕様を満たすエンドポイントが必要です。
+
+| 項目 | 要件 |
+| --- | --- |
+| ベース URL | `http` または `https` の URL で、クエリ文字列とフラグメントを含めない。例: `http://embedding-server:8000` |
+| リクエスト | `POST {EMBEDDING_API_BASE_URL}/v1/embeddings/text` に `Content-Type: application/json` で `{"text": "..."}` を送信する。テキストは前後の空白を除いたうえで最大 8192 文字（Unicode コードポイント数）に切り詰める。 |
+| 認証 | `EMBEDDING_API_KEY` を設定した場合、`Authorization: Bearer <EMBEDDING_API_KEY>` ヘッダーを付与する。 |
+| 成功レスポンス | ステータス `200` で `{"vector": [0.1, ...]}` を返す。`vector` は空でなく、ゼロベクトルでない浮動小数点数の配列とし、レスポンス本文は 4 MiB 以内とする。 |
+| エラーレスポンス | `429`・`503` は `Retry-After` ヘッダー（秒数または HTTP 日時）に従って再試行する。`400`・`422` は再試行しない。 |
 
 ## 主なディレクトリ
 
