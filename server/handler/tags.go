@@ -123,7 +123,7 @@ func (h *Handler) ListTags(c echo.Context) error {
 			return err
 		}
 		needle := normalizeFullText(queryText)
-		items := make([]string, 0, min(len(rows), int(limit)))
+		items := []string{}
 		for _, tag := range rows {
 			if strings.Contains(normalizeFullText(tag), needle) {
 				items = append(items, tag)
@@ -184,7 +184,7 @@ func (h *Handler) ListAuthors(c echo.Context) error {
 		return err
 	}
 	needle := normalizeFullText(queryText)
-	items := make([]MemberProfile, 0, min(len(rows), int(limit)))
+	items := []MemberProfile{}
 	for _, row := range rows {
 		if strings.Contains(normalizeFullText(row.TraqID), needle) || strings.Contains(normalizeFullText(row.DisplayName), needle) {
 			items = append(items, MemberProfile{TraqID: row.TraqID, DisplayName: row.DisplayName})
