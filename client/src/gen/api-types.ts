@@ -355,8 +355,8 @@ export interface paths {
     /**
      * 自分の質問を閉じる
      * @description 手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
-     *     open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
-     *     既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+     *     open から closed に変わったときは手動・自動とも updatedAt と closedAt を同じ時刻に更新し、lastActivityAt は維持する。
+     *     既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt・lastActivityAt・closedAt を維持する。
      *     クローズ後も回答や編集ができ、日時の更新条件は変わらない。
      *     手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
      */
@@ -671,6 +671,11 @@ export interface components {
        *     カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
        */
       lastActivityAt: components["schemas"]["UtcTimestamp"];
+      /**
+       * @description 質問がクローズされた日時。未クローズ（status が open）の間は null。
+       *     open から closed に変わったときに updatedAt と同じ日時を設定し、以降の編集や再送では変わらない。
+       */
+      closedAt: components["schemas"]["UtcTimestamp"] | null;
       interested: components["schemas"]["Interested"];
       interestCount: components["schemas"]["InterestCount"];
       interestedMembers: components["schemas"]["InterestedMembers"];
@@ -681,6 +686,7 @@ export interface components {
     ClosedQuestion: components["schemas"]["Question"] & {
       /** @constant */
       status: "closed";
+      closedAt: components["schemas"]["UtcTimestamp"];
       permissions: components["schemas"]["QuestionPermissions"] & {
         /** @constant */
         isAuthor: true;
@@ -1582,6 +1588,7 @@ export interface operations {
            *       "createdAt": "2026-12-15T01:00:00.000000Z",
            *       "updatedAt": "2026-12-15T01:00:00.000000Z",
            *       "lastActivityAt": "2026-12-15T01:00:00.000000Z",
+           *       "closedAt": null,
            *       "interested": true,
            *       "interestCount": 1,
            *       "interestedMembers": [

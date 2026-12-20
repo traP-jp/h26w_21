@@ -590,6 +590,7 @@ paths:
                 createdAt: '2026-12-15T01:00:00.000000Z'
                 updatedAt: '2026-12-15T01:00:00.000000Z'
                 lastActivityAt: '2026-12-15T01:00:00.000000Z'
+                closedAt: null
                 interested: true
                 interestCount: 1
                 interestedMembers:
@@ -700,8 +701,8 @@ paths:
       summary: 自分の質問を閉じる
       description: |
         手動で閉じられるのは質問者本人のみ。サーバーは別途、期限に達した質問を自動で閉じる。
-        open から closed に変わったときは手動・自動とも updatedAt のみを更新し、lastActivityAt は維持する。
-        既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt と lastActivityAt を維持する。
+        open から closed に変わったときは手動・自動とも updatedAt と closedAt を同じ時刻に更新し、lastActivityAt は維持する。
+        既に閉じた質問でも本人の要求には 200 で現在の質問と権限を返し、updatedAt・lastActivityAt・closedAt を維持する。
         クローズ後も回答や編集ができ、日時の更新条件は変わらない。
         手動・自動のどちらで閉じても再開できない。再質問するときは元の質問を引用して新しく投稿する。
       parameters:
@@ -1276,7 +1277,7 @@ components:
           $ref: '#/components/schemas/PostBody'
     Question:
       type: object
-      required: [id, title, body, status, category, tags, answerCount, author, createdAt, updatedAt, lastActivityAt, interested, interestCount, interestedMembers, unreadCount, stamps]
+      required: [id, title, body, status, category, tags, answerCount, author, createdAt, updatedAt, lastActivityAt, closedAt, interested, interestCount, interestedMembers, unreadCount, stamps]
       properties:
         id:
           $ref: '#/components/schemas/PostId'
@@ -1307,6 +1308,13 @@ components:
             質問の作成、タイトル・本文の変更、回答の投稿・本文変更のうち最後の日時。
             質問作成時は createdAt と同じ。回答の投稿・編集では質問自体の updatedAt は変わらない。
             カテゴリ・タグの変更、手動・自動クローズ、質問・回答へのリアクション、同じ内容の再送では変わらない。
+        closedAt:
+          oneOf:
+            - $ref: '#/components/schemas/UtcTimestamp'
+            - type: 'null'
+          description: |
+            質問がクローズされた日時。未クローズ（status が open）の間は null。
+            open から closed に変わったときに updatedAt と同じ日時を設定し、以降の編集や再送では変わらない。
         interested:
           $ref: '#/components/schemas/Interested'
         interestCount:
@@ -1321,15 +1329,28 @@ components:
           description: 1 回以上付いているスタンプを ID ごとに 1 要素にまとめ、合計回数が 0 から 1 以上になった直近の日時の昇順、同時刻なら stampId の昇順で返す。該当なしなら空配列。
           items:
             $ref: '#/components/schemas/StampReaction'
+      if:
+        properties:
+          status: { const: closed }
+      then:
+        properties:
+          closedAt:
+            $ref: '#/components/schemas/UtcTimestamp'
+      else:
+        properties:
+          closedAt:
+            type: 'null'
     ClosedQuestion:
       allOf:
         - $ref: '#/components/schemas/Question'
         - type: object
-          required: [status, permissions]
+          required: [status, closedAt, permissions]
           properties:
             status:
               type: string
               const: closed
+            closedAt:
+              $ref: '#/components/schemas/UtcTimestamp'
             permissions:
               allOf:
                 - $ref: '#/components/schemas/QuestionPermissions'
