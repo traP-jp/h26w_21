@@ -64,8 +64,9 @@ const category = computed(() => categoryInfo(props.question.category));
   gap: 10px;
   padding: 10px 16px;
   border-radius: var(--radius-sm);
-  background-color: #e7f7ef;
-  color: #156848;
+  /* success の緑から作る。小さい文字でも読めるよう、文字は少し暗くする。 */
+  background-color: color-mix(in srgb, var(--success) 10%, var(--surface));
+  color: color-mix(in srgb, var(--success) 80%, black);
 }
 
 .closed-notice-text {

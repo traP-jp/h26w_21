@@ -312,7 +312,8 @@ function handleCopyMarkdown() {
   pointer-events: auto;
 }
 
-.post:is(:hover, .is-menu-open) {
+/* 質問本文はページの主役で常に見えているため、ホバーで背景を変えない。 */
+.post:not(.is-question):is(:hover, .is-menu-open) {
   background-color: var(--surface-hover);
 }
 

@@ -24,6 +24,7 @@ html {
   --primary-text: rgb(var(--v-theme-primary-text));
   --primary-soft: rgb(var(--v-theme-primary-soft));
   --primary-border: rgb(var(--v-theme-primary-border));
+  --success: rgb(var(--v-theme-success));
   --heart: rgb(var(--v-theme-heart));
   --surface-hover: rgb(var(--v-theme-surface-hover));
   --tag: rgb(var(--v-theme-tag));
