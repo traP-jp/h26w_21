@@ -36,8 +36,6 @@ VITE_ENABLE_MSW=false mise run client
 
 Vite は同じオリジンの `/api` を `http://127.0.0.1:8080` に転送し、`mock-alice` の traQ ID を付加します。`QA_DEV_API_TARGET` で転送先、`QA_DEV_TRAQ_ID` で部員を変更できます。`VITE_API_BASE` を明示した場合は指定先に直接アクセスします。環境変数を変更したら開発サーバーを再起動します。
 
-Go サーバー、MSW、画面で利用できる機能の違いは [API の実装状況](../docs/design-decisions.md#実装状況) を参照してください。
-
 ## API クライアントのテスト
 
 ```bash
