@@ -16,7 +16,12 @@
         +{{ question.unreadCount }}
         <span class="d-sr-only">件</span>
       </span>
-      <span v-else-if="question.status === 'closed'" class="resolved-badge">解決済</span>
+      <span v-else-if="question.status === 'closed'" class="resolved-badge">
+        <v-icon :icon="mdiCheck" size="16" aria-hidden="true" />
+        <span class="d-sr-only">解決済み、回答数</span>
+        {{ question.answerCount }}
+        <span class="d-sr-only">件</span>
+      </span>
       <span v-else class="answer-count" :class="{ 'is-zero': question.answerCount === 0 }">
         <v-icon :icon="mdiForum" size="16" aria-hidden="true" />
         <span class="d-sr-only">回答数</span>
@@ -72,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { mdiForum } from "@mdi/js";
+import { mdiCheck, mdiForum } from "@mdi/js";
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
@@ -206,12 +211,16 @@ function navigateToDetail(event: MouseEvent) {
 }
 
 .resolved-badge {
+  display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   border-radius: 9999px;
   background-color: var(--resolved);
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 16px;
   color: var(--on-resolved);
 }
