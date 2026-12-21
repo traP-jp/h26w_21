@@ -10,7 +10,14 @@
 
 ## レスポンス
 
-成功時は `200 OK` で画像バイナリ（`image/*`）と `Content-Type` を返します。ブラウザーキャッシュを有効にするため `Cache-Control: private, max-age=86400` ヘッダーを付与します。
+成功時は `200 OK` で画像バイナリ（`image/*`）と、以下のレスポンスヘッダーを返します。
+
+| ヘッダー | 値 |
+| --- | --- |
+| `Content-Type` | 画像の MIME タイプ |
+| `Cache-Control` | `private, max-age=86400` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Content-Security-Policy` | `default-src 'none'; sandbox` |
 
 ## 補足
 

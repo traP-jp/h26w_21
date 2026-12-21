@@ -11,7 +11,7 @@
 | `fullText` | 指定なし | タイトル・質問本文・回答本文を字句で OR 検索する。`vectorQuery` とは同時に指定できない。 |
 | `vectorQuery` | 指定なし | タイトル・質問本文・回答本文を意味的な近さでベクトル検索する。`fullText` とは同時に指定できない。 |
 | `author` | 指定なし | 質問者の traQ ID（先頭の `@` を除く）と大文字・小文字を区別して完全一致で絞り込む。 |
-| `category` | 指定なし | カテゴリ名の完全一致で絞り込む。`all` または省略で全カテゴリを対象にする。未定義の値は `400 Bad Request` になる。 |
+| `category` | 指定なし | カテゴリ ID の完全一致で絞り込む。`all` または省略で全カテゴリを対象にする。未定義の値は `400 Bad Request` になる。 |
 | `tag` | 指定なし | 指定したタグがすべて付いた質問。大文字と小文字を区別して完全一致で AND 絞り込みする。最大 50 個のタグを指定できる。 |
 | `status` | 指定なし | `open` は受付中、`closed` はクローズ済みの質問を返す。省略時は両方を含む。 |
 | `unanswered` | 指定なし | `true` は回答が 0 件、`false` は 1 件以上の質問を返す。省略時は回答数を問わない。小文字の `true` と `false` のみ受け付け、`1`、`0`、`TRUE` などは `400 Bad Request` になる。 |
@@ -67,7 +67,7 @@
 
 ### 全文検索（`fullText`）
 
-- タイトル・質問本文・すべての回答本文を対象に字句検索します。質問本文と回答本文は保存されている Markdown 文字列をそのまま対象にします。カテゴリ名・タグ名・投稿者情報は検索対象外です。
+- タイトル・質問本文・すべての回答本文を対象に字句検索します。質問本文と回答本文は保存されている Markdown 文字列をそのまま対象にします。カテゴリ ID・タグ名・投稿者情報は検索対象外です。
 - 検索文字列は前後の空白を含めて 500 文字までで、空文字や空白のみの指定は `400 Bad Request` です。分割後の語数に上限はありません。
 - 照合時は前後の空白を除き、半角・全角スペースなどの連続する空白文字で区切ります。引用符によるフレーズ検索、除外指定、ワイルドカードなどの検索構文は解釈せず、入力された語や記号をそのまま照合します。
 - 大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別したうえで、いずれかの語が検索対象に部分一致する質問を返します。照合ルールで同じとみなす語が重複しているときは 1 種類にまとめます。
@@ -99,7 +99,7 @@
 - `GET /api/questions?fullText=Vue%20TypeScript` は、「Vue」または「TypeScript」を含む質問を OR 検索し、両方の語を含む質問や一致件数が多い質問を上位に並べて返します。
 - `GET /api/questions?author=alice` は、質問者の traQ ID が `alice` の質問だけを返します。
 - `GET /api/questions?tag=Vue&tag=TypeScript` は、`Vue` と `TypeScript` の両方のタグが付いた質問だけを返します。
-- `GET /api/questions?fullText=vue&author=alice&category=SysAd&tag=TypeScript&sort=updated` は、すべての条件を満たす質問を最終活動順に返します。
+- `GET /api/questions?fullText=vue&author=alice&category=programming&tag=TypeScript&sort=updated` は、すべての条件を満たす質問を最終活動順に返します。
 - `GET /api/questions?vectorQuery=%E3%83%86%E3%82%B9%E3%83%88%E3%82%B3%E3%83%B3%E3%83%86%E3%83%8A%E3%81%AE%E5%85%B1%E6%9C%89` は、質問と回答の意味的な近さで検索し、関連度順に返します。
 - `GET /api/questions?vectorQuery=%E3%83%86%E3%82%B9%E3%83%88&category=programming&sort=newest` は、`programming` カテゴリの質問をベクトル検索し、新着順に返します。
 - `GET /api/questions?status=open&unanswered=true` は未回答タブの条件です。`unanswered=true` だけなら、回答がないまま閉じた質問も含みます。

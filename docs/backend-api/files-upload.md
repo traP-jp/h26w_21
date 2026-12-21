@@ -31,5 +31,5 @@
 - MIME タイプはパートの `Content-Type` からパラメータを除いて小文字化した値を優先します。未指定、不正、または `application/octet-stream` の場合は、拡張子、ファイル先頭バイトからの判定、`application/octet-stream` の順に補完します。
 - 同じ内容のファイルを複数回アップロードしても別のファイルとして扱い、毎回新しいファイル ID を発行します。
 - アップロード後にどの質問や回答にも使われなかったファイルは自動削除しません。不要になった場合は [`DELETE /api/files/{fileId}`](./files-delete.md) で削除します。
-- ファイルサイズが 30 MiB を超える場合は `413 Request Entity Too Large` を返します。
+- ファイルサイズが 30 MiB を超える場合は `413 Content Too Large` を返します。
 - ファイルストレージが無効な場合や一時的に利用できない場合は `503 Service Unavailable` を返します。
