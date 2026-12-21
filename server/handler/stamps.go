@@ -2,6 +2,7 @@ package handler
 
 import (
 	"cmp"
+	"container/list"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,16 +18,22 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
 	DefaultTraQAPIBaseURL    = "https://q.trap.jp/api/v3"
 	DefaultStampCacheTTL     = 10 * time.Minute
 	DefaultStampMissCooldown = 30 * time.Second
-	defaultStampHTTPTimeout  = 10 * time.Second
-	maxStampResponseBytes    = 16 << 20 // 16 MiB
-	maxStampImageBytes       = 4 << 20  // 4 MiB
-	stampImageCacheControl   = "private, max-age=86400"
+	// DefaultStampImageCacheTTL はスタンプ画像キャッシュの有効期限。
+	// 一覧リフレッシュは List/Exists 呼び出し時の受動実行のため、画像のみ参照され続ける場合の
+	// フォールバックとして TTL でも失効させる。
+	DefaultStampImageCacheTTL      = 1 * time.Hour
+	DefaultStampImageCacheMaxBytes = 64 << 20 // 64 MiB
+	defaultStampHTTPTimeout        = 10 * time.Second
+	maxStampResponseBytes          = 16 << 20 // 16 MiB
+	maxStampImageBytes             = 4 << 20  // 4 MiB
+	stampImageCacheControl         = "private, max-age=86400"
 )
 
 var (
@@ -35,8 +42,9 @@ var (
 )
 
 type Stamp struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	FileID string `json:"-"`
 }
 
 type StampImage struct {
@@ -55,12 +63,143 @@ type StampFetcher interface {
 }
 
 type StampStoreConfig struct {
-	TTL          time.Duration
-	MissCooldown time.Duration
-	Now          func() time.Time
+	TTL                time.Duration
+	MissCooldown       time.Duration
+	ImageCacheTTL      time.Duration
+	ImageCacheMaxBytes int
+	Now                func() time.Time
 }
 
-// StampStore はスタンプ一覧をインメモリキャッシュし、検索と存在確認を提供する。
+type cachedStampImage struct {
+	stampID   string
+	image     StampImage
+	fetchedAt time.Time
+}
+
+type stampImageCache struct {
+	mu         sync.Mutex
+	maxBytes   int
+	curBytes   int
+	ttl        time.Duration
+	now        func() time.Time
+	generation uint64
+	entries    map[string]*list.Element
+	order      *list.List // front が最新、back が最古
+}
+
+func newStampImageCache(maxBytes int, ttl time.Duration, now func() time.Time) *stampImageCache {
+	return &stampImageCache{
+		maxBytes: maxBytes,
+		ttl:      ttl,
+		now:      now,
+		entries:  make(map[string]*list.Element),
+		order:    list.New(),
+	}
+}
+
+// getRaw はキャッシュ内の画像（Body は不変として扱う）と現在の無効化世代を返す。
+func (c *stampImageCache) getRaw(stampID string) (StampImage, uint64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	gen := c.generation
+	elem, ok := c.entries[stampID]
+	if !ok {
+		return StampImage{}, gen, false
+	}
+	entry := elem.Value.(*cachedStampImage)
+	if c.now().Sub(entry.fetchedAt) >= c.ttl {
+		c.removeLocked(elem)
+		return StampImage{}, gen, false
+	}
+	c.order.MoveToFront(elem)
+	return entry.image, gen, true
+}
+
+func (c *stampImageCache) get(stampID string) (StampImage, bool) {
+	img, _, ok := c.getRaw(stampID)
+	if !ok {
+		return StampImage{}, false
+	}
+	return StampImage{
+		ContentType: img.ContentType,
+		Body:        slices.Clone(img.Body),
+	}, true
+}
+
+func (c *stampImageCache) setIfGeneration(stampID string, img StampImage, expectedGen uint64) {
+	oversized := c.maxBytes <= 0 || len(img.Body) > c.maxBytes
+	var copied StampImage
+	if !oversized {
+		copied = StampImage{
+			ContentType: img.ContentType,
+			Body:        slices.Clone(img.Body),
+		}
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.generation != expectedGen {
+		return
+	}
+	if oversized {
+		if elem, ok := c.entries[stampID]; ok {
+			c.removeLocked(elem)
+		}
+		return
+	}
+
+	now := c.now()
+	if elem, ok := c.entries[stampID]; ok {
+		entry := elem.Value.(*cachedStampImage)
+		c.curBytes -= len(entry.image.Body)
+		entry.image = copied
+		entry.fetchedAt = now
+		c.curBytes += len(copied.Body)
+		c.order.MoveToFront(elem)
+	} else {
+		elem := c.order.PushFront(&cachedStampImage{
+			stampID:   stampID,
+			image:     copied,
+			fetchedAt: now,
+		})
+		c.entries[stampID] = elem
+		c.curBytes += len(copied.Body)
+	}
+
+	for c.curBytes > c.maxBytes {
+		oldest := c.order.Back()
+		if oldest == nil {
+			break
+		}
+		c.removeLocked(oldest)
+	}
+}
+
+func (c *stampImageCache) invalidate(stampIDs []string) {
+	if len(stampIDs) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.generation++
+	for _, stampID := range stampIDs {
+		if elem, ok := c.entries[stampID]; ok {
+			c.removeLocked(elem)
+		}
+	}
+}
+
+func (c *stampImageCache) removeLocked(elem *list.Element) {
+	entry := elem.Value.(*cachedStampImage)
+	c.order.Remove(elem)
+	delete(c.entries, entry.stampID)
+	c.curBytes -= len(entry.image.Body)
+}
+
+// StampStore はスタンプ一覧と画像をインメモリキャッシュし、検索・存在確認・画像取得を提供する。
 type StampStore struct {
 	fetcher      StampFetcher
 	ttl          time.Duration
@@ -75,6 +214,9 @@ type StampStore struct {
 	loaded        bool
 	fetchedAt     time.Time
 	lastAttemptAt time.Time
+
+	imageCache *stampImageCache
+	imageGroup singleflight.Group
 }
 
 func NewStampStore(fetcher StampFetcher, cfg StampStoreConfig) *StampStore {
@@ -86,6 +228,14 @@ func NewStampStore(fetcher StampFetcher, cfg StampStoreConfig) *StampStore {
 	if missCooldown <= 0 {
 		missCooldown = DefaultStampMissCooldown
 	}
+	imageCacheTTL := cfg.ImageCacheTTL
+	if imageCacheTTL <= 0 {
+		imageCacheTTL = DefaultStampImageCacheTTL
+	}
+	imageCacheMaxBytes := cfg.ImageCacheMaxBytes
+	if imageCacheMaxBytes <= 0 {
+		imageCacheMaxBytes = DefaultStampImageCacheMaxBytes
+	}
 	now := cfg.Now
 	if now == nil {
 		now = time.Now
@@ -96,6 +246,7 @@ func NewStampStore(fetcher StampFetcher, cfg StampStoreConfig) *StampStore {
 		missCooldown: missCooldown,
 		now:          now,
 		byID:         make(map[string]Stamp),
+		imageCache:   newStampImageCache(imageCacheMaxBytes, imageCacheTTL, now),
 	}
 }
 
@@ -192,8 +343,9 @@ func (s *StampStore) refreshLocked(ctx context.Context) error {
 			continue
 		}
 		item := Stamp{
-			ID:   id,
-			Name: st.Name,
+			ID:     id,
+			Name:   st.Name,
+			FileID: strings.TrimSpace(st.FileID),
 		}
 		byID[id] = item
 		normalized = append(normalized, item)
@@ -205,11 +357,26 @@ func (s *StampStore) refreshLocked(ctx context.Context) error {
 		return cmp.Compare(a.ID, b.ID)
 	})
 
+	var invalidated []string
+	for id, oldStamp := range s.byID {
+		newStamp, exists := byID[id]
+		if !exists || oldStamp.FileID != newStamp.FileID {
+			invalidated = append(invalidated, id)
+		}
+	}
+
 	s.stamps = normalized
 	s.byID = byID
 	s.loaded = true
 	s.fetchedAt = s.now()
 	s.mu.Unlock()
+
+	if len(invalidated) > 0 {
+		s.imageCache.invalidate(invalidated)
+		for _, id := range invalidated {
+			s.imageGroup.Forget(id)
+		}
+	}
 	return nil
 }
 
@@ -246,16 +413,51 @@ func (s *StampStore) Exists(ctx context.Context, stampID string) (bool, error) {
 }
 
 // FetchImage は指定された stampID（小文字正規化済み）の画像データを取得する。
+// インメモリキャッシュにヒットした場合は即座に返し、キャッシュミス時は同一 stampID への
+// 同時取得を 1 リクエストにまとめて上流から取得する。
 func (s *StampStore) FetchImage(ctx context.Context, stampID string) (StampImage, error) {
-	img, err := s.fetcher.FetchStampImage(ctx, stampID)
-	if err != nil {
-		if errors.Is(err, ErrStampNotFound) {
-			return StampImage{}, ErrStampNotFound
-		}
-		log.Printf("stamps: failed to fetch image %s from traQ: %v", stampID, err)
+	if img, ok := s.imageCache.get(stampID); ok {
+		return img, nil
+	}
+	if ctx.Err() != nil {
 		return StampImage{}, ErrStampServiceUnavailable
 	}
-	return img, nil
+
+	ch := s.imageGroup.DoChan(stampID, func() (any, error) {
+		img, gen, ok := s.imageCache.getRaw(stampID)
+		if ok {
+			return img, nil
+		}
+		// 1 リクエストの切断で共有取得や後続リクエストが道連れにならないよう、
+		// キャンセルを切り離しつつ明示的なタイムアウトを付ける。
+		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultStampHTTPTimeout)
+		defer cancel()
+
+		img, err := s.fetcher.FetchStampImage(fetchCtx, stampID)
+		if err != nil {
+			if errors.Is(err, ErrStampNotFound) {
+				return StampImage{}, ErrStampNotFound
+			}
+			log.Printf("stamps: failed to fetch image %s from traQ: %v", stampID, err)
+			return StampImage{}, ErrStampServiceUnavailable
+		}
+		s.imageCache.setIfGeneration(stampID, img, gen)
+		return img, nil
+	})
+
+	select {
+	case <-ctx.Done():
+		return StampImage{}, ErrStampServiceUnavailable
+	case res := <-ch:
+		if res.Err != nil {
+			return StampImage{}, res.Err
+		}
+		img := res.Val.(StampImage)
+		return StampImage{
+			ContentType: img.ContentType,
+			Body:        slices.Clone(img.Body),
+		}, nil
+	}
 }
 
 // HTTPTraQStampFetcher は traQ API v3 の GET /stamps および GET /stamps/:stampId/image から情報を取得する。
@@ -267,7 +469,13 @@ type HTTPTraQStampFetcher struct {
 
 func NewHTTPTraQStampFetcher(baseURL, token string, client *http.Client) *HTTPTraQStampFetcher {
 	if client == nil {
-		client = &http.Client{Timeout: defaultStampHTTPTimeout}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.MaxIdleConns = 100
+		transport.MaxIdleConnsPerHost = 64
+		client = &http.Client{
+			Timeout:   defaultStampHTTPTimeout,
+			Transport: transport,
+		}
 	}
 	return &HTTPTraQStampFetcher{
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
@@ -296,8 +504,9 @@ func (f *HTTPTraQStampFetcher) FetchStamps(ctx context.Context) ([]Stamp, error)
 	}
 
 	var payload []struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		FileID string `json:"fileId"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxStampResponseBytes)).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("decode traQ /stamps response: %w", err)
@@ -306,8 +515,9 @@ func (f *HTTPTraQStampFetcher) FetchStamps(ctx context.Context) ([]Stamp, error)
 	stamps := make([]Stamp, 0, len(payload))
 	for _, item := range payload {
 		stamps = append(stamps, Stamp{
-			ID:   item.ID,
-			Name: item.Name,
+			ID:     item.ID,
+			Name:   item.Name,
+			FileID: item.FileID,
 		})
 	}
 	return stamps, nil

@@ -539,8 +539,10 @@ func TestGetStampImage(t *testing.T) {
 	defer traqServer.Close()
 
 	fetcher := handler.NewHTTPTraQStampFetcher(traqServer.URL+"/api/v3", "img-token", traqServer.Client())
-	store := handler.NewStampStore(fetcher, handler.StampStoreConfig{})
-	e := testRouterWithStamps(nil, store)
+	newRouter := func() *echo.Echo {
+		return testRouterWithStamps(nil, handler.NewStampStore(fetcher, handler.StampStoreConfig{}))
+	}
+	e := newRouter()
 
 	// 401: 未認証
 	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", "", "", http.StatusUnauthorized)
@@ -581,7 +583,7 @@ func TestGetStampImage(t *testing.T) {
 	contentType = ""
 	mu.Unlock()
 	resNoCT := httptest.NewRecorder()
-	e.ServeHTTP(resNoCT, req)
+	newRouter().ServeHTTP(resNoCT, req)
 	if resNoCT.Code != http.StatusOK || resNoCT.Header().Get(echo.HeaderContentType) != "image/png" {
 		t.Fatalf("missing Content-Type fallback = (%d, %q)", resNoCT.Code, resNoCT.Header().Get(echo.HeaderContentType))
 	}
@@ -592,7 +594,7 @@ func TestGetStampImage(t *testing.T) {
 	bodyBytes = []byte("<svg></svg>")
 	mu.Unlock()
 	resSVG := httptest.NewRecorder()
-	e.ServeHTTP(resSVG, req)
+	newRouter().ServeHTTP(resSVG, req)
 	if resSVG.Code != http.StatusOK || resSVG.Header().Get(echo.HeaderContentType) != "image/svg+xml" ||
 		resSVG.Header().Get("Content-Security-Policy") != "default-src 'none'; sandbox" {
 		t.Fatalf("svg response = (%d, %q, csp=%q)", resSVG.Code, resSVG.Header().Get(echo.HeaderContentType), resSVG.Header().Get("Content-Security-Policy"))
@@ -612,7 +614,7 @@ func TestGetStampImage(t *testing.T) {
 		contentType = tc.ct
 		bodyBytes = tc.body
 		mu.Unlock()
-		errRes := apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
+		errRes := apiRequest(t, newRouter(), http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
 		if got := errRes.Header().Get(echo.HeaderCacheControl); got != "private, no-store" {
 			t.Fatalf("%s Cache-Control = %q, want private, no-store", tc.name, got)
 		}
@@ -623,7 +625,7 @@ func TestGetStampImage(t *testing.T) {
 	contentType = "image/png"
 	bodyBytes = imageBytes
 	mu.Unlock()
-	notFoundRes := apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampBLower+"/image", alice, "", http.StatusNotFound)
+	notFoundRes := apiRequest(t, newRouter(), http.MethodGet, "/api/stamps/"+stampBLower+"/image", alice, "", http.StatusNotFound)
 	if got := notFoundRes.Header().Get(echo.HeaderCacheControl); got != "private, no-store" {
 		t.Fatalf("404 Cache-Control = %q, want private, no-store", got)
 	}
@@ -632,7 +634,7 @@ func TestGetStampImage(t *testing.T) {
 	mu.Lock()
 	statusCode = http.StatusInternalServerError
 	mu.Unlock()
-	apiRequest(t, e, http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
+	apiRequest(t, newRouter(), http.MethodGet, "/api/stamps/"+stampALower+"/image", alice, "", http.StatusServiceUnavailable)
 
 	// fake プロバイダでも存在するスタンプは PNG、存在しないスタンプは 404 を返す
 	fakeRouter := testRouterWithStamps(nil, handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{}))
@@ -707,4 +709,405 @@ func TestStampStoreInitialCooldown(t *testing.T) {
 	if err != nil || len(stamps) != 1 || stamps[0].ID != stampALower {
 		t.Fatalf("List after cooldown = (%+v, %v), want 1 stamp", stamps, err)
 	}
+}
+
+func TestStampImageCacheBehavior(t *testing.T) {
+	t.Parallel()
+
+	const (
+		stampCLower = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+		stampDLower = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+	)
+	type traQStamp struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		FileID string `json:"fileId"`
+	}
+
+	type testEnv struct {
+		mu         sync.Mutex
+		stampsList []traQStamp
+		images     map[string][]byte
+		imageCalls map[string]int
+		clock      *fakeClock
+		store      *handler.StampStore
+	}
+
+	newEnv := func(t *testing.T, maxBytes int, ttl time.Duration) *testEnv {
+		t.Helper()
+		env := &testEnv{
+			stampsList: []traQStamp{
+				{ID: stampALower, Name: "a", FileID: "file-a-1"},
+				{ID: stampBLower, Name: "b", FileID: "file-b-1"},
+				{ID: stampCLower, Name: "c", FileID: "file-c-1"},
+			},
+			images: map[string][]byte{
+				stampALower: []byte("img-a-v1"), // 8 bytes
+				stampBLower: []byte("img-b-v1"), // 8 bytes
+				stampCLower: []byte("img-c-v1"), // 8 bytes
+			},
+			imageCalls: map[string]int{},
+			clock:      newFakeClock(time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)),
+		}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			env.mu.Lock()
+			defer env.mu.Unlock()
+			if r.URL.Path == "/api/v3/stamps" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(env.stampsList)
+				return
+			}
+			for id, body := range env.images {
+				if r.URL.Path == "/api/v3/stamps/"+id+"/image" {
+					env.imageCalls[id]++
+					w.Header().Set("Content-Type", "image/png")
+					_, _ = w.Write(body)
+					return
+				}
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+		}))
+		t.Cleanup(srv.Close)
+
+		fetcher := handler.NewHTTPTraQStampFetcher(srv.URL+"/api/v3", "token", srv.Client())
+		env.store = handler.NewStampStore(fetcher, handler.StampStoreConfig{
+			TTL:                10 * time.Minute,
+			ImageCacheTTL:      ttl,
+			ImageCacheMaxBytes: maxBytes,
+			Now:                env.clock.Now,
+		})
+		return env
+	}
+
+	getCalls := func(env *testEnv, id string) int {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+		return env.imageCalls[id]
+	}
+
+	t.Run("キャッシュヒットと返却スライスの不変性", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 64, 1*time.Hour)
+
+		img1, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(img1.Body) != "img-a-v1" || getCalls(env, stampALower) != 1 {
+			t.Fatalf("first fetch = (%q, %v), calls=%d", img1.Body, err, getCalls(env, stampALower))
+		}
+		img1.Body[0] = 'X'
+
+		img2, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(img2.Body) != "img-a-v1" || getCalls(env, stampALower) != 1 {
+			t.Fatalf("cached fetch = (%q, %v), calls=%d", img2.Body, err, getCalls(env, stampALower))
+		}
+	})
+
+	t.Run("LRU追い出し", func(t *testing.T) {
+		t.Parallel()
+		// 最大 16 バイト（8 バイトの画像 2 件まで収まる）
+		env := newEnv(t, 16, 1*time.Hour)
+
+		// A -> B の順に入れ、A を再参照してから C を入れると B が追い出される
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("touch A: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampCLower); err != nil {
+			t.Fatalf("fetch C: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A after C: %v", err)
+		}
+		if getCalls(env, stampALower) != 1 {
+			t.Fatalf("A should stay cached, calls=%d", getCalls(env, stampALower))
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B after eviction: %v", err)
+		}
+		if getCalls(env, stampBLower) != 2 {
+			t.Fatalf("B should have been evicted and refetched, calls=%d", getCalls(env, stampBLower))
+		}
+	})
+
+	t.Run("一覧リフレッシュでのfileId変更と削除による無効化", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 64, 1*time.Hour)
+
+		if _, err := env.store.List(context.Background()); err != nil {
+			t.Fatalf("initial List: %v", err)
+		}
+		// A, B, C すべてをキャッシュに載せる
+		for _, id := range []string{stampALower, stampBLower, stampCLower} {
+			if _, err := env.store.FetchImage(context.Background(), id); err != nil {
+				t.Fatalf("warm %s: %v", id, err)
+			}
+		}
+
+		// A は fileId 変更、B は変更なし、C は削除
+		env.mu.Lock()
+		env.stampsList = []traQStamp{
+			{ID: stampALower, Name: "a", FileID: "file-a-2"},
+			{ID: stampBLower, Name: "b", FileID: "file-b-1"},
+		}
+		env.images[stampALower] = []byte("img-a-v2")
+		delete(env.images, stampCLower)
+		env.mu.Unlock()
+
+		env.clock.Advance(11 * time.Minute)
+		if _, err := env.store.List(context.Background()); err != nil {
+			t.Fatalf("refresh List: %v", err)
+		}
+
+		imgA, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgA.Body) != "img-a-v2" || getCalls(env, stampALower) != 2 {
+			t.Fatalf("A after fileId change = (%q, %v), calls=%d", imgA.Body, err, getCalls(env, stampALower))
+		}
+		imgB, err := env.store.FetchImage(context.Background(), stampBLower)
+		if err != nil || string(imgB.Body) != "img-b-v1" || getCalls(env, stampBLower) != 1 {
+			t.Fatalf("B should stay cached = (%q, %v), calls=%d", imgB.Body, err, getCalls(env, stampBLower))
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampCLower); !errors.Is(err, handler.ErrStampNotFound) {
+			t.Fatalf("deleted C err = %v, want ErrStampNotFound", err)
+		}
+	})
+
+	t.Run("TTL経過後の再取得", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 64, 1*time.Hour)
+
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("first fetch: %v", err)
+		}
+		env.clock.Advance(1 * time.Hour)
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch after TTL: %v", err)
+		}
+		if getCalls(env, stampALower) != 2 {
+			t.Fatalf("calls after TTL = %d, want 2", getCalls(env, stampALower))
+		}
+	})
+
+	t.Run("404はキャッシュされない", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 64, 1*time.Hour)
+
+		if _, err := env.store.FetchImage(context.Background(), stampDLower); !errors.Is(err, handler.ErrStampNotFound) {
+			t.Fatalf("missing D err = %v, want ErrStampNotFound", err)
+		}
+		env.mu.Lock()
+		env.images[stampDLower] = []byte("img-d-v1")
+		env.mu.Unlock()
+
+		imgD, err := env.store.FetchImage(context.Background(), stampDLower)
+		if err != nil || string(imgD.Body) != "img-d-v1" {
+			t.Fatalf("added D = (%q, %v), want img-d-v1", imgD.Body, err)
+		}
+	})
+
+	t.Run("上限超過画像はキャッシュされない", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 16, 1*time.Hour)
+
+		env.mu.Lock()
+		env.images[stampCLower] = bytes.Repeat([]byte("Z"), 20)
+		env.mu.Unlock()
+
+		for range 2 {
+			img, err := env.store.FetchImage(context.Background(), stampCLower)
+			if err != nil || len(img.Body) != 20 {
+				t.Fatalf("oversized image = (len=%d, %v)", len(img.Body), err)
+			}
+		}
+		if getCalls(env, stampCLower) != 2 {
+			t.Fatalf("oversized image should not be cached, calls=%d", getCalls(env, stampCLower))
+		}
+	})
+
+	t.Run("取得中の無効化レースで古い画像がキャッシュに残らない", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			mu          sync.Mutex
+			stampsList  = []traQStamp{{ID: stampALower, Name: "a", FileID: "file-a-1"}}
+			imageBody   = []byte("img-a-v1")
+			firstFetch  = true
+			fetchCalled = make(chan struct{})
+			releaseOld  = make(chan struct{})
+		)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v3/stamps" {
+				mu.Lock()
+				list := slices.Clone(stampsList)
+				mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(list)
+				return
+			}
+			if r.URL.Path == "/api/v3/stamps/"+stampALower+"/image" {
+				mu.Lock()
+				isFirst := firstFetch
+				firstFetch = false
+				body := slices.Clone(imageBody)
+				mu.Unlock()
+				if isFirst {
+					close(fetchCalled)
+					<-releaseOld
+				}
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(body)
+				return
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		clock := newFakeClock(time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC))
+		fetcher := handler.NewHTTPTraQStampFetcher(srv.URL+"/api/v3", "token", srv.Client())
+		store := handler.NewStampStore(fetcher, handler.StampStoreConfig{
+			TTL:           10 * time.Minute,
+			ImageCacheTTL: 1 * time.Hour,
+			Now:           clock.Now,
+		})
+
+		if _, err := store.List(context.Background()); err != nil {
+			t.Fatalf("initial List: %v", err)
+		}
+
+		// 古い画像の取得を開始し、上流応答待ちの間に一覧リフレッシュで fileId を変更する
+		oldDone := make(chan struct{})
+		go func() {
+			defer close(oldDone)
+			_, _ = store.FetchImage(context.Background(), stampALower)
+		}()
+		<-fetchCalled
+
+		mu.Lock()
+		stampsList = []traQStamp{{ID: stampALower, Name: "a", FileID: "file-a-2"}}
+		imageBody = []byte("img-a-v2")
+		mu.Unlock()
+
+		clock.Advance(11 * time.Minute)
+		if _, err := store.List(context.Background()); err != nil {
+			t.Fatalf("refresh List: %v", err)
+		}
+
+		// 古い取得が完了してもキャッシュに書き込まれず、次の取得で新しい画像が返る
+		close(releaseOld)
+		<-oldDone
+
+		imgNew, err := store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgNew.Body) != "img-a-v2" {
+			t.Fatalf("after in-flight invalidation = (%q, %v), want img-a-v2", imgNew.Body, err)
+		}
+	})
+}
+
+func TestStampImageSingleflight(t *testing.T) {
+	t.Parallel()
+
+	t.Run("既キャンセルのctxでは上流へ問い合わせない", func(t *testing.T) {
+		t.Parallel()
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("png"))
+		}))
+		defer srv.Close()
+
+		fetcher := handler.NewHTTPTraQStampFetcher(srv.URL+"/api/v3", "token", srv.Client())
+		store := handler.NewStampStore(fetcher, handler.StampStoreConfig{})
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := store.FetchImage(ctx, stampALower); !errors.Is(err, handler.ErrStampServiceUnavailable) {
+			t.Fatalf("canceled FetchImage err = %v, want ErrStampServiceUnavailable", err)
+		}
+		if got := calls.Load(); got != 0 {
+			t.Fatalf("upstream calls for pre-canceled ctx = %d, want 0", got)
+		}
+	})
+
+	t.Run("並行取得を1リクエストにまとめ先頭キャンセルでも後続が成功する", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			calls   atomic.Int32
+			started = make(chan struct{}, 1)
+			release = make(chan struct{})
+		)
+		traqServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+			<-release
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("shared-png"))
+		}))
+		defer traqServer.Close()
+
+		fetcher := handler.NewHTTPTraQStampFetcher(traqServer.URL+"/api/v3", "token", traqServer.Client())
+		store := handler.NewStampStore(fetcher, handler.StampStoreConfig{})
+
+		// 先頭リクエストが途中でキャンセルされても、release を待たずにエラーで返る
+		canceledCtx, cancel := context.WithCancel(context.Background())
+		canceledErrCh := make(chan error, 1)
+		go func() {
+			_, err := store.FetchImage(canceledCtx, stampALower)
+			canceledErrCh <- err
+		}()
+
+		<-started
+
+		const workers = 15
+		var (
+			wg        sync.WaitGroup
+			ready     sync.WaitGroup
+			errs      = make(chan error, workers)
+		)
+		ready.Add(workers)
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				ready.Done()
+				img, err := store.FetchImage(context.Background(), stampALower)
+				if err != nil {
+					errs <- err
+					return
+				}
+				if string(img.Body) != "shared-png" {
+					errs <- fmt.Errorf("unexpected body: %q", img.Body)
+				}
+			}()
+		}
+
+		// 全 worker の goroutine が起動してから先頭をキャンセルし、release 前に即返却されることを確認
+		ready.Wait()
+		cancel()
+		select {
+		case err := <-canceledErrCh:
+			if !errors.Is(err, handler.ErrStampServiceUnavailable) {
+				t.Fatalf("canceled leader err = %v, want ErrStampServiceUnavailable", err)
+			}
+		case <-time.After(1 * time.Second):
+			t.Fatal("canceled leader did not return promptly before release")
+		}
+
+		close(release)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatal(err)
+		}
+		if got := calls.Load(); got != 1 {
+			t.Fatalf("upstream image calls = %d, want 1", got)
+		}
+	})
 }
