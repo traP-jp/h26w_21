@@ -2,7 +2,7 @@
 
 API の仕様は [OpenAPI 0.2.0](../openapi/openapi.yaml) で定義しています。フロントエンドの型は `pnpm --dir client run codegen` で生成します。
 
-実装状況や設計上の選択は [実装状況と設計上の選択](./design-decisions.md)、ローカル開発での利用方法は [ローカル開発での利用](./local-dev.md) を参照してください。
+ローカル開発での利用方法は [ローカル開発での利用](./local-dev.md) を参照してください。
 
 ## エンドポイント一覧
 
