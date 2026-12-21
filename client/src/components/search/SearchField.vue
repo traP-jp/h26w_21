@@ -92,7 +92,12 @@ import { computed, ref, useId, watch } from "vue";
 import { type LocationQueryRaw, useRoute, useRouter } from "vue-router";
 
 import { hasPostText, postTextLength } from "@/lib/post";
-import { QUESTION_TABS, MAX_SEARCH_LENGTH, type QuestionTab } from "@/lib/question";
+import {
+  DEFAULT_QUESTION_TAB,
+  MAX_SEARCH_LENGTH,
+  parseQuestionTab,
+  type QuestionTab,
+} from "@/lib/question";
 import {
   parseQuestionSearchQuery,
   updateQuestionSearch,
@@ -110,9 +115,7 @@ const errorId = useId();
 const homeQuery = computed(() => (route.name === "home" ? route.query : {}));
 const appliedQuery = computed(() => parseQuestionSearchQuery(homeQuery.value));
 const appliedTab = computed(() =>
-  route.name === "home"
-    ? (QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all")
-    : "all",
+  route.name === "home" ? parseQuestionTab(route.query.tab) : DEFAULT_QUESTION_TAB,
 );
 const appliedText = computed(() => appliedQuery.value.query ?? "");
 const appliedCategory = computed(() => appliedQuery.value.category);
@@ -121,7 +124,7 @@ const appliedAuthor = computed(() => appliedQuery.value.author ?? "");
 
 const activeFilterCount = computed(
   () =>
-    (appliedTab.value === "all" ? 0 : 1) +
+    (appliedTab.value === DEFAULT_QUESTION_TAB ? 0 : 1) +
     (appliedCategory.value ? 1 : 0) +
     (appliedTags.value.length > 0 ? 1 : 0) +
     (appliedAuthor.value ? 1 : 0),

@@ -57,7 +57,12 @@ import QuestionToolbar from "@/components/question/list/QuestionToolbar.vue";
 import SearchSummaryBar from "@/components/search/SearchSummaryBar.vue";
 import { useQuestions } from "@/composables/useQuestions";
 import { useScrollRestoration } from "@/composables/useScrollRestoration";
-import { DEFAULT_QUESTION_PAGE_SIZE, QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import {
+  DEFAULT_QUESTION_PAGE_SIZE,
+  DEFAULT_QUESTION_TAB,
+  parseQuestionTab,
+  type QuestionTab,
+} from "@/lib/question";
 import {
   parseQuestionSearchQuery,
   updateQuestionSearch,
@@ -74,14 +79,12 @@ const tags = computed(() => searchQuery.value.tags);
 const author = computed(() => searchQuery.value.author);
 const searchText = computed(() => searchQuery.value.query);
 
-const tab = computed<QuestionTab>(
-  () => QUESTION_TABS.find((item) => item.value === route.query.tab)?.value ?? "all",
-);
+const tab = computed<QuestionTab>(() => parseQuestionTab(route.query.tab));
 function setTab(value: QuestionTab) {
   if (value === tab.value) return;
   void router.push({
     name: "home",
-    query: { ...route.query, tab: value === "all" ? undefined : value },
+    query: { ...route.query, tab: value === DEFAULT_QUESTION_TAB ? undefined : value },
   });
 }
 
@@ -97,7 +100,9 @@ const sortBy = computed<QuestionSort>({
 const hasSearchFilters = computed(
   () => !!(searchText.value || category.value || tags.value.length > 0 || author.value),
 );
-const hasAnyCondition = computed(() => hasSearchFilters.value || tab.value !== "all");
+const hasAnyCondition = computed(
+  () => hasSearchFilters.value || tab.value !== DEFAULT_QUESTION_TAB,
+);
 
 function removeFilter(key: "tab" | "query" | "category" | "tag" | "author", value?: string) {
   const query =

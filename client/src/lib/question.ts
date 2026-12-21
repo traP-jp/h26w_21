@@ -196,3 +196,9 @@ export const QUESTION_TABS = [
   { value: "closed", label: "解決済み" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
+/** URL に tab が無いときに選ぶタブ。既定値のときは URL から tab を省く。 */
+export const DEFAULT_QUESTION_TAB: QuestionTab = "open";
+
+export function parseQuestionTab(value: unknown): QuestionTab {
+  return QUESTION_TABS.find((item) => item.value === value)?.value ?? DEFAULT_QUESTION_TAB;
+}
