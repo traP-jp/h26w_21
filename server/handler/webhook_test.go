@@ -76,13 +76,13 @@ func TestWebhookNotificationsWithMySQL(t *testing.T) {
 	h.RegisterRoutes(e)
 
 	question := postQuestion(t, e, alice, `{"title":"Go の質問","body":"1 行目\r\n\r\n3 行目\n","category":"programming"}`)
-	wantQuestion := fmt.Sprintf(":regional_indicator_q: %sさんが質問「**[#%d](https://qa.example.com/questions/%d)** Go の質問」を作成しました\n\n> 1 行目\n>\n> 3 行目", alice, question.ID, question.ID)
+	wantQuestion := fmt.Sprintf("%sさんが質問「**[#%d](https://qa.example.com/questions/%d)** Go の質問」を作成しました\n\n> 1 行目\n>\n> 3 行目", alice, question.ID, question.ID)
 	if got := notifier.next(t); got != wantQuestion {
 		t.Fatalf("question notification = %q, want %q", got, wantQuestion)
 	}
 
 	apiRequest(t, e, http.MethodPost, fmt.Sprintf("/api/questions/%d/answers", question.ID), bob, `{"body":"回答です\n2 行目"}`, http.StatusCreated)
-	wantAnswer := fmt.Sprintf(":a: %sさんが%sさんの質問「**[#%d](https://qa.example.com/questions/%d)** Go の質問」に回答しました\n\n> 回答です\n> 2 行目", bob, alice, question.ID, question.ID)
+	wantAnswer := fmt.Sprintf("%sさんが%sさんの質問「**[#%d](https://qa.example.com/questions/%d)** Go の質問」に回答しました\n\n> 回答です\n> 2 行目", bob, alice, question.ID, question.ID)
 	if got := notifier.next(t); got != wantAnswer {
 		t.Fatalf("answer notification = %q, want %q", got, wantAnswer)
 	}
