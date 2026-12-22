@@ -18,7 +18,7 @@
       </div>
 
       <form :id="formId" class="dialog-form" @submit.prevent="confirm">
-        <FormField v-slot="{ id }" label="お礼のコメント" :counter="counter">
+        <FormField v-slot="{ id }" label="お礼のコメント（任意）" :counter="counter">
           <v-textarea
             :id="id"
             v-model="thanks"
@@ -36,7 +36,7 @@
       </form>
 
       <p class="dialog-desc">
-        コメントは回答として投稿されます。一度閉じた質問は再開できませんが、閉じたあとも回答の投稿や編集・リアクションはできます。
+        入力したコメントは回答として投稿されます。一度閉じた質問は再開できませんが、閉じたあとも回答の投稿や編集・リアクションはできます。
       </p>
 
       <p v-if="error" role="alert" class="text-error error-text">{{ error }}</p>
@@ -54,7 +54,7 @@
           :loading="closing"
           :disabled="!canConfirm"
         >
-          お礼を投稿して閉じる
+          {{ hasThanks ? "お礼を投稿して閉じる" : "質問を閉じる" }}
         </v-btn>
       </div>
     </v-card>
@@ -79,7 +79,7 @@ const emit = defineEmits<{ confirm: [thanks: string] }>();
 const formId = useId();
 // ダイアログを閉じても書きかけのコメントは残す。
 const thanks = ref("");
-const touched = ref(false);
+const hasThanks = computed(() => hasPostText(thanks.value));
 const length = computed(() => postTextLength(thanks.value));
 const counter = computed(
   () => `${length.value.toLocaleString("ja-JP")} / ${MAX_BODY_LENGTH.toLocaleString("ja-JP")}`,
@@ -87,15 +87,11 @@ const counter = computed(
 const thanksError = computed(() => {
   if (length.value > MAX_BODY_LENGTH)
     return `${MAX_BODY_LENGTH.toLocaleString("ja-JP")}文字以内で入力してください。`;
-  if (touched.value && !hasPostText(thanks.value)) return "お礼のコメントを入力してください。";
   return "";
 });
-const canConfirm = computed(
-  () => !props.closing && hasPostText(thanks.value) && length.value <= MAX_BODY_LENGTH,
-);
+const canConfirm = computed(() => !props.closing && length.value <= MAX_BODY_LENGTH);
 
 function confirm() {
-  touched.value = true;
   if (canConfirm.value) emit("confirm", thanks.value);
 }
 </script>

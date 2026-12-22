@@ -11,6 +11,7 @@ import {
   setQuestionStamp,
   setQuestionInterest,
 } from "@/lib/api";
+import { hasPostText } from "@/lib/post";
 import { rememberStamp } from "@/lib/stamps";
 import type { MemberProfile, QuestionDetail, SavedPost } from "@/types/question";
 
@@ -159,8 +160,8 @@ export function useQuestionDetail(questionId: () => number) {
   // お礼のコメントを投稿し終えた質問。閉じるのに失敗して再試行するとき、コメントを二重に投稿しない。
   let thanksPostedFor: number | undefined;
 
-  /** お礼のコメントを回答として投稿してから、質問を閉じる。 */
-  async function close(thanks: string) {
+  /** お礼のコメントが入力されていれば回答として投稿してから、質問を閉じる。 */
+  async function close(thanks = "") {
     const current = question.value;
     if (!current?.permissions.canClose || writesDisabled.value) return false;
     const { id } = current;
@@ -168,7 +169,7 @@ export function useQuestionDetail(questionId: () => number) {
     closeError.value = "";
     let postedThanks: SavedPost | undefined;
     try {
-      if (thanksPostedFor !== id) {
+      if (hasPostText(thanks) && thanksPostedFor !== id) {
         postedThanks = await createAnswer(id, thanks);
         thanksPostedFor = id;
       }
