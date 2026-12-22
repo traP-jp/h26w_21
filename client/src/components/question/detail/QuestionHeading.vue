@@ -2,7 +2,7 @@
   <div v-if="question.status !== 'open'" class="closed-notice" role="status">
     <v-icon :icon="mdiCheckCircleOutline" size="18" aria-hidden="true" />
     <p class="closed-notice-text">
-      <strong>この質問は閉じられています</strong>
+      <strong>この質問は解決済みです</strong>
       <span>引き続き回答の投稿や編集・リアクションができます</span>
     </p>
   </div>
