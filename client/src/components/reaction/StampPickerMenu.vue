@@ -91,10 +91,10 @@ import {
   mdiHeartOutline,
   mdiFlagOutline,
   mdiAlphabetical,
-  mdiStickerEmoji,
 } from "@mdi/js";
 import { ref, computed, watch, shallowRef } from "vue";
 
+import { traqIcon } from "@/assets/traq/traqIcon";
 import emojiGroups from "@/assets/traq/unicode_emojis.json";
 import { catalog, historyStamps, loadCatalog, matchStamps, type Stamp } from "@/lib/stamps";
 
@@ -118,7 +118,7 @@ const tabs = computed(() => [
     ? [{ key: "recent", title: "最近使ったスタンプ", icon: mdiHistory }]
     : []),
   { key: "all", title: "すべて", icon: mdiApps },
-  { key: "custom", title: "traQ", icon: mdiStickerEmoji },
+  { key: "custom", title: "traQ", icon: traqIcon },
   ...emojiGroups.map((group, i) => ({
     key: group.category,
     title: groups[i][0],
