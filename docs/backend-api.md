@@ -1,6 +1,6 @@
 # traP 知恵袋 バックエンド API
 
-API の仕様は [OpenAPI 0.2.0](../openapi/openapi.yaml) で定義しています。フロントエンドの型は `pnpm --dir client run codegen` で生成します。
+API の仕様は [OpenAPI 0.2.0](../openapi/openapi.yaml) で定義しています。フロントエンドの型は `mise run codegen` で生成します。
 
 ローカル開発での利用方法は [ローカル開発での利用](./local-dev.md) を参照してください。
 
@@ -48,7 +48,7 @@ API の仕様は [OpenAPI 0.2.0](../openapi/openapi.yaml) で定義していま�
 - レスポンスは原則 JSON で、各 API に示すオブジェクトが最上位に入ります。`GET /api/stamps/{stampId}/image` と `GET /api/files/{fileId}` の成功時はバイナリ、`DELETE /api/files/{fileId}` の成功時はボディなし（`204`）を返します。
 - JSON ボディが必要な操作で空オブジェクト、`null`、仕様にない項目を送ると `400 Bad Request` になります。
 - 仕様にないクエリパラメータは無視されます。
-- サーバーは書き込み時に部員資格を確認し、本人に限る操作では認証済みの traQ ID を対象の投稿者と照合します。
+- サーバーは各操作の実行時に部員資格を確認し、本人に限る操作では認証済みの traQ ID を対象の投稿者と照合します。
 - 同じ項目への編集が重なった場合は後から保存した値を採用します。タグは配列全体を 1 項目として扱います。
 
 ### データ形式
@@ -88,6 +88,6 @@ API の仕様は [OpenAPI 0.2.0](../openapi/openapi.yaml) で定義していま�
 | `401 Unauthorized` | 利用者を識別できない。`X-Forwarded-User` がない、または traQ ID の形式でない。 |
 | `403 Forbidden` | 識別した利用者が部員に該当しない、または対象の操作権限がない。他人の投稿の編集、質問者以外によるクローズやハートの付与・取り消し、アップロード者以外によるファイル削除が該当する。 |
 | `404 Not Found` | 指定された質問、回答、スタンプ、またはファイルが存在しない |
-| `413 Request Entity Too Large` | JSON のリクエストボディが 1 MiB を超えている、または `POST /api/files` のファイルが 30 MiB を超えている |
+| `413 Content Too Large` | JSON のリクエストボディが 1 MiB を超えている、または `POST /api/files` のファイルが 30 MiB を超えている |
 | `500 Internal Server Error` | サーバーで予期しない障害が発生した |
 | `503 Service Unavailable` | ベクトル検索、スタンプ連携、またはファイルストレージが未設定、または一時的に利用できない |

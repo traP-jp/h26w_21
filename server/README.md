@@ -92,6 +92,7 @@ curl -H 'X-Forwarded-User: mock-alice' \
 
 - `main.go`: エントリポイント
 - `handler`: API handler 実装
+  - `handler.go`: `Handler` の構築とトランザクション管理
   - `routes.go`: すべてのエンドポイントの登録
   - `auth.go`: `X-Forwarded-User` による部員の識別
   - `request.go`: リクエストの読み取りと入力チェック

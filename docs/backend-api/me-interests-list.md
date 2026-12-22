@@ -31,7 +31,7 @@
       "title": "Vue の型定義について",
       "body": "型を共有する方法を教えてください。",
       "status": "open",
-      "category": "SysAd",
+      "category": "programming",
       "tags": ["Vue", "TypeScript"],
       "answerCount": 2,
       "author": {"traqId": "alice", "displayName": "Alice"},
