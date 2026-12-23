@@ -54,7 +54,7 @@
           :loading="closing"
           :disabled="!canConfirm"
         >
-          {{ hasThanks ? "お礼を投稿して閉じる" : "質問を閉じる" }}
+          質問を閉じる
         </v-btn>
       </div>
     </v-card>
@@ -66,7 +66,7 @@ import { mdiClose } from "@mdi/js";
 import { computed, ref, useId } from "vue";
 
 import FormField from "@/components/common/FormField.vue";
-import { hasPostText, MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
+import { MAX_BODY_LENGTH, postTextLength } from "@/lib/post";
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{
@@ -79,7 +79,6 @@ const emit = defineEmits<{ confirm: [thanks: string] }>();
 const formId = useId();
 // ダイアログを閉じても書きかけのコメントは残す。
 const thanks = ref("");
-const hasThanks = computed(() => hasPostText(thanks.value));
 const length = computed(() => postTextLength(thanks.value));
 const counter = computed(
   () => `${length.value.toLocaleString("ja-JP")} / ${MAX_BODY_LENGTH.toLocaleString("ja-JP")}`,
