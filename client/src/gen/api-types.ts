@@ -166,7 +166,7 @@ export interface paths {
     /**
      * traQ スタンプの画像を取得する
      * @description 指定されたスタンプ ID の画像を traQ から中継して返す。
-     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返す。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 と ETag を返し、If-None-Match が一致した場合は 304 Not Modified を返す。
      */
     get: operations["getStampImage"];
     put?: never;
@@ -1317,11 +1317,24 @@ export interface operations {
         headers: {
           /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
           "Cache-Control"?: string;
+          /** @description 画像コンテンツの識別子（条件付き GET の If-None-Match に使用） */
+          ETag?: string;
           [name: string]: unknown;
         };
         content: {
           "image/*": string;
         };
+      };
+      /** @description If-None-Match が現在の ETag と一致したため画像本体を省略 */
+      304: {
+        headers: {
+          /** @description ブラウザーキャッシュ制御ヘッダー（private, max-age=86400） */
+          "Cache-Control"?: string;
+          /** @description 画像コンテンツの識別子 */
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];

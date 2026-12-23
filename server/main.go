@@ -36,7 +36,8 @@ func main() {
 	defer cancelWorker()
 
 	vectorIndex := buildVectorIndex(workerCtx, db)
-	stampStore := buildStampStore()
+	stampStore, cleanupStampStore := buildStampStore()
+	defer cleanupStampStore()
 	fileStorage := buildFileStorage()
 	e := echo.New()
 	e.HideBanner = true
@@ -172,7 +173,8 @@ func parseEmbedder(rawProvider, rawBaseURL, rawAPIKey string) (handler.Embedder,
 	}
 }
 
-func buildStampStore() *handler.StampStore {
+func buildStampStore() (*handler.StampStore, func()) {
+	noop := func() {}
 	provider := strings.ToLower(strings.TrimSpace(os.Getenv("TRAQ_STAMP_PROVIDER")))
 	switch provider {
 	case "", "traq":
@@ -188,17 +190,34 @@ func buildStampStore() *handler.StampStore {
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 			log.Fatalf("invalid TRAQ_API_BASE_URL %q: must be an http or https URL without query or fragment", baseURL)
 		}
-		log.Printf("traQ stamp store enabled (%s)", parsed.Redacted())
-		return handler.NewStampStore(handler.NewHTTPTraQStampFetcher(baseURL, token, nil), handler.StampStoreConfig{})
+		diskCacheDir, err := os.MkdirTemp("", "chiebukuro-stamp-image-cache-*")
+		cleanup := noop
+		if err != nil {
+			log.Printf("stamps: failed to create disk cache temp dir: %v", err)
+			diskCacheDir = ""
+		} else {
+			cleanup = func() { _ = os.RemoveAll(diskCacheDir) }
+		}
+		store := handler.NewStampStore(handler.NewHTTPTraQStampFetcher(baseURL, token, nil), handler.StampStoreConfig{
+			ImageDiskCacheDir: diskCacheDir,
+		})
+		if store.DiskCacheEnabled() {
+			log.Printf("traQ stamp store enabled (%s, diskCache=%s)", parsed.Redacted(), diskCacheDir)
+		} else {
+			cleanup()
+			cleanup = noop
+			log.Printf("traQ stamp store enabled (%s, diskCache=disabled)", parsed.Redacted())
+		}
+		return store, cleanup
 	case "fake":
 		log.Printf("traQ stamp store enabled with fake provider")
-		return handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{})
+		return handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{}), noop
 	case "disabled":
 		log.Printf("traQ stamp store disabled (TRAQ_STAMP_PROVIDER=disabled)")
-		return nil
+		return nil, noop
 	default:
 		log.Fatalf("invalid TRAQ_STAMP_PROVIDER %q: must be traq, fake, or disabled", provider)
-		return nil
+		return nil, noop
 	}
 }
 

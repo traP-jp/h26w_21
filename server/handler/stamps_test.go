@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -577,6 +579,39 @@ func TestGetStampImage(t *testing.T) {
 	if !bytes.Equal(res.Body.Bytes(), imageBytes) {
 		t.Fatalf("body = %x, want %x", res.Body.Bytes(), imageBytes)
 	}
+	etag := res.Header().Get("ETag")
+	if etag == "" || !strings.HasPrefix(etag, `"`) || !strings.HasSuffix(etag, `"`) {
+		t.Fatalf("ETag = %q, want quoted non-empty ETag", etag)
+	}
+
+	// 304: If-None-Match が一致する場合は空ボディで 304 Not Modified を返し、Cache-Control と ETag を維持する
+	req304 := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampAUpper+"/image", nil)
+	req304.Header.Set(handler.HeaderForwardedUser, alice)
+	req304.Header.Set("If-None-Match", etag)
+	res304 := httptest.NewRecorder()
+	e.ServeHTTP(res304, req304)
+	if res304.Code != http.StatusNotModified {
+		t.Fatalf("If-None-Match matching status = %d, want 304", res304.Code)
+	}
+	if res304.Body.Len() != 0 {
+		t.Fatalf("304 body len = %d, want 0", res304.Body.Len())
+	}
+	if got := res304.Header().Get(echo.HeaderCacheControl); got != "private, max-age=86400" {
+		t.Fatalf("304 Cache-Control = %q, want private, max-age=86400", got)
+	}
+	if got := res304.Header().Get("ETag"); got != etag {
+		t.Fatalf("304 ETag = %q, want %q", got, etag)
+	}
+
+	// 200: If-None-Match が不一致の場合は通常どおり 200 OK で画像バイナリを返す
+	reqMismatch := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampAUpper+"/image", nil)
+	reqMismatch.Header.Set(handler.HeaderForwardedUser, alice)
+	reqMismatch.Header.Set("If-None-Match", `"different-etag"`)
+	resMismatch := httptest.NewRecorder()
+	e.ServeHTTP(resMismatch, reqMismatch)
+	if resMismatch.Code != http.StatusOK || !bytes.Equal(resMismatch.Body.Bytes(), imageBytes) {
+		t.Fatalf("If-None-Match mismatch = (%d, len=%d), want (200, %d)", resMismatch.Code, resMismatch.Body.Len(), len(imageBytes))
+	}
 
 	// 200: Content-Type 欠落時はバイナリから PNG を検出して返す
 	mu.Lock()
@@ -1108,6 +1143,481 @@ func TestStampImageSingleflight(t *testing.T) {
 		}
 		if got := calls.Load(); got != 1 {
 			t.Fatalf("upstream image calls = %d, want 1", got)
+		}
+	})
+}
+
+func TestStampImageDiskCache(t *testing.T) {
+	t.Parallel()
+
+	const stampCLower = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+	type traQStamp struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		FileID string `json:"fileId"`
+	}
+
+	type diskEnv struct {
+		mu         sync.Mutex
+		stampsList []traQStamp
+		images     map[string][]byte
+		imageCalls map[string]int
+		clock      *fakeClock
+		dir        string
+		store      *handler.StampStore
+	}
+
+	newEnv := func(t *testing.T, l1Max int, l2Max int64, ttl time.Duration) *diskEnv {
+		t.Helper()
+		env := &diskEnv{
+			stampsList: []traQStamp{
+				{ID: stampALower, Name: "a", FileID: "file-a-1"},
+				{ID: stampBLower, Name: "b", FileID: "file-b-1"},
+				{ID: stampCLower, Name: "c", FileID: "file-c-1"},
+			},
+			images: map[string][]byte{
+				stampALower: []byte("img-a-v1"), // 8 bytes
+				stampBLower: []byte("img-b-v1"), // 8 bytes
+				stampCLower: []byte("img-c-v1"), // 8 bytes
+			},
+			imageCalls: map[string]int{},
+			clock:      newFakeClock(time.Date(2026, 12, 24, 2, 0, 0, 0, time.UTC)),
+			dir:        t.TempDir(),
+		}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			env.mu.Lock()
+			defer env.mu.Unlock()
+			if r.URL.Path == "/api/v3/stamps" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(env.stampsList)
+				return
+			}
+			for id, body := range env.images {
+				if r.URL.Path == "/api/v3/stamps/"+id+"/image" {
+					env.imageCalls[id]++
+					w.Header().Set("Content-Type", "image/png")
+					_, _ = w.Write(body)
+					return
+				}
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+		}))
+		t.Cleanup(srv.Close)
+
+		fetcher := handler.NewHTTPTraQStampFetcher(srv.URL+"/api/v3", "token", srv.Client())
+		env.store = handler.NewStampStore(fetcher, handler.StampStoreConfig{
+			TTL:                    10 * time.Minute,
+			ImageCacheTTL:          ttl,
+			ImageCacheMaxBytes:     l1Max,
+			ImageDiskCacheDir:      env.dir,
+			ImageDiskCacheMaxBytes: l2Max,
+			Now:                    env.clock.Now,
+		})
+		return env
+	}
+
+	getCalls := func(env *diskEnv, id string) int {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+		return env.imageCalls[id]
+	}
+
+	countImgFiles := func(t *testing.T, dir string) int {
+		t.Helper()
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("ReadDir(%s): %v", dir, err)
+		}
+		count := 0
+		for _, entry := range entries {
+			if strings.HasSuffix(entry.Name(), ".img") {
+				count++
+			}
+		}
+		return count
+	}
+
+	t.Run("L1追い出し後もL2ディスクキャッシュからヒットしETagを保持する", func(t *testing.T) {
+		t.Parallel()
+		// L1 は 8 バイト（1 件）、L2 は 32 バイト（4 件）
+		env := newEnv(t, 8, 32, 1*time.Hour)
+
+		imgA1, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgA1.Body) != "img-a-v1" || imgA1.ETag == "" {
+			t.Fatalf("fetch A = (%q, etag=%q, err=%v)", imgA1.Body, imgA1.ETag, err)
+		}
+		// B を取得すると A は L1 から追い出されるが L2 に残る
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		imgA2, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgA2.Body) != "img-a-v1" || imgA2.ETag != imgA1.ETag {
+			t.Fatalf("fetch A from L2 = (%q, etag=%q, err=%v)", imgA2.Body, imgA2.ETag, err)
+		}
+		if got := getCalls(env, stampALower); got != 1 {
+			t.Fatalf("upstream calls for A = %d, want 1 (served from L2)", got)
+		}
+	})
+
+	t.Run("L2のLRU追い出しでファイルも削除される", func(t *testing.T) {
+		t.Parallel()
+		// L1 は 8 バイト、L2 は 16 バイト（2 件）
+		env := newEnv(t, 8, 16, 1*time.Hour)
+
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		// A を再参照して L2 の最古を B にする
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("touch A: %v", err)
+		}
+		// C を入れると B が L2 から追い出される
+		if _, err := env.store.FetchImage(context.Background(), stampCLower); err != nil {
+			t.Fatalf("fetch C: %v", err)
+		}
+		if got := countImgFiles(t, env.dir); got != 2 {
+			t.Fatalf("disk cache file count = %d, want 2", got)
+		}
+		// A は L2 に残っているため上流を叩かない
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A after C: %v", err)
+		}
+		if got := getCalls(env, stampALower); got != 1 {
+			t.Fatalf("A upstream calls = %d, want 1", got)
+		}
+		// B は追い出されたため上流から再取得される
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B after eviction: %v", err)
+		}
+		if got := getCalls(env, stampBLower); got != 2 {
+			t.Fatalf("B upstream calls = %d, want 2", got)
+		}
+	})
+
+	t.Run("一覧リフレッシュでのfileId変更と削除でL2も無効化される", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 64, 1*time.Hour)
+
+		if _, err := env.store.List(context.Background()); err != nil {
+			t.Fatalf("initial List: %v", err)
+		}
+		for _, id := range []string{stampALower, stampBLower, stampCLower} {
+			if _, err := env.store.FetchImage(context.Background(), id); err != nil {
+				t.Fatalf("warm %s: %v", id, err)
+			}
+		}
+		if got := countImgFiles(t, env.dir); got != 3 {
+			t.Fatalf("disk cache file count = %d, want 3", got)
+		}
+
+		// A は fileId 変更、B は維持、C は削除
+		env.mu.Lock()
+		env.stampsList = []traQStamp{
+			{ID: stampALower, Name: "a", FileID: "file-a-2"},
+			{ID: stampBLower, Name: "b", FileID: "file-b-1"},
+		}
+		env.images[stampALower] = []byte("img-a-v2")
+		delete(env.images, stampCLower)
+		env.mu.Unlock()
+
+		env.clock.Advance(11 * time.Minute)
+		if _, err := env.store.List(context.Background()); err != nil {
+			t.Fatalf("refresh List: %v", err)
+		}
+		if got := countImgFiles(t, env.dir); got != 1 {
+			t.Fatalf("disk cache file count after invalidate = %d, want 1", got)
+		}
+
+		imgA, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgA.Body) != "img-a-v2" || getCalls(env, stampALower) != 2 {
+			t.Fatalf("A after invalidate = (%q, %v), calls=%d", imgA.Body, err, getCalls(env, stampALower))
+		}
+		imgB, err := env.store.FetchImage(context.Background(), stampBLower)
+		if err != nil || string(imgB.Body) != "img-b-v1" || getCalls(env, stampBLower) != 1 {
+			t.Fatalf("B should stay cached in L2 = (%q, %v), calls=%d", imgB.Body, err, getCalls(env, stampBLower))
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampCLower); !errors.Is(err, handler.ErrStampNotFound) {
+			t.Fatalf("deleted C err = %v, want ErrStampNotFound", err)
+		}
+	})
+
+	t.Run("L2のTTL経過後は再取得される", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 64, 1*time.Hour)
+
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		env.clock.Advance(1 * time.Hour)
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A after TTL: %v", err)
+		}
+		if got := getCalls(env, stampALower); got != 2 {
+			t.Fatalf("A calls after TTL = %d, want 2", got)
+		}
+	})
+
+	t.Run("ディスク上のファイルが外部から消されても上流にフォールバックする", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 64, 1*time.Hour)
+
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		// B を入れて A を L1 から追い出す
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		// ディスクキャッシュのファイルをすべて消す
+		entries, err := os.ReadDir(env.dir)
+		if err != nil {
+			t.Fatalf("ReadDir: %v", err)
+		}
+		for _, entry := range entries {
+			_ = os.Remove(filepath.Join(env.dir, entry.Name()))
+		}
+
+		imgA, err := env.store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgA.Body) != "img-a-v1" {
+			t.Fatalf("fallback fetch A = (%q, %v)", imgA.Body, err)
+		}
+		if got := getCalls(env, stampALower); got != 2 {
+			t.Fatalf("A calls after missing file = %d, want 2", got)
+		}
+	})
+
+	t.Run("起動時の残存ファイル掃除と書き込み不可パスでのL1フォールバック", func(t *testing.T) {
+		t.Parallel()
+
+		dir := t.TempDir()
+		staleImg := filepath.Join(dir, "old.img")
+		staleTmp := filepath.Join(dir, "tmp-leftover")
+		unrelated := filepath.Join(dir, "keep.txt")
+		for _, p := range []string{staleImg, staleTmp, unrelated} {
+			if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+				t.Fatalf("write %s: %v", p, err)
+			}
+		}
+		_ = handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{
+			ImageDiskCacheDir: dir,
+		})
+		if _, err := os.Stat(staleImg); !os.IsNotExist(err) {
+			t.Fatalf("stale .img should be removed")
+		}
+		if _, err := os.Stat(staleTmp); !os.IsNotExist(err) {
+			t.Fatalf("stale tmp-* should be removed")
+		}
+		if _, err := os.Stat(unrelated); err != nil {
+			t.Fatalf("unrelated file should be preserved: %v", err)
+		}
+
+		// 通常ファイルをディレクトリとして指定しても起動・取得は L1 のみで成功する
+		badStore := handler.NewStampStore(handler.NewFakeStampFetcher(nil), handler.StampStoreConfig{
+			ImageDiskCacheDir: unrelated,
+		})
+		if badStore.DiskCacheEnabled() {
+			t.Fatalf("DiskCacheEnabled() = true, want false")
+		}
+		img, err := badStore.FetchImage(context.Background(), stampALower)
+		if err != nil || len(img.Body) == 0 {
+			t.Fatalf("fallback to L1 failed: (len=%d, err=%v)", len(img.Body), err)
+		}
+	})
+
+	t.Run("L2からL1へ昇格しても元のfetchedAtからのTTLを超過しない", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 32, 1*time.Hour)
+
+		// T=0 で A を取得し、B で A を L1 から追い出す
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampBLower); err != nil {
+			t.Fatalf("fetch B: %v", err)
+		}
+		// T=59m で L2 から A を読み出して L1 へ昇格させる
+		env.clock.Advance(59 * time.Minute)
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A at 59m: %v", err)
+		}
+		if got := getCalls(env, stampALower); got != 1 {
+			t.Fatalf("A calls at 59m = %d, want 1", got)
+		}
+		// さらに 2 分後（T=1h01m）には元の取得時刻から TTL 超過のため L1 でも失効して再取得される
+		env.clock.Advance(2 * time.Minute)
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A at 61m: %v", err)
+		}
+		if got := getCalls(env, stampALower); got != 2 {
+			t.Fatalf("A calls at 61m = %d, want 2", got)
+		}
+	})
+
+	t.Run("L2上限超過画像は保存されず既存エントリとファイルも削除される", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 16, 1*time.Hour)
+
+		if _, err := env.store.List(context.Background()); err != nil {
+			t.Fatalf("initial List: %v", err)
+		}
+		if _, err := env.store.FetchImage(context.Background(), stampALower); err != nil {
+			t.Fatalf("fetch A: %v", err)
+		}
+		if got := countImgFiles(t, env.dir); got != 1 {
+			t.Fatalf("file count = %d, want 1", got)
+		}
+
+		// A を上限（16 バイト）超過の画像へ差し替えて TTL 経過後に再取得する
+		env.mu.Lock()
+		env.images[stampALower] = bytes.Repeat([]byte("Z"), 20)
+		env.mu.Unlock()
+		env.clock.Advance(1 * time.Hour)
+
+		for range 2 {
+			img, err := env.store.FetchImage(context.Background(), stampALower)
+			if err != nil || len(img.Body) != 20 {
+				t.Fatalf("oversized A = (len=%d, err=%v)", len(img.Body), err)
+			}
+		}
+		if got := countImgFiles(t, env.dir); got != 0 {
+			t.Fatalf("file count after oversized replacement = %d, want 0", got)
+		}
+		if got := getCalls(env, stampALower); got != 3 {
+			t.Fatalf("oversized A should not be cached, calls = %d, want 3", got)
+		}
+	})
+
+	t.Run("L2書き込み中の無効化レースで古い画像やファイルが残らない", func(t *testing.T) {
+		t.Parallel()
+
+		var (
+			mu          sync.Mutex
+			stampsList  = []traQStamp{{ID: stampALower, Name: "a", FileID: "file-a-1"}}
+			imageBody   = []byte("img-a-v1")
+			firstFetch  = true
+			fetchCalled = make(chan struct{})
+			releaseOld  = make(chan struct{})
+		)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v3/stamps" {
+				mu.Lock()
+				list := slices.Clone(stampsList)
+				mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(list)
+				return
+			}
+			if r.URL.Path == "/api/v3/stamps/"+stampALower+"/image" {
+				mu.Lock()
+				isFirst := firstFetch
+				firstFetch = false
+				body := slices.Clone(imageBody)
+				mu.Unlock()
+				if isFirst {
+					close(fetchCalled)
+					<-releaseOld
+				}
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(body)
+				return
+			}
+			http.Error(w, "not found", http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		dir := t.TempDir()
+		clock := newFakeClock(time.Date(2026, 12, 24, 2, 0, 0, 0, time.UTC))
+		fetcher := handler.NewHTTPTraQStampFetcher(srv.URL+"/api/v3", "token", srv.Client())
+		store := handler.NewStampStore(fetcher, handler.StampStoreConfig{
+			TTL:                    10 * time.Minute,
+			ImageCacheTTL:          1 * time.Hour,
+			ImageCacheMaxBytes:     8,
+			ImageDiskCacheDir:      dir,
+			ImageDiskCacheMaxBytes: 64,
+			Now:                    clock.Now,
+		})
+
+		if _, err := store.List(context.Background()); err != nil {
+			t.Fatalf("initial List: %v", err)
+		}
+
+		oldDone := make(chan struct{})
+		go func() {
+			defer close(oldDone)
+			_, _ = store.FetchImage(context.Background(), stampALower)
+		}()
+		<-fetchCalled
+
+		mu.Lock()
+		stampsList = []traQStamp{{ID: stampALower, Name: "a", FileID: "file-a-2"}}
+		imageBody = []byte("img-a-v2")
+		mu.Unlock()
+
+		clock.Advance(11 * time.Minute)
+		if _, err := store.List(context.Background()); err != nil {
+			t.Fatalf("refresh List: %v", err)
+		}
+
+		close(releaseOld)
+		<-oldDone
+
+		if got := countImgFiles(t, dir); got != 0 {
+			t.Fatalf("stale disk file should not remain after in-flight invalidation, count = %d", got)
+		}
+		imgNew, err := store.FetchImage(context.Background(), stampALower)
+		if err != nil || string(imgNew.Body) != "img-a-v2" {
+			t.Fatalf("after in-flight invalidation = (%q, %v), want img-a-v2", imgNew.Body, err)
+		}
+	})
+
+	t.Run("L2のみの画像でもIf-None-Match一致ならディスク読込なしで304を返す", func(t *testing.T) {
+		t.Parallel()
+		env := newEnv(t, 8, 64, 1*time.Hour)
+		e := testRouterWithStamps(nil, env.store)
+
+		// A を取得し、B を取得して A を L1 から追い出す（A は L2 のみに存在）
+		reqA := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampALower+"/image", nil)
+		reqA.Header.Set(handler.HeaderForwardedUser, alice)
+		resA := httptest.NewRecorder()
+		e.ServeHTTP(resA, reqA)
+		if resA.Code != http.StatusOK {
+			t.Fatalf("initial GET A = %d", resA.Code)
+		}
+		etagA := resA.Header().Get("ETag")
+
+		reqB := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampBLower+"/image", nil)
+		reqB.Header.Set(handler.HeaderForwardedUser, alice)
+		resB := httptest.NewRecorder()
+		e.ServeHTTP(resB, reqB)
+		if resB.Code != http.StatusOK {
+			t.Fatalf("GET B = %d, want 200", resB.Code)
+		}
+
+		// L2 の実ファイルを消しても、ETag インデックスからディスク読込なしで 304 が返る
+		entries, err := os.ReadDir(env.dir)
+		if err != nil {
+			t.Fatalf("ReadDir: %v", err)
+		}
+		for _, entry := range entries {
+			_ = os.Remove(filepath.Join(env.dir, entry.Name()))
+		}
+
+		req304 := httptest.NewRequest(http.MethodGet, "/api/stamps/"+stampALower+"/image", nil)
+		req304.Header.Set(handler.HeaderForwardedUser, alice)
+		req304.Header.Set("If-None-Match", "W/"+etagA)
+		res304 := httptest.NewRecorder()
+		e.ServeHTTP(res304, req304)
+		if res304.Code != http.StatusNotModified || res304.Body.Len() != 0 {
+			t.Fatalf("L2 304 response = (%d, len=%d), want (304, 0)", res304.Code, res304.Body.Len())
+		}
+		if got := getCalls(env, stampALower); got != 1 {
+			t.Fatalf("A upstream calls = %d, want 1", got)
 		}
 	})
 }
