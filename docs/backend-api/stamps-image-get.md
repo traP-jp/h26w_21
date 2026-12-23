@@ -10,7 +10,15 @@
 
 ## レスポンス
 
-成功時は `200 OK` で画像バイナリ（`image/*`）と `Content-Type` を返します。ブラウザーキャッシュを有効にするため `Cache-Control: private, max-age=86400` と `ETag` ヘッダーを付与します。
+成功時は `200 OK` で画像バイナリ（`image/*`）と、以下のレスポンスヘッダーを返します。
+
+| ヘッダー | 値 |
+| --- | --- |
+| `Content-Type` | 画像の MIME タイプ |
+| `Cache-Control` | `private, max-age=86400` |
+| `ETag` | 画像コンテンツの識別子 |
+| `X-Content-Type-Options` | `nosniff` |
+| `Content-Security-Policy` | `default-src 'none'; sandbox` |
 
 リクエストの `If-None-Match` ヘッダーが現在の `ETag` と一致する場合は、画像本体を送らず `304 Not Modified` を返します。
 

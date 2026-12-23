@@ -190,9 +190,15 @@ export function authorValidationError(author: string) {
 }
 
 export const QUESTION_TABS = [
-  { value: "all", label: "すべて" },
-  { value: "unanswered", label: "未回答" },
   { value: "open", label: "受付中" },
+  { value: "unanswered", label: "未回答" },
   { value: "closed", label: "解決済み" },
+  { value: "all", label: "すべて" },
 ] as const;
 export type QuestionTab = (typeof QUESTION_TABS)[number]["value"];
+/** URL に tab が無いときに選ぶタブ。既定値のときは URL から tab を省く。 */
+export const DEFAULT_QUESTION_TAB: QuestionTab = "open";
+
+export function parseQuestionTab(value: unknown): QuestionTab {
+  return QUESTION_TABS.find((item) => item.value === value)?.value ?? DEFAULT_QUESTION_TAB;
+}

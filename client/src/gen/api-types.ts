@@ -88,7 +88,7 @@ export interface paths {
      * 使用中のタグの一覧または入力補完候補を取得する
      * @description query と limit をどちらも省略すると使用中のタグを全件返す。query を省略して limit だけを指定すると先頭から指定件数まで返す。
      *     query を指定するとタグ名に部分一致する候補を既定で 10 件まで返す。
-     *     照合時は大文字と小文字を区別しない。元の表記が異なるタグは別の候補として扱う。
+     *     照合時は大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別する。元の表記が異なるタグは別の候補として扱う。
      *     重複を除き、タグ名の Unicode コードポイント昇順で並べてから件数を制限する。
      *     該当なしなら 200 で items は空配列。選択したタグはそのまま質問一覧の tag に指定できる。
      *     一覧にないタグも質問に追加できる。
@@ -112,7 +112,7 @@ export interface paths {
     /**
      * 質問者の入力補完候補を取得する
      * @description 開閉を問わず質問を投稿した部員のうち、traQ ID または現在の表示名に query が部分一致する人を返す。
-     *     照合時は大文字と小文字を区別しない。回答だけを投稿した部員は含めない。
+     *     照合時は大文字と小文字、ひらがなとカタカナ、全角と半角を区別せず、濁点・半濁点・小書き仮名・アクセントは区別する。回答だけを投稿した部員は含めない。
      *     traQ ID ごとに 1 件にまとめ、元の ID の Unicode コードポイント昇順で並べてから件数を制限する。
      *     表示名が同じでも ID が異なる人は別の候補として返す。該当なしなら 200 で items は空配列。
      *     選択した候補の traqId を質問一覧の author に指定する。
@@ -140,8 +140,8 @@ export interface paths {
      *     query を省略して limit だけを指定すると先頭から指定件数まで返す。
      *     query を指定すると既定で 10 件まで返す。照合時は大文字と小文字を区別せず、先頭の : などの記号は自動除去せずそのまま照合する。
      *     match は query 指定時のみ指定でき、query なしで match を指定すると 400 になる。
-     *     match=prefix は前方一致のみを name 昇順で返す。
-     *     match=partial（省略時の既定値）は部分一致する候補を完全一致、前方一致、部分一致の優先順（同順位内は name 昇順）で返す。
+     *     match=prefix は前方一致のみを name 昇順（同順位は id 昇順）で返す。
+     *     match=partial（省略時の既定値）は部分一致する候補を完全一致、前方一致、部分一致の優先順（同順位内は name 昇順、さらに同順位は id 昇順）で返す。
      *     該当なしなら 200 で items は空配列。
      */
     get: operations["listStamps"];
@@ -166,7 +166,7 @@ export interface paths {
     /**
      * traQ スタンプの画像を取得する
      * @description 指定されたスタンプ ID の画像を traQ から中継して返す。
-     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 と ETag を返し、If-None-Match が一致した場合は 304 Not Modified を返す。
+     *     ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 と ETag を返し、If-None-Match が一致した場合は 304 Not Modified を返す。SVG スタンプでのスクリプト実行を防ぐためセキュリティヘッダーを付与する。
      */
     get: operations["getStampImage"];
     put?: never;
@@ -1319,6 +1319,10 @@ export interface operations {
           "Cache-Control"?: string;
           /** @description 画像コンテンツの識別子（条件付き GET の If-None-Match に使用） */
           ETag?: string;
+          /** @description MIME スニッフィング防止ヘッダー（nosniff） */
+          "X-Content-Type-Options"?: string;
+          /** @description スクリプト実行防止ヘッダー（default-src 'none'; sandbox） */
+          "Content-Security-Policy"?: string;
           [name: string]: unknown;
         };
         content: {
@@ -1477,7 +1481,7 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description タイトル・質問本文・すべての回答本文を横断して OR 検索する。カテゴリ名・タグ名・投稿者情報は対象外。
+         * @description タイトル・質問本文・すべての回答本文を横断して OR 検索する。カテゴリ ID・タグ名・投稿者情報は対象外。
          *     照合ルールで同じとみなす語が重複しているときは 1 種類にまとめる。
          *     複数の回答に一致しても、一覧・総件数・ページ分割では質問を 1 件として扱う。
          *     sort=relevance では、一致した語の種類数が多い順に並べ、同じ場合はタイトル・質問本文・すべての回答本文で一致した合計件数が多い質問を優先する。

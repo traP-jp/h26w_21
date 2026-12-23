@@ -81,7 +81,7 @@ pnpm --dir client exec vp build
 
 質問へのスタンプは MSW・Go サーバーのどちらでも利用できます（質問詳細に `stamps` が含まれない環境では質問のスタンプ操作を表示しません）。Markdown 本文中の `:stamp:` 記法もスタンプ一覧を使って画像表示します。一覧に `bodyPreview` が含まれていない場合は、画面に入ったカードの詳細を取得し、本文からプレビューを作ります。
 
-- カテゴリ分類は [traQ_S-UI](https://github.com/traPtitech/traQ_S-UI) の `unicode_emojis.json` を使用しています。[MIT ライセンス](src/assets/traq/LICENSE)
+- カテゴリ分類と traQ カテゴリのアイコンには [traQ_S-UI](https://github.com/traPtitech/traQ_S-UI) の `unicode_emojis.json` と `traQ.svg` を使用しています。[MIT ライセンス](src/assets/traq/LICENSE)
 - MSW 用の [サンプル画像](src/mocks/data/twemoji.json) は [Twemoji v14.0.2](https://github.com/twitter/twemoji/tree/v14.0.2) の SVG を JSON にまとめたものです。Graphics © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## 「気になる」のホバー表示

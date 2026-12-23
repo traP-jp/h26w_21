@@ -129,6 +129,7 @@ import {
   authorValidationError,
   normalizeAuthor,
   QUESTION_CATEGORY_OPTIONS,
+  DEFAULT_QUESTION_TAB,
   QUESTION_TABS,
   type QuestionTab,
 } from "@/lib/question";
@@ -195,7 +196,7 @@ function onAuthorSearch(value: string | null) {
 }
 
 function resetDraftFilters() {
-  draftTab.value = "all";
+  draftTab.value = DEFAULT_QUESTION_TAB;
   draftCategory.value = undefined;
   draftTags.value = [];
   draftAuthor.value = "";
@@ -206,7 +207,7 @@ function applyFilters() {
   if (tagError.value || authorError.value) return;
   const author = normalizeAuthor(draftAuthor.value);
   emit("apply", {
-    tab: draftTab.value === "all" ? undefined : draftTab.value,
+    tab: draftTab.value === DEFAULT_QUESTION_TAB ? undefined : draftTab.value,
     category: draftCategory.value || undefined,
     tags: draftTags.value,
     author: author || undefined,

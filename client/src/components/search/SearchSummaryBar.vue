@@ -39,7 +39,12 @@
 import { mdiClose, mdiCreationOutline, mdiMagnify } from "@mdi/js";
 import { computed } from "vue";
 
-import { categoryInfo, QUESTION_TABS, type QuestionTab } from "@/lib/question";
+import {
+  categoryInfo,
+  DEFAULT_QUESTION_TAB,
+  QUESTION_TABS,
+  type QuestionTab,
+} from "@/lib/question";
 import type { Category, SearchMode } from "@/types/question";
 
 type FilterKey = "tab" | "query" | "category" | "tag" | "author";
@@ -111,7 +116,7 @@ const chips = computed(() => {
     });
   }
   const tab = QUESTION_TABS.find((t) => t.value === props.tab);
-  if (tab && tab.value !== "all")
+  if (tab && tab.value !== DEFAULT_QUESTION_TAB)
     list.push({
       id: "tab",
       key: "tab",

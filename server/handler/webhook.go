@@ -102,7 +102,7 @@ func (h *Handler) notifyQuestionCreated(q Question) {
 	if h.notifier == nil {
 		return
 	}
-	h.sendNotification(":regional_indicator_q: " + q.Author.TraqID + "さんが質問" +
+	h.sendNotification(q.Author.TraqID + "さんが質問" +
 		h.questionLink(q.ID, q.Title) + "を作成しました\n\n" + quoteMarkdown(q.Body))
 }
 
@@ -110,7 +110,7 @@ func (h *Handler) notifyAnswerCreated(answerAuthorID, questionAuthorID string, q
 	if h.notifier == nil {
 		return
 	}
-	h.sendNotification(":a: " + answerAuthorID + "さんが" + questionAuthorID + "さんの質問" +
+	h.sendNotification(answerAuthorID + "さんが" + questionAuthorID + "さんの質問" +
 		h.questionLink(questionID, questionTitle) + "に回答しました\n\n" + quoteMarkdown(answerBody))
 }
 

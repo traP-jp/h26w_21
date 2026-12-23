@@ -4,7 +4,7 @@
 
 ## `MemberProfile`
 
-部員のプロフィールや投稿者情報を表します。`GET /api/me`、`PATCH /api/me` のレスポンスや、`AuthorList`、`Question`、`QuestionReactions`、`Answer`、`StampReactionMember` の要素として使われます。
+部員のプロフィールや投稿者情報を表します。`AuthorList`、`Question`、`QuestionReactions`、`Answer`、`StampReactionMember`、`FileMeta` の要素として使われます。
 
 | 項目 | 内容 |
 | --- | --- |
