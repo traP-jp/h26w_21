@@ -6,3 +6,4 @@ server/dev.db
 *.log
 .db-backups/
 .env
+server/uploads/
