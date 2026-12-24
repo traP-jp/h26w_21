@@ -274,13 +274,17 @@ paths:
       summary: traQ スタンプの画像を取得する
       description: |
         指定されたスタンプ ID の画像を traQ から中継して返す。
-        ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 を返し、SVG スタンプでのスクリプト実行を防ぐためセキュリティヘッダーを付与する。
+        ブラウザーキャッシュを有効にするため Cache-Control: private, max-age=86400 と ETag を返し、If-None-Match が一致した場合は 304 Not Modified を返す。SVG スタンプでのスクリプト実行を防ぐためセキュリティヘッダーを付与する。
       responses:
         '200':
           description: スタンプの画像バイナリ
           headers:
             Cache-Control:
               description: ブラウザーキャッシュ制御ヘッダー（private, max-age=86400）
+              schema:
+                type: string
+            ETag:
+              description: 画像コンテンツの識別子（条件付き GET の If-None-Match に使用）
               schema:
                 type: string
             X-Content-Type-Options:
@@ -296,6 +300,17 @@ paths:
               schema:
                 type: string
                 format: binary
+        '304':
+          description: If-None-Match が現在の ETag と一致したため画像本体を省略
+          headers:
+            Cache-Control:
+              description: ブラウザーキャッシュ制御ヘッダー（private, max-age=86400）
+              schema:
+                type: string
+            ETag:
+              description: 画像コンテンツの識別子
+              schema:
+                type: string
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
