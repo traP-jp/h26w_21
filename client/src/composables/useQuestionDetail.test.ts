@@ -466,4 +466,49 @@ describe("useQuestionDetail", () => {
       server.events.removeAllListeners();
     }
   });
+
+  test.each([
+    ["空文字列", ""],
+    ["空白のみ", "   \n\t "],
+  ])("お礼のコメントが%sのときは回答を投稿せずに質問を閉じる", async (_label, thanks) => {
+    let answerPosts = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/api/questions/42/answers"))
+        answerPosts++;
+    });
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.answers).toHaveLength(3));
+
+      expect(await detail.close(thanks)).toBe(true);
+      const question = detail.question.value!;
+      expect(question.status).toBe("closed");
+      expect(question.permissions.canClose).toBe(false);
+      expect(question.answers).toHaveLength(3);
+      expect(answerPosts).toBe(0);
+    } finally {
+      scope.stop();
+      server.events.removeAllListeners();
+    }
+  });
+
+  test("お礼のコメントなしで閉じるのに失敗しても投稿済みメッセージを出さない", async () => {
+    server.use(
+      http.post(`${API_BASE}/api/questions/42/close`, () =>
+        HttpResponse.json({ message: "一時的なエラー" }, { status: 500 }),
+      ),
+    );
+    const scope = effectScope();
+    try {
+      const detail = scope.run(() => useQuestionDetail(() => 42))!;
+      await vi.waitFor(() => expect(detail.question.value?.answers).toHaveLength(3));
+
+      expect(await detail.close("")).toBe(false);
+      expect(detail.closeError.value).toBe("一時的なエラー");
+      expect(detail.closeError.value).not.toContain("お礼のコメントは投稿しましたが");
+    } finally {
+      scope.stop();
+    }
+  });
 });
